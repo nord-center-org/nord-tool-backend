@@ -93,8 +93,7 @@ public class LugiaProperties {
             "nord-center-org/nord-tool-frontend",
             "nord-center-org/nord-tool-backend",
             "nord-center-org/nord-tool-scripts-sql",
-            "nord-center-org/nord-center-infra-agent",
-            "nord-center-org/lugia-center"));
+            "nord-center-org/nord-center-infra-agent"));
 
     private static String limpo(String valor) {
         return valor == null ? "" : valor.trim();
