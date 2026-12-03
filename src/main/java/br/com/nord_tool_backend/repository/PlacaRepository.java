@@ -36,4 +36,7 @@ public interface PlacaRepository {
     Long inserirImagem(Long idArquivo, Long idUsuario);
 
     Optional<Long> arquivoDaImagem(Long idImagem);
+
+    /** v3: ids das últimas imagens soltas, as mais novas primeiro. */
+    List<Long> imagensRecentes(int limite);
 }

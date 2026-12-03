@@ -36,4 +36,7 @@ public interface PlacaService {
     Long enviarImagemSolta(String nome, byte[] bytes);
 
     ArquivoDownload baixarImagemSolta(Long idImagem);
+
+    /** v3: ids das últimas imagens soltas enviadas (as mais novas primeiro), para o painel do editor livre. */
+    List<Long> imagensRecentes();
 }
