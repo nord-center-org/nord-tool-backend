@@ -17,6 +17,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,6 +31,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -147,5 +151,59 @@ class MapaMentalServiceImplTest {
         when(repository.buscar(10L)).thenReturn(Optional.of(mapa(10L, "FLUXO", EU)));
         service.excluir(10L);
         verify(repository).excluir(10L);
+    }
+
+    private static final String FLUXO_JSON = "{\"layout\":\"arvore\",\"raiz\":{\"id\":\"raiz\",\"texto\":\"Liberação\",\"filhos\":["
+            + "{\"id\":\"a\",\"texto\":\"Vistoria\",\"responsavel\":\"Ana\",\"prazo\":\"2026-12-10\",\"status\":\"fazendo\",\"filhos\":[]},"
+            + "{\"id\":\"b\",\"texto\":\"Sem prazo\",\"filhos\":[{\"id\":\"c\",\"texto\":\"Entrega\",\"prazo\":\"2026-12-20\",\"status\":\"feito\",\"filhos\":[]}]},"
+            + "{\"id\":\"d\",\"texto\":\"Data ruim\",\"prazo\":\"amanhã\",\"filhos\":[]}]}}";
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void etapasComPrazoDoFluxoVaoParaOCronogramaDoDono() {
+        MapaMentalDto atual = mapa(5L, "FLUXO", 99L);
+        atual.setTxConteudo(FLUXO_JSON);
+        when(repository.buscar(5L)).thenReturn(Optional.of(atual));
+        when(repository.alterar(eq(5L), eq(EU), anyString(), anyString(), eq(3))).thenReturn(1);
+        when(repository.ligacoesCronograma(5L)).thenReturn(Map.of("c", 40L, "sumiu", 41L));
+        when(repository.inserirItemCronograma(eq(99L), any())).thenReturn(50L);
+
+        service.salvar(5L, form(null, "Liberação", FLUXO_JSON, 3));
+
+        ArgumentCaptor<MapaMentalRepository.EtapaCronograma> nova = ArgumentCaptor.forClass(MapaMentalRepository.EtapaCronograma.class);
+        verify(repository).inserirItemCronograma(eq(99L), nova.capture());
+        assertEquals("a", nova.getValue().cdNo());
+        assertEquals("Vistoria", nova.getValue().nome());
+        assertEquals(LocalDate.of(2026, 12, 10), nova.getValue().prazo());
+        assertEquals("executar", nova.getValue().status());
+        assertTrue(nova.getValue().observacao().contains("Responsável: Ana"));
+        assertEquals("Fluxo: Liberação", nova.getValue().tag());
+        verify(repository).ligarCronograma(5L, "a", 50L);
+
+        ArgumentCaptor<MapaMentalRepository.EtapaCronograma> alterada = ArgumentCaptor.forClass(MapaMentalRepository.EtapaCronograma.class);
+        verify(repository).alterarItemCronograma(eq(40L), alterada.capture());
+        assertEquals("finalizada", alterada.getValue().status());
+
+        ArgumentCaptor<java.util.Collection<Long>> apagados = ArgumentCaptor.forClass(java.util.Collection.class);
+        verify(repository).excluirItensCronograma(apagados.capture());
+        assertEquals(List.of(41L), List.copyOf(apagados.getValue()));
+    }
+
+    @Test
+    void mapaLivreNaoMexeNoCronograma() {
+        when(repository.buscar(5L)).thenReturn(Optional.of(mapa(5L, "LIVRE", EU)));
+        when(repository.alterar(eq(5L), eq(EU), anyString(), anyString(), eq(3))).thenReturn(1);
+        service.salvar(5L, form(null, "Mapa", FLUXO_JSON, 3));
+        verify(repository, never()).ligacoesCronograma(any());
+        verify(repository, never()).inserirItemCronograma(any(), any());
+    }
+
+    @Test
+    void excluirFluxoTiraAsEtapasDoCronograma() {
+        when(repository.buscar(5L)).thenReturn(Optional.of(mapa(5L, "FLUXO", EU)));
+        when(repository.ligacoesCronograma(5L)).thenReturn(Map.of("a", 40L));
+        service.excluir(5L);
+        verify(repository, times(1)).excluirItensCronograma(org.mockito.ArgumentMatchers.argThat(c -> List.copyOf(c).equals(List.of(40L))));
+        verify(repository).excluir(5L);
     }
 }
