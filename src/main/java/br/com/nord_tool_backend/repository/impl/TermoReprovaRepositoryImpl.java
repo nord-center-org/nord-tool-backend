@@ -6,9 +6,9 @@ import br.com.nord_tool_backend.repository.TermoReprovaRepository;
 import br.com.nord_tool_backend.repository.jdbc.JdbcExecutor;
 import br.com.nord_tool_backend.repository.jdbc.JdbcSuporte;
 import br.com.nord_tool_backend.repository.jdbc.SqlQueries;
+import br.com.nord_tool_backend.service.ContextoFaseService;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
-import org.springframework.jdbc.core.namedparam.EmptySqlParameterSource;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -31,8 +31,11 @@ public class TermoReprovaRepositoryImpl implements TermoReprovaRepository {
     private final String qAtualizarSituacao;
     private final String qDeletar;
     private final String qResumoGeral;
+    private final ContextoFaseService contexto;
 
-    public TermoReprovaRepositoryImpl(NamedParameterJdbcTemplate jdbc, JdbcExecutor executor, SqlQueries queries) {
+    public TermoReprovaRepositoryImpl(NamedParameterJdbcTemplate jdbc, JdbcExecutor executor, SqlQueries queries,
+                                     ContextoFaseService contexto) {
+        this.contexto = contexto;
         this.jdbc = jdbc;
         this.executor = executor;
         this.qListar = queries.get("SPS.TERMO_REPROVA.LISTAR_POR_APARTAMENTO");
@@ -112,7 +115,7 @@ public class TermoReprovaRepositoryImpl implements TermoReprovaRepository {
     @Override
     public TermoReprovaResumoGeralDto resumoGeral() {
         return executor.executar("Calcular o resumo dos termos de reprova", () ->
-                jdbc.queryForObject(qResumoGeral, EmptySqlParameterSource.INSTANCE,
+                jdbc.queryForObject(qResumoGeral, contexto.escopo().aplicar(new MapSqlParameterSource()),
                         BeanPropertyRowMapper.newInstance(TermoReprovaResumoGeralDto.class)));
     }
 }
