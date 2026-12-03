@@ -57,6 +57,7 @@ public enum Modulo {
     /** Controle de treinamentos (TRC): LEITURA vê o checklist e o painel; ESCRITA cria modelos e importa planilhas. */
     TREINAMENTOS,
     PROJETOS,
+    FVS,
     ADMINISTRACAO;
 
     public static final String CURINGA = "*";
