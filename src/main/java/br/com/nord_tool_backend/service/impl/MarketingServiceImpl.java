@@ -456,6 +456,10 @@ public class MarketingServiceImpl implements MarketingService {
                     d.setPosts(posts);
                 } catch (FalhaRedeException e) {
                     d.setTxErro(e.getMessage());
+                } catch (RuntimeException e) {
+                    // Resposta inesperada de uma rede (JSON diferente, conexão caída...) não pode derrubar a tela inteira.
+                    log.warn("Falha inesperada no painel do Marketing (conta {}, {}): {}", c.getId(), c.getCdRede(), e.getClass().getSimpleName());
+                    d.setTxErro("Não deu para ler os números de " + r.get().getNome() + " agora. Toque em Atualizar daqui a pouco.");
                 }
             }
             painel.add(d);
