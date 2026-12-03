@@ -52,6 +52,7 @@ class AcessoServiceImplTest {
     private SessaoService sessao;
     private br.com.nord_tool_backend.service.EmailService email;
     private AcessoServiceImpl service;
+    private br.com.nord_tool_backend.repository.AcessoAuditoriaRepository auditoria;
     private final List<Usuario> usuarios = new ArrayList<>();
     private final Map<Long, List<PerfilPermissao>> excecoes = new HashMap<>();
 
@@ -61,7 +62,8 @@ class AcessoServiceImplTest {
         autorizacao = mock(AutorizacaoService.class);
         sessao = mock(SessaoService.class);
         email = mock(br.com.nord_tool_backend.service.EmailService.class);
-        service = new AcessoServiceImpl(repository, autorizacao, sessao, email, new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(4), java.time.Clock.systemUTC());
+        auditoria = mock(br.com.nord_tool_backend.repository.AcessoAuditoriaRepository.class);
+        service = new AcessoServiceImpl(repository, autorizacao, sessao, email, new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(4), java.time.Clock.fixed(Instant.parse("2026-12-03T15:00:00Z"), java.time.ZoneOffset.UTC), auditoria);
         usuarios.add(usuario(10, "Admin", ADMIN, "ADMIN", true));
         usuarios.add(usuario(20, "Ana", USER, "USER", true));
         when(repository.listarUsuarios()).thenReturn(usuarios);
@@ -433,5 +435,47 @@ class AcessoServiceImplTest {
         // Bia é USER mas ganhou ADMIN em Administração; o Admin perdeu por exceção não.
         excecoes.put(30L, Collections.singletonList(new PerfilPermissao("ADMINISTRACAO", "ADMIN")));
         assertEquals(new java.util.LinkedHashSet<>(Arrays.asList(10L, 30L)), service.administradoresAtivos());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void registraNaAuditoriaCadaModuloAlteradoComAutorEHoraDeBrasilia() {
+        excecoes.put(20L, Collections.singletonList(new PerfilPermissao("MEDICOES", "LEITURA")));
+        service.salvar(20L, form("USER", false, "MEDICOES", "ESCRITA", "FINANCEIRO", "LEITURA"));
+        ArgumentCaptor<List<br.com.nord_tool_backend.repository.AcessoAuditoriaRepository.Mudanca>> c = ArgumentCaptor.forClass(List.class);
+        verify(auditoria).registrar(c.capture(), eq(10L), eq(java.time.LocalDateTime.of(2026, 12, 3, 12, 0)));
+        List<String> linhas = new ArrayList<>();
+        for (br.com.nord_tool_backend.repository.AcessoAuditoriaRepository.Mudanca m : c.getValue()) {
+            assertEquals(20L, m.getIdUsuarioAlvo());
+            assertEquals("Ana", m.getNmAlvo());
+            linhas.add(m.getCdModulo() + ":" + m.getCdDe() + ">" + m.getCdPara());
+        }
+        assertEquals(Arrays.asList("SITUACAO:ATIVO>INATIVO", "FINANCEIRO:NENHUM>LEITURA", "MEDICOES:LEITURA>ESCRITA"), linhas);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void auditoriaDoCargoTrazSoOQueMudouESemMudancaNaoRegistraPessoa() {
+        br.com.nord_tool_backend.domain.Cargo cargo = new br.com.nord_tool_backend.domain.Cargo();
+        cargo.setId(5L);
+        cargo.setNmCargo("Qualidade");
+        when(repository.listarCargos()).thenReturn(Collections.singletonList(cargo));
+        Map<Integer, List<PerfilPermissao>> doCargo = new HashMap<>();
+        doCargo.put(5, Arrays.asList(new PerfilPermissao("PROJETOS", "LEITURA"), new PerfilPermissao("VISTORIA", "LEITURA")));
+        when(repository.permissoesPorCargo()).thenReturn(doCargo);
+        when(repository.renovarSessoesDoCargo(5)).thenReturn(Collections.emptyList());
+        Map<String, String> novo = new HashMap<>();
+        novo.put("PROJETOS", "ADMIN");
+        novo.put("VISTORIA", "LEITURA");
+        novo.put("MEDICOES", "NENHUM");
+        service.salvarAcessosCargo(5, novo);
+        ArgumentCaptor<List<br.com.nord_tool_backend.repository.AcessoAuditoriaRepository.Mudanca>> c = ArgumentCaptor.forClass(List.class);
+        verify(auditoria).registrar(c.capture(), eq(10L), any());
+        assertEquals(1, c.getValue().size());
+        assertEquals(5, c.getValue().get(0).getIdCargo());
+        assertEquals("PROJETOS:LEITURA>ADMIN", c.getValue().get(0).getCdModulo() + ":" + c.getValue().get(0).getCdDe() + ">" + c.getValue().get(0).getCdPara());
+
+        service.salvar(20L, form("USER", true));
+        verify(auditoria).registrar(any(), eq(10L), any());
     }
 }
