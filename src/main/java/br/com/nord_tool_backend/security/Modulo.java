@@ -57,6 +57,7 @@ public enum Modulo {
     /** Controle de treinamentos (TRC): LEITURA vê o checklist e o painel; ESCRITA cria modelos e importa planilhas. */
     TREINAMENTOS,
     PROJETOS,
+    /** Controle de FVs por ciclo da Escadinha: LEITURA vê; ESCRITA configura os ciclos e cadastra as FVs. */
     FVS,
     ADMINISTRACAO;
 
