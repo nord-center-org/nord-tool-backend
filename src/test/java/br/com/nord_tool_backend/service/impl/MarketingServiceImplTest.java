@@ -98,6 +98,7 @@ class MarketingServiceImplTest {
         TokensRede aoConectar = new TokensRede("acesso-1", "renova-1", null, "ext-1", "Canal Teste", "https://foto/1.jpg");
         TokensRede aoRenovar;
         RuntimeException falha;
+        RuntimeException falhaRenovar;
         ResultadoPublicacao resultado = new ResultadoPublicacao("post-1", "https://rede/post-1", true, null);
         PainelRede painel = new PainelRede(10L, 500L, Collections.singletonList(
                 new PostRede("p1", "Vídeo", "https://mini", "https://link", "2026-11-20", 300L, 20L, 3L)));
@@ -133,6 +134,7 @@ class MarketingServiceImplTest {
         @Override
         public TokensRede renovar(TokensRede atual) {
             renovacoes++;
+            if (falhaRenovar != null) throw falhaRenovar;
             return aoRenovar;
         }
 
@@ -537,6 +539,20 @@ class MarketingServiceImplTest {
         relogioMs += MarketingServiceImpl.CACHE_PAINEL_MS + 1;
         service.painel(false);
         verify(repository, times(3)).contas(EU);
+    }
+
+    @Test
+    void erroInesperadoDeUmaRedeNoPainelViraAvisoNaContaSemDerrubarATela() {
+        when(repository.contas(EU)).thenReturn(Arrays.asList(conta(1L, RedeSocial.YOUTUBE, "a", null),
+                conta(2L, RedeSocial.INSTAGRAM, "b", null), conta(3L, RedeSocial.INSTAGRAM, "c", agoraData().plusMinutes(1))));
+        youtube.falha = new IllegalStateException("JSON inesperado");
+        instagram.falhaRenovar = new java.io.UncheckedIOException(new java.io.IOException("conexão caiu"));
+        List<MarketingPainelDto> p = service.painel(false);
+        assertEquals(3, p.size());
+        assertEquals("Não deu para ler os números de YouTube agora. Toque em Atualizar daqui a pouco.", p.get(0).getTxErro());
+        assertNull(p.get(1).getTxErro());
+        assertEquals(10L, p.get(1).getNrSeguidores());
+        assertTrue(p.get(2).getTxErro().startsWith("Não deu para ler os números de Instagram"));
     }
 
     @Test
