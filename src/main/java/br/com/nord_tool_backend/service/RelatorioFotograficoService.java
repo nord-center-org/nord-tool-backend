@@ -4,6 +4,7 @@ import br.com.nord_tool_backend.dto.RelatorioFotoDto;
 import br.com.nord_tool_backend.dto.RelatorioFotograficoDto;
 import br.com.nord_tool_backend.dto.RelatorioModeloDto;
 import br.com.nord_tool_backend.form.RelatorioFotoForm;
+import br.com.nord_tool_backend.form.RelatorioFotoPosicaoForm;
 import br.com.nord_tool_backend.form.RelatorioFotograficoForm;
 import br.com.nord_tool_backend.form.RelatorioModeloForm;
 import br.com.nord_tool_backend.form.RelatorioStatusForm;
@@ -47,6 +48,8 @@ public interface RelatorioFotograficoService {
     RelatorioFotoDto adicionarFoto(Long idItem, String nome, byte[] bytes, String txLegenda);
 
     RelatorioFotoDto alterarFoto(Long idFoto, RelatorioFotoForm form);
+
+    List<RelatorioFotoDto> posicionarFoto(Long idFoto, RelatorioFotoPosicaoForm form);
 
     void excluirFoto(Long idFoto);
 

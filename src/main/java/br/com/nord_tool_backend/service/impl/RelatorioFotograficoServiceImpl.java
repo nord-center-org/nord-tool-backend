@@ -10,6 +10,7 @@ import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.exception.NaoEncontradoException;
 import br.com.nord_tool_backend.exception.NegocioException;
 import br.com.nord_tool_backend.form.RelatorioFotoForm;
+import br.com.nord_tool_backend.form.RelatorioFotoPosicaoForm;
 import br.com.nord_tool_backend.form.RelatorioFotograficoForm;
 import br.com.nord_tool_backend.form.RelatorioItemForm;
 import br.com.nord_tool_backend.form.RelatorioModeloForm;
@@ -34,6 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -239,6 +242,7 @@ public class RelatorioFotograficoServiceImpl implements RelatorioFotograficoServ
     public RelatorioFotoDto adicionarFoto(Long idItem, String nome, byte[] bytes, String txLegenda) {
         UsuarioAutenticado u = autorizacao.exigir(Modulo.RELATORIO_FOTOGRAFICO, Acao.ESCRITA);
         Long idRelatorio = repository.relatorioDoItem(idItem).orElseThrow(() -> new NaoEncontradoException("Item não encontrado"));
+        repository.bloquearPosicoesFotos(idRelatorio);
         editavel(idRelatorio, u);
         if (repository.listarFotos(idRelatorio).size() >= MAX_FOTOS) {
             throw new NegocioException("O relatório pode ter no máximo " + MAX_FOTOS + " fotos");
@@ -256,10 +260,75 @@ public class RelatorioFotograficoServiceImpl implements RelatorioFotograficoServ
     public RelatorioFotoDto alterarFoto(Long idFoto, RelatorioFotoForm form) {
         UsuarioAutenticado u = autorizacao.exigir(Modulo.RELATORIO_FOTOGRAFICO, Acao.ESCRITA);
         RelatorioFotoDto f = fotoNoEscopo(idFoto, u);
+        if (form.getNrOrdem() != null) repository.bloquearPosicoesFotos(f.getIdRelatorio());
         editavel(f.getIdRelatorio(), u);
-        int ordem = form.getNrOrdem() == null ? f.getNrOrdem() : form.getNrOrdem();
-        repository.alterarFoto(idFoto, texto(form.getTxLegenda()), ordem);
+        repository.alterarFoto(idFoto, texto(form.getTxLegenda()), form.getNrOrdem());
         return foto(idFoto);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public List<RelatorioFotoDto> posicionarFoto(Long idFoto, RelatorioFotoPosicaoForm form) {
+        UsuarioAutenticado u = autorizacao.exigir(Modulo.RELATORIO_FOTOGRAFICO, Acao.ESCRITA);
+        RelatorioFotoDto inicial = fotoNoEscopo(idFoto, u);
+        Long idRelatorio = inicial.getIdRelatorio();
+        repository.bloquearPosicoesFotos(idRelatorio);
+        editavel(idRelatorio, u);
+        validarPosicao(form);
+
+        List<RelatorioFotoDto> fotos = repository.listarFotos(idRelatorio);
+        RelatorioFotoDto foto = fotos.stream().filter(f -> idFoto.equals(f.getId())).findFirst()
+                .orElseThrow(() -> new NaoEncontradoException("Foto não encontrada"));
+        List<RelatorioFotoDto> origem = fotosDoItem(fotos, foto.getIdItem());
+        if (form.getIdItemDestino() == null) {
+            int indice = origem.indexOf(foto);
+            int alvo = indice + form.getDeslocamento();
+            if (alvo < 0 || alvo >= origem.size()) return fotos;
+            Collections.swap(origem, indice, alvo);
+            salvarPosicoes(origem, foto.getIdItem());
+        } else {
+            moverParaItem(idRelatorio, foto, form.getIdItemDestino(), origem, fotos);
+        }
+        return repository.listarFotos(idRelatorio);
+    }
+
+    private static void validarPosicao(RelatorioFotoPosicaoForm form) {
+        Integer passo = form.getDeslocamento();
+        Long destino = form.getIdItemDestino();
+        if ((passo == null) == (destino == null)) {
+            throw new EntradaInvalidaException("Informe um deslocamento ou um item de destino");
+        }
+        if (passo != null && passo != -1 && passo != 1) {
+            throw new EntradaInvalidaException("O deslocamento deve ser -1 ou 1");
+        }
+    }
+
+    private void moverParaItem(Long idRelatorio, RelatorioFotoDto foto, Long idItemDestino,
+                              List<RelatorioFotoDto> origem, List<RelatorioFotoDto> fotos) {
+        if (idItemDestino.equals(foto.getIdItem())) return;
+        if (repository.relatorioDoItem(idItemDestino).filter(idRelatorio::equals).isEmpty()) {
+            throw new NaoEncontradoException("Item de destino não encontrado neste relatório");
+        }
+        List<RelatorioFotoDto> destino = fotosDoItem(fotos, idItemDestino);
+        origem.remove(foto);
+        destino.add(foto);
+        salvarPosicoes(origem, foto.getIdItem());
+        salvarPosicoes(destino, idItemDestino);
+    }
+
+    private static List<RelatorioFotoDto> fotosDoItem(List<RelatorioFotoDto> fotos, Long idItem) {
+        return fotos.stream().filter(f -> idItem.equals(f.getIdItem()))
+                .sorted(Comparator.comparing(RelatorioFotoDto::getNrOrdem).thenComparing(RelatorioFotoDto::getId))
+                .collect(Collectors.toList());
+    }
+
+    private void salvarPosicoes(List<RelatorioFotoDto> fotos, Long idItem) {
+        for (int i = 0; i < fotos.size(); i++) {
+            RelatorioFotoDto f = fotos.get(i);
+            if (!idItem.equals(f.getIdItem()) || !Integer.valueOf(i + 1).equals(f.getNrOrdem())) {
+                repository.posicionarFoto(f.getId(), idItem, i + 1);
+            }
+        }
     }
 
     @Override
@@ -267,9 +336,10 @@ public class RelatorioFotograficoServiceImpl implements RelatorioFotograficoServ
     public void excluirFoto(Long idFoto) {
         UsuarioAutenticado u = autorizacao.exigir(Modulo.RELATORIO_FOTOGRAFICO, Acao.ESCRITA);
         RelatorioFotoDto f = fotoNoEscopo(idFoto, u);
+        repository.bloquearPosicoesFotos(f.getIdRelatorio());
         editavel(f.getIdRelatorio(), u);
         repository.deletarFoto(idFoto);
-        apagarArquivos(java.util.Collections.singletonList(f.getIdArquivo()));
+        apagarArquivos(Collections.singletonList(f.getIdArquivo()));
     }
 
     @Override
@@ -290,7 +360,7 @@ public class RelatorioFotograficoServiceImpl implements RelatorioFotograficoServ
         String contentType = ArquivoValidador.validarImagem(nome, bytes);
         Long novo = armazenamento.salvar(nome, contentType, bytes);
         repository.trocarImagemFoto(idFoto, novo);
-        apagarArquivos(java.util.Collections.singletonList(f.getIdArquivo()));
+        apagarArquivos(Collections.singletonList(f.getIdArquivo()));
         return foto(idFoto);
     }
 
@@ -341,7 +411,7 @@ public class RelatorioFotograficoServiceImpl implements RelatorioFotograficoServ
         Long novo = armazenamento.salvar(nome, contentType, bytes);
         repository.alterarImagemModelo(idModelo, fundo, novo);
         Long antigo = fundo ? m.getIdArquivoFundo() : m.getIdArquivoIcone();
-        if (antigo != null) apagarArquivos(java.util.Collections.singletonList(antigo));
+        if (antigo != null) apagarArquivos(Collections.singletonList(antigo));
         return modelo(idModelo);
     }
 
@@ -353,7 +423,7 @@ public class RelatorioFotograficoServiceImpl implements RelatorioFotograficoServ
         RelatorioModeloDto m = modelo(idModelo);
         Long antigo = fundo ? m.getIdArquivoFundo() : m.getIdArquivoIcone();
         repository.alterarImagemModelo(idModelo, fundo, null);
-        if (antigo != null) apagarArquivos(java.util.Collections.singletonList(antigo));
+        if (antigo != null) apagarArquivos(Collections.singletonList(antigo));
         return modelo(idModelo);
     }
 

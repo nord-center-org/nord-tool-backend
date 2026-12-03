@@ -7,6 +7,7 @@ import br.com.nord_tool_backend.dto.RelatorioFotograficoDto;
 import br.com.nord_tool_backend.dto.RelatorioModeloDto;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.form.RelatorioFotoForm;
+import br.com.nord_tool_backend.form.RelatorioFotoPosicaoForm;
 import br.com.nord_tool_backend.form.RelatorioFotograficoForm;
 import br.com.nord_tool_backend.form.RelatorioModeloForm;
 import br.com.nord_tool_backend.form.RelatorioStatusForm;
@@ -31,6 +32,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import javax.validation.Valid;
 import java.io.IOException;
+import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
@@ -123,6 +125,13 @@ public class RelatorioFotograficoWriteController implements BaseResponse {
     @PutMapping("/fotos/{idFoto}")
     public ResponseEntity<ApiResponseBody<RelatorioFotoDto>> alterarFoto(@PathVariable Long idFoto, @Valid @RequestBody RelatorioFotoForm form) {
         return ok(service.alterarFoto(idFoto, form));
+    }
+
+    @Operation(summary = "Posiciona a foto no item ou move para outro item do mesmo relatório")
+    @PutMapping("/fotos/{idFoto}/posicao")
+    public ResponseEntity<ApiResponseBody<List<RelatorioFotoDto>>> posicionarFoto(
+            @PathVariable Long idFoto, @Valid @RequestBody RelatorioFotoPosicaoForm form) {
+        return ok(service.posicionarFoto(idFoto, form));
     }
 
     @Operation(summary = "Exclui a foto e o arquivo")

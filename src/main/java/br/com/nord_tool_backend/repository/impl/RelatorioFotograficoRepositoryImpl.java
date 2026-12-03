@@ -193,10 +193,22 @@ public class RelatorioFotograficoRepositoryImpl implements RelatorioFotograficoR
     }
 
     @Override
-    public int alterarFoto(Long idFoto, String txLegenda, int nrOrdem) {
+    public int alterarFoto(Long idFoto, String txLegenda, Integer nrOrdem) {
         return executor.executar("Erro ao alterar foto", () ->
                 jdbc.update(q("SPU.RELATORIO.FOTO.ALTERAR"), new MapSqlParameterSource()
-                        .addValue("id", idFoto).addValue("txLegenda", txLegenda).addValue("nrOrdem", nrOrdem)));
+                        .addValue("id", idFoto).addValue("txLegenda", txLegenda).addValue("nrOrdem", nrOrdem, Types.INTEGER)));
+    }
+
+    @Override
+    public void bloquearPosicoesFotos(Long idRelatorio) {
+        executor.executar("Erro ao bloquear posições das fotos", () ->
+                jdbc.queryForList(q("SPS.RELATORIO.FOTO.BLOQUEAR"), new MapSqlParameterSource("idRelatorio", idRelatorio), Long.class));
+    }
+
+    @Override
+    public void posicionarFoto(Long idFoto, Long idItem, int nrOrdem) {
+        executor.executar("Erro ao posicionar foto", () -> jdbc.update(q("SPU.RELATORIO.FOTO.POSICAO"),
+                new MapSqlParameterSource("idFoto", idFoto).addValue("idItem", idItem).addValue("nrOrdem", nrOrdem)));
     }
 
     @Override
