@@ -360,7 +360,7 @@ public class RelatorioFotograficoServiceImpl implements RelatorioFotograficoServ
         String contentType = ArquivoValidador.validarImagem(nome, bytes);
         Long novo = armazenamento.salvar(nome, contentType, bytes);
         repository.trocarImagemFoto(idFoto, novo);
-        apagarArquivos(java.util.Collections.singletonList(f.getIdArquivo()));
+        apagarArquivos(Collections.singletonList(f.getIdArquivo()));
         return foto(idFoto);
     }
 
@@ -411,7 +411,7 @@ public class RelatorioFotograficoServiceImpl implements RelatorioFotograficoServ
         Long novo = armazenamento.salvar(nome, contentType, bytes);
         repository.alterarImagemModelo(idModelo, fundo, novo);
         Long antigo = fundo ? m.getIdArquivoFundo() : m.getIdArquivoIcone();
-        if (antigo != null) apagarArquivos(java.util.Collections.singletonList(antigo));
+        if (antigo != null) apagarArquivos(Collections.singletonList(antigo));
         return modelo(idModelo);
     }
 
@@ -423,7 +423,7 @@ public class RelatorioFotograficoServiceImpl implements RelatorioFotograficoServ
         RelatorioModeloDto m = modelo(idModelo);
         Long antigo = fundo ? m.getIdArquivoFundo() : m.getIdArquivoIcone();
         repository.alterarImagemModelo(idModelo, fundo, null);
-        if (antigo != null) apagarArquivos(java.util.Collections.singletonList(antigo));
+        if (antigo != null) apagarArquivos(Collections.singletonList(antigo));
         return modelo(idModelo);
     }
 
