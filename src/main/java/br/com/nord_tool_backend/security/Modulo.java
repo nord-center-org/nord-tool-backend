@@ -65,6 +65,8 @@ public enum Modulo {
     PROJETOS,
     /** Controle de FVs por ciclo da Escadinha: LEITURA vê; ESCRITA configura os ciclos e cadastra as FVs. */
     FVS,
+    /** Diário de obra: LEITURA vê os dias e baixa PDF/vídeo; ESCRITA registra fotos e fecha o dia; ADMIN reabre e apaga dias de outros. */
+    DIARIO_OBRA,
     ADMINISTRACAO;
 
     public static final String CURINGA = "*";
