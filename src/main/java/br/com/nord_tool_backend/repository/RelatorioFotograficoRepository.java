@@ -58,7 +58,11 @@ public interface RelatorioFotograficoRepository {
 
     Long inserirFoto(Long idItem, Long idArquivo, String txLegenda);
 
-    int alterarFoto(Long idFoto, String txLegenda, int nrOrdem);
+    int alterarFoto(Long idFoto, String txLegenda, Integer nrOrdem);
+
+    void bloquearPosicoesFotos(Long idRelatorio);
+
+    void posicionarFoto(Long idFoto, Long idItem, int nrOrdem);
 
     int deletarFoto(Long idFoto);
 

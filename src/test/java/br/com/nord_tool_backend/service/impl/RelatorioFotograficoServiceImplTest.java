@@ -12,6 +12,7 @@ import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.exception.NaoEncontradoException;
 import br.com.nord_tool_backend.exception.NegocioException;
 import br.com.nord_tool_backend.form.RelatorioFotoForm;
+import br.com.nord_tool_backend.form.RelatorioFotoPosicaoForm;
 import br.com.nord_tool_backend.form.RelatorioFotograficoForm;
 import br.com.nord_tool_backend.form.RelatorioItemForm;
 import br.com.nord_tool_backend.form.RelatorioModeloForm;
@@ -266,6 +267,89 @@ class RelatorioFotograficoServiceImplTest {
         assertThrows(NaoEncontradoException.class, () -> service.baixarFoto(90L));
         assertThrows(NaoEncontradoException.class, () -> service.alterarFoto(90L, new RelatorioFotoForm()));
         verify(armazenamento, never()).abrir(anyLong());
+    }
+
+    @Test
+    void posicionarFotoTrocaVizinhasComDesempatePeloId() {
+        RelatorioFotoDto primeira = foto(90L, 5L, 500L);
+        RelatorioFotoDto segunda = foto(91L, 5L, 501L);
+        segunda.setTxLegenda("Fachada");
+        when(repository.buscarFoto(91L)).thenReturn(Optional.of(segunda));
+        when(repository.buscar(1L, 7L, false)).thenReturn(Optional.of(relatorio(1L, "RASCUNHO")));
+        when(repository.listarFotos(1L)).thenReturn(Arrays.asList(segunda, primeira));
+        RelatorioFotoPosicaoForm form = new RelatorioFotoPosicaoForm();
+        form.setDeslocamento(-1);
+        service.posicionarFoto(91L, form);
+        verify(repository).bloquearPosicoesFotos(1L);
+        verify(repository).posicionarFoto(90L, 5L, 2);
+        verify(repository, never()).alterarFoto(anyLong(), any(), any());
+        verify(repository, times(2)).listarFotos(1L);
+    }
+
+    @Test
+    void posicionarFotoNaoPassaDaPrimeiraPosicao() {
+        RelatorioFotoDto foto = foto(90L, 5L, 500L);
+        when(repository.buscarFoto(90L)).thenReturn(Optional.of(foto));
+        when(repository.buscar(1L, 7L, false)).thenReturn(Optional.of(relatorio(1L, "RASCUNHO")));
+        when(repository.listarFotos(1L)).thenReturn(Collections.singletonList(foto));
+        RelatorioFotoPosicaoForm form = new RelatorioFotoPosicaoForm();
+        form.setDeslocamento(-1);
+        assertEquals(Collections.singletonList(foto), service.posicionarFoto(90L, form));
+        verify(repository, never()).posicionarFoto(anyLong(), anyLong(), anyInt());
+    }
+
+    @Test
+    void posicionarFotoMoveParaFimDeOutroItemSemTrocarArquivo() {
+        RelatorioFotoDto foto = foto(90L, 5L, 500L);
+        RelatorioFotoDto restante = foto(91L, 5L, 501L);
+        restante.setNrOrdem(2);
+        RelatorioFotoDto outra = foto(92L, 6L, 502L);
+        when(repository.buscarFoto(90L)).thenReturn(Optional.of(foto));
+        when(repository.buscar(1L, 7L, false)).thenReturn(Optional.of(relatorio(1L, "RASCUNHO")));
+        when(repository.relatorioDoItem(6L)).thenReturn(Optional.of(1L));
+        when(repository.listarFotos(1L)).thenReturn(Arrays.asList(foto, restante, outra));
+        RelatorioFotoPosicaoForm form = new RelatorioFotoPosicaoForm();
+        form.setIdItemDestino(6L);
+        service.posicionarFoto(90L, form);
+        verify(repository).posicionarFoto(91L, 5L, 1);
+        verify(repository).posicionarFoto(90L, 6L, 2);
+        verify(repository, never()).deletarFoto(anyLong());
+        verify(armazenamento, never()).apagar(anyLong());
+    }
+
+    @Test
+    void posicionarFotoRejeitaDestinoDeOutroRelatorio() {
+        RelatorioFotoDto foto = foto(90L, 5L, 500L);
+        when(repository.buscarFoto(90L)).thenReturn(Optional.of(foto));
+        when(repository.buscar(1L, 7L, false)).thenReturn(Optional.of(relatorio(1L, "RASCUNHO")));
+        when(repository.relatorioDoItem(6L)).thenReturn(Optional.of(2L));
+        when(repository.listarFotos(1L)).thenReturn(Collections.singletonList(foto));
+        RelatorioFotoPosicaoForm form = new RelatorioFotoPosicaoForm();
+        form.setIdItemDestino(6L);
+        assertThrows(NaoEncontradoException.class, () -> service.posicionarFoto(90L, form));
+        verify(repository, never()).posicionarFoto(anyLong(), anyLong(), anyInt());
+    }
+
+    @Test
+    void posicionarFotoNaoAlteraRelatorioCompartilhadoEmLeitura() {
+        when(repository.buscarFoto(90L)).thenReturn(Optional.of(foto(90L, 5L, 500L)));
+        RelatorioFotograficoDto r = relatorio(1L, "RASCUNHO");
+        r.setInProprio(false);
+        when(repository.buscar(1L, 7L, false)).thenReturn(Optional.of(r));
+        RelatorioFotoPosicaoForm form = new RelatorioFotoPosicaoForm();
+        form.setDeslocamento(1);
+        assertThrows(AcessoNegadoException.class, () -> service.posicionarFoto(90L, form));
+        verify(repository, never()).posicionarFoto(anyLong(), anyLong(), anyInt());
+    }
+
+    @Test
+    void alterarLegendaNaoRegravaPosicaoAntiga() {
+        when(repository.buscarFoto(90L)).thenReturn(Optional.of(foto(90L, 5L, 500L)));
+        when(repository.buscar(1L, 7L, false)).thenReturn(Optional.of(relatorio(1L, "RASCUNHO")));
+        RelatorioFotoForm form = new RelatorioFotoForm();
+        form.setTxLegenda("Legenda nova");
+        service.alterarFoto(90L, form);
+        verify(repository).alterarFoto(90L, "Legenda nova", null);
     }
 
     @Test
