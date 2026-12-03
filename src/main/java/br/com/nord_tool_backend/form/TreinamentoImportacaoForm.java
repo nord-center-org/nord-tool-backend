@@ -2,6 +2,8 @@ package br.com.nord_tool_backend.form;
 
 import lombok.Data;
 
+import javax.validation.constraints.Max;
+import javax.validation.constraints.Min;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
 import java.util.List;
@@ -16,4 +18,8 @@ public class TreinamentoImportacaoForm {
     /** Usado quando a planilha não tem a coluna do treinamento (ex.: planilha de um treinamento só). */
     private String treinamentoPadrao;
     private boolean simular = true;
+    /** Linha do cabeçalho no arquivo (planilhas do TRC costumam ter título antes): os avisos usam a numeração do Excel. */
+    @Min(value = 1, message = "Linha do cabeçalho inválida")
+    @Max(value = 1000, message = "Linha do cabeçalho inválida")
+    private Integer linhaCabecalho;
 }

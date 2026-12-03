@@ -122,7 +122,7 @@ public class TreinamentoServiceImpl implements TreinamentoService {
         Map<String, TreinamentoRepository.Linha> porChave = new LinkedHashMap<>();
         Map<String, Integer> primeiraLinha = new HashMap<>();
         String padrao = limpo(form.getTreinamentoPadrao(), 150);
-        int numero = 1; // a linha 1 é o cabeçalho
+        int numero = form.getLinhaCabecalho() == null ? 1 : form.getLinhaCabecalho(); // as linhas vêm logo depois do cabeçalho
         for (Map<String, String> bruta : form.getLinhas()) {
             numero++;
             Map<String, String> l = bruta == null ? Map.of() : bruta;
