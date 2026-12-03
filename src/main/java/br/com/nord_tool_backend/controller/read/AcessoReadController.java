@@ -26,6 +26,12 @@ public class AcessoReadController implements BaseResponse {
         return ok(service.listarColaboradoresLegados());
     }
 
+    @Operation(summary = "Histórico das mudanças de acesso (quem, o quê, de qual nível para qual, quando)")
+    @GetMapping("/auditoria")
+    public ResponseEntity<ApiResponseBody<java.util.List<br.com.nord_tool_backend.dto.AcessoAuditoriaDto>>> auditoria() {
+        return ok(service.auditoria());
+    }
+
     @Operation(summary = "Usuários com acessos efetivos, perfis e módulos")
     @GetMapping
     public ResponseEntity<ApiResponseBody<AcessosDto>> listar() {

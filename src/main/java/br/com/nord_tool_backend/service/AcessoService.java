@@ -10,6 +10,8 @@ public interface AcessoService {
     /** Aprova (com as fases em que a pessoa entra) ou recusa um cadastro pendente. */
     AcessoUsuarioDto decidirCadastro(Long idUsuario, br.com.nord_tool_backend.form.DecisaoCadastroForm form);
     br.com.nord_tool_backend.dto.AcessoCargoDto salvarAcessosCargo(Integer idCargo, java.util.Map<String, String> acessos);
+    /** Últimas mudanças de acesso (pessoas e cargos), da mais nova para a mais antiga. */
+    java.util.List<br.com.nord_tool_backend.dto.AcessoAuditoriaDto> auditoria();
     AcessoUsuarioDto definirSuperior(Long idUsuario, Long idSuperior);
     AcessoUsuarioDto salvarDados(Long idUsuario, br.com.nord_tool_backend.form.DadosUsuarioForm form);
     /** Gera uma senha provisória; a pessoa cria a senha nova no próximo login. */

@@ -48,6 +48,7 @@ public class AcessoServiceImpl implements AcessoService {
     private final br.com.nord_tool_backend.service.EmailService email;
     private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
     private final java.time.Clock clock;
+    private final br.com.nord_tool_backend.repository.AcessoAuditoriaRepository auditoria;
     private final java.security.SecureRandom aleatorio = new java.security.SecureRandom();
 
     static final int HORAS_SENHA_PROVISORIA = 72;
@@ -58,13 +59,15 @@ public class AcessoServiceImpl implements AcessoService {
     @org.springframework.beans.factory.annotation.Autowired
     public AcessoServiceImpl(AcessoRepository repository, AutorizacaoService autorizacao, SessaoService sessao,
                              br.com.nord_tool_backend.service.EmailService email,
-                             org.springframework.security.crypto.password.PasswordEncoder passwordEncoder, java.time.Clock clock) {
+                             org.springframework.security.crypto.password.PasswordEncoder passwordEncoder, java.time.Clock clock,
+                             br.com.nord_tool_backend.repository.AcessoAuditoriaRepository auditoria) {
         this.repository = repository;
         this.autorizacao = autorizacao;
         this.sessao = sessao;
         this.email = email;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
+        this.auditoria = auditoria;
     }
 
     @Override
@@ -127,6 +130,19 @@ public class AcessoServiceImpl implements AcessoService {
             repository.alterarPerfilESituacao(idUsuario, perfil.getIdPerfil(), ativo);
             repository.substituirExcecoes(idUsuario, excecoes);
             sessao.invalidar(idUsuario);
+            List<br.com.nord_tool_backend.repository.AcessoAuditoriaRepository.Mudanca> mudancas = new ArrayList<>();
+            if (!Objects.equals(alvo.getIdPerfil(), perfil.getIdPerfil())) {
+                mudancas.add(mudancaPessoa(alvo, CD_AUDITORIA_PERFIL, alvo.getCdPerfil(), perfil.getCdPerfil()));
+            }
+            if (Boolean.TRUE.equals(alvo.getInAtivo()) != ativo) {
+                mudancas.add(mudancaPessoa(alvo, CD_AUDITORIA_SITUACAO, Boolean.TRUE.equals(alvo.getInAtivo()) ? "ATIVO" : "INATIVO", ativo ? "ATIVO" : "INATIVO"));
+            }
+            for (Modulo m : Modulo.values()) {
+                Acao de = anteriores.getOrDefault(m, Acao.NENHUM);
+                Acao para = novas.getOrDefault(m, Acao.NENHUM);
+                if (de != para) mudancas.add(mudancaPessoa(alvo, m.name(), de.name(), para.name()));
+            }
+            auditoria.registrar(mudancas, atual.getId(), agora());
         }
         alvo.setIdPerfil(perfil.getIdPerfil());
         alvo.setCdPerfil(perfil.getCdPerfil());
@@ -243,7 +259,7 @@ public class AcessoServiceImpl implements AcessoService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public br.com.nord_tool_backend.dto.AcessoCargoDto salvarAcessosCargo(Integer idCargo, Map<String, String> acessos) {
-        autorizacao.exigir(Modulo.ADMINISTRACAO, Acao.ADMIN);
+        UsuarioAutenticado autor = autorizacao.exigir(Modulo.ADMINISTRACAO, Acao.ADMIN);
         br.com.nord_tool_backend.domain.Cargo cargo = repository.listarCargos().stream().filter(c -> c.getId() != null && c.getId().intValue() == idCargo).findFirst()
                 .orElseThrow(() -> new NaoEncontradoException("Cargo não encontrado"));
         List<PerfilPermissao> lista = new ArrayList<>();
@@ -254,10 +270,43 @@ public class AcessoServiceImpl implements AcessoService {
             if (modulo.subacesso() ? acao == Acao.NENHUM : acao != Acao.NENHUM) lista.add(new PerfilPermissao(modulo.name(), acao.name()));
         }
         lista.sort((a, b) -> a.getCdModulo().compareTo(b.getCdModulo()));
+        Map<String, String> antes = new java.util.TreeMap<>();
+        repository.permissoesPorCargo().getOrDefault(idCargo, Collections.emptyList()).forEach(p -> antes.put(p.getCdModulo(), p.getCdAcao()));
+        Map<String, String> depois = new java.util.TreeMap<>();
+        lista.forEach(p -> depois.put(p.getCdModulo(), p.getCdAcao()));
+        List<br.com.nord_tool_backend.repository.AcessoAuditoriaRepository.Mudanca> mudancas = new ArrayList<>();
+        java.util.Set<String> chaves = new java.util.TreeSet<>(antes.keySet());
+        chaves.addAll(depois.keySet());
+        for (String m : chaves) {
+            if (!Objects.equals(antes.get(m), depois.get(m))) {
+                mudancas.add(new br.com.nord_tool_backend.repository.AcessoAuditoriaRepository.Mudanca(null, idCargo, cargo.getNmCargo(), m, antes.get(m), depois.get(m)));
+            }
+        }
         repository.substituirAcessosCargo(idCargo, lista);
+        auditoria.registrar(mudancas, autor.getId(), agora());
         // Quem tem o cargo entra de novo já com o pacote novo.
         for (Long id : repository.renovarSessoesDoCargo(idCargo)) sessao.invalidar(id);
         return new br.com.nord_tool_backend.dto.AcessoCargoDto(idCargo, cargo.getNmCargo(), acessosDoCargo(lista));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<br.com.nord_tool_backend.dto.AcessoAuditoriaDto> auditoria() {
+        autorizacao.exigir(Modulo.ADMINISTRACAO, Acao.ADMIN);
+        return auditoria.listar(LIMITE_AUDITORIA);
+    }
+
+    static final String CD_AUDITORIA_PERFIL = "PERFIL";
+    static final String CD_AUDITORIA_SITUACAO = "SITUACAO";
+    static final int LIMITE_AUDITORIA = 300;
+
+    private static br.com.nord_tool_backend.repository.AcessoAuditoriaRepository.Mudanca mudancaPessoa(Usuario alvo, String modulo, String de, String para) {
+        return new br.com.nord_tool_backend.repository.AcessoAuditoriaRepository.Mudanca(alvo.getId(), null, alvo.getNmNome(), modulo, de, para);
+    }
+
+    /** Agora em Brasília (as datas do banco são sem fuso). */
+    private java.time.LocalDateTime agora() {
+        return java.time.LocalDateTime.now(clock.withZone(java.time.ZoneId.of("America/Sao_Paulo")));
     }
 
     @Override
