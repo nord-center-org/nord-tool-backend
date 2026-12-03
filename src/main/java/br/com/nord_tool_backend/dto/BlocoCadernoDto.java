@@ -17,6 +17,9 @@ public class BlocoCadernoDto {
     private LocalDateTime dhCriacao;
     private LocalDateTime dhAlteracao;
     private Long qtPaginas;
+    /** Acadêmico (FUNC-17): matéria a que pertence (só na lista). */
+    private Long idMateria;
+    private String nmMateria;
     /** Primeira página, para a miniatura da capa. */
     private Long idCapa;
     private List<BlocoPaginaDto> paginas;
