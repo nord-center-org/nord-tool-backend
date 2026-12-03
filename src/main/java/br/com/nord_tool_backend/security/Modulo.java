@@ -54,6 +54,8 @@ public enum Modulo {
     GAMES,
     /** Marketing: contas de redes sociais conectadas, publicar vídeos e ver as views (cada pessoa só as próprias contas). */
     MARKETING,
+    /** Controle de treinamentos (TRC): LEITURA vê o checklist e o painel; ESCRITA cria modelos e importa planilhas. */
+    TREINAMENTOS,
     ADMINISTRACAO;
 
     public static final String CURINGA = "*";
