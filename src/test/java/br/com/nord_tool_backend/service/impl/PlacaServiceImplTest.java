@@ -142,4 +142,35 @@ class PlacaServiceImplTest {
         when(repository.arquivoDaImagem(8L)).thenReturn(java.util.Optional.empty());
         org.junit.jupiter.api.Assertions.assertThrows(br.com.nord_tool_backend.exception.NaoEncontradoException.class, () -> service.baixarImagemSolta(8L));
     }
+
+    // ---------- v3: design livre ----------
+
+    @Test
+    void designLivreGrandeCabeAteOLimite() throws Exception {
+        when(repository.modelo(3L)).thenReturn(Optional.of(modelo(3)));
+        when(repository.inserirPlaca(eq(7L), eq(3L), anyString(), anyString(), eq(1L))).thenReturn(20L);
+        PlacaDto salva = new PlacaDto();
+        salva.setId(20L);
+        salva.setIdObra(7L);
+        salva.setTxValores("{}");
+        when(repository.placa(20L)).thenReturn(Optional.of(salva));
+        PlacaForm f = form();
+        com.fasterxml.jackson.databind.node.ObjectNode v = mapper.createObjectNode();
+        v.put("livre", true);
+        com.fasterxml.jackson.databind.node.ArrayNode els = v.putObject("design").putArray("elementos");
+        for (int i = 0; i < 150; i++) els.addObject().put("id", "e" + i).put("texto", "x".repeat(200));
+        f.setValores(v);
+        service.criar(f);
+        verify(repository).inserirPlaca(eq(7L), eq(3L), anyString(), anyString(), eq(1L));
+
+        v.put("sobra", "x".repeat(PlacaServiceImpl.MAX_JSON));
+        assertThrows(EntradaInvalidaException.class, () -> service.criar(f));
+    }
+
+    @Test
+    void imagensRecentesPedemLeituraELimite() {
+        when(repository.imagensRecentes(PlacaServiceImpl.MAX_IMAGENS_RECENTES)).thenReturn(java.util.Arrays.asList(9L, 8L));
+        assertEquals(java.util.Arrays.asList(9L, 8L), service.imagensRecentes());
+        verify(autorizacao).exigir(Modulo.PLACAS, Acao.LEITURA);
+    }
 }

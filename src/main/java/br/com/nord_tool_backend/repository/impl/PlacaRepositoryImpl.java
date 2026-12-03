@@ -126,6 +126,12 @@ public class PlacaRepositoryImpl implements PlacaRepository {
     }
 
     @Override
+    public List<Long> imagensRecentes(int limite) {
+        return executor.executar("Erro ao listar imagens da placa", () ->
+                jdbc.queryForList(q("SPS.PLACA.IMAGEM.RECENTES"), new MapSqlParameterSource("limite", limite), Long.class));
+    }
+
+    @Override
     public Optional<Long> arquivoDaImagem(Long idImagem) {
         return executor.executar("Erro ao buscar imagem da placa", () ->
                 jdbc.queryForList(q("SPS.PLACA.IMAGEM.ARQUIVO"), new MapSqlParameterSource("id", idImagem), Long.class).stream().findFirst());

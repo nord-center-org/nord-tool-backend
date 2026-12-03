@@ -34,7 +34,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class PlacaServiceImpl implements PlacaService {
 
-    static final int MAX_JSON = 20_000;
+    /** v3: o design livre guarda todos os elementos no JSON; cabe com folga em ~150 elementos. */
+    static final int MAX_JSON = 200_000;
+    /** v3: quantas imagens já enviadas o painel do editor mostra. */
+    static final int MAX_IMAGENS_RECENTES = 60;
 
     private final PlacaRepository repository;
     private final AutorizacaoService autorizacao;
@@ -175,6 +178,13 @@ public class PlacaServiceImpl implements PlacaService {
         autorizacao.exigir(Modulo.PLACAS, Acao.LEITURA);
         Long arquivo = repository.arquivoDaImagem(idImagem).orElseThrow(() -> new NaoEncontradoException("Imagem não encontrada"));
         return new ArquivoDownload(armazenamento.abrir(arquivo), arquivo);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Long> imagensRecentes() {
+        autorizacao.exigir(Modulo.PLACAS, Acao.LEITURA);
+        return repository.imagensRecentes(MAX_IMAGENS_RECENTES);
     }
 
     private PlacaModeloDto modelo(Long id) {

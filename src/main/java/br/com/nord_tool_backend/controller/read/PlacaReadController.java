@@ -45,6 +45,12 @@ public class PlacaReadController implements BaseResponse {
         return ArquivoResponse.imagem(service.baixarImagem(id, tipo), ifNoneMatch);
     }
 
+    @Operation(summary = "Últimas imagens soltas enviadas (ids), para o painel do editor livre")
+    @GetMapping("/imagens")
+    public ResponseEntity<ApiResponseBody<List<Long>>> imagensRecentes() {
+        return ok(service.imagensRecentes());
+    }
+
     @Operation(summary = "Imagem solta posta na folha de um modelo ou de uma placa")
     @GetMapping("/imagens/{id}")
     public ResponseEntity<byte[]> imagemSolta(@PathVariable Long id, @RequestHeader(value = "If-None-Match", required = false) String ifNoneMatch) {
