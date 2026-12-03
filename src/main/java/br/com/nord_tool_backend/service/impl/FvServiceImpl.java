@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
 
 /**
  * Controle de FVs (fichas de verificação) por ciclo da Escadinha. Cada ciclo tem a lista de FVs que exige; quando o
- * ciclo começa num pavimento da torre (primeira atividade marcada na Escadinha), o início é registrado uma única vez e
+ * ciclo começa num pavimento da torre (primeira atividade marcada na Escadinha) e já tem FVs configuradas, o início é registrado uma única vez e
  * as FVs configuradas naquele momento viram "pendente criar". Mudar a configuração vale para os próximos inícios.
  * O status é manual; a integração com o Snag fica para depois e não é necessária para nada daqui funcionar.
  */
