@@ -33,6 +33,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -81,10 +82,15 @@ class TreinamentoServiceImplTest {
         assertEquals(1, r.getIgnorados());
         assertEquals(1, r.getDuplicados().size());
         assertEquals(4, r.getDuplicados().get(0).getLinha());
+        TreinamentoImportacaoForm comTitulo = form(true, List.of(linha("funcionario", "Ana", "treinamento", "NR-35"), linha("funcionario", "ana", "treinamento", "nr-35")));
+        comTitulo.setLinhaCabecalho(2);
+        TreinamentoDto.Aviso aviso = service.importar(comTitulo).getDuplicados().get(0);
+        assertEquals(4, aviso.getLinha());
+        assertTrue(aviso.getMensagem().contains("repete a linha 3"));
         assertEquals(2, r.getErros().size());
         assertFalse(r.isGravado());
         verify(repository, never()).gravar(anyLong(), anyList(), anyLong());
-        verify(autorizacao).exigir(Modulo.TREINAMENTOS, Acao.LEITURA);
+        verify(autorizacao, times(2)).exigir(Modulo.TREINAMENTOS, Acao.LEITURA);
     }
 
     @Test
