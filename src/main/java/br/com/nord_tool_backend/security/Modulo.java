@@ -44,6 +44,8 @@ public enum Modulo {
     CUBICAGEM,
     /** Treinos (Gestão individual): LEITURA vê, ESCRITA registra. */
     TREINOS,
+    /** Acadêmico (Gestão individual): cursos, matérias, cadernos da matéria e provas/entregas no cronograma. */
+    ACADEMICO,
     /** Repertório: LEITURA vê e toca, ESCRITA cria, altera e compartilha. */
     REPERTORIO,
     /** Mapas mentais (Ferramentas): mapas pessoais; LEITURA vê, ESCRITA cria e altera. */
