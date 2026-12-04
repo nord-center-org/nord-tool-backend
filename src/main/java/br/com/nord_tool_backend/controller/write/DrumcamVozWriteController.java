@@ -31,7 +31,7 @@ public class DrumcamVozWriteController implements BaseResponse {
     @Operation(summary = "Cria uma Sala de Voz e devolve o código e o bilhete para entrar nela")
     @PostMapping("/salas")
     public ResponseEntity<ApiResponseBody<DrumcamVozSalaDto>> criar(@Valid @RequestBody DrumcamVozForm form) {
-        return ok(service.criar(form.getNome()));
+        return ok(service.criar(form.getNome(), form.getTituloSala(), Boolean.TRUE.equals(form.getListada())));
     }
 
     @Operation(summary = "Entra numa Sala de Voz pelo código (ou volta a ela com o mesmo participante)")

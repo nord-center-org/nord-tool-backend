@@ -307,4 +307,35 @@ class DrumcamVozServiceImplTest {
         assertEquals("AB12CD", DrumcamVozServiceImpl.normalizar(" ab-12 cd "));
         assertEquals("", DrumcamVozServiceImpl.normalizar(null));
     }
+    @Test
+    void listaSomenteSalasPublicadasComGenteConectada() throws Exception {
+        DrumcamVozSalaDto antiga = service.criar("Músico");
+        abrir(antiga.getBilhete());
+        DrumcamVozSalaDto listada = service.criar("Músico", "Reunião de ensaio", true);
+        assertTrue(service.abertas().isEmpty());
+        Canal anfitriao = abrir(listada.getBilhete());
+        usuarioAtual = 2L;
+        var salas = service.abertas();
+        assertEquals(1, salas.size());
+        assertEquals("Reunião de ensaio", salas.get(0).getTitulo());
+        assertEquals(1, salas.get(0).getOcupantes());
+        assertEquals(8, salas.get(0).getCapacidade());
+        assertFalse(mapper.writeValueAsString(salas).contains("bilhete"));
+        Canal visitante = entrar(2, salas.get(0).getCodigo(), "Visitante");
+        assertNull(visitante.fechadoPor);
+        assertEquals(2, service.abertas().get(0).getOcupantes());
+        service.desconectar(anfitriao);
+        service.desconectar(visitante);
+        assertTrue(service.abertas().isEmpty());
+    }
+
+    @Test
+    void marcaSalaLotadaSemEntregarBilhetePelaLista() {
+        DrumcamVozSalaDto s = service.criar("Músico", "", true);
+        abrir(s.getBilhete());
+        for (int i = 2; i <= 8; i++) entrar(i, s.getCodigo(), "Visitante");
+        assertEquals("Sala de voz", service.abertas().get(0).getTitulo());
+        assertTrue(service.abertas().get(0).isLotada());
+        assertThrows(EntradaInvalidaException.class, () -> service.entrar(s.getCodigo(), "Extra", null));
+    }
 }
