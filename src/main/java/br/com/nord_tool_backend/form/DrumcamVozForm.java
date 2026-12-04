@@ -11,6 +11,11 @@ public class DrumcamVozForm {
     @Size(max = 60, message = "Nome grande demais")
     private String nome;
 
+    @Size(max = 60, message = "Título da sala grande demais")
+    private String tituloSala;
+
+    private Boolean listada;
+
     @Pattern(regexp = "^[A-Za-z0-9_-]{1,40}$", message = "Participante inválido")
     private String retomar;
 }

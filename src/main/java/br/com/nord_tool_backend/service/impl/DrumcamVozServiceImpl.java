@@ -1,6 +1,7 @@
 package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.dto.DrumcamVozSalaDto;
+import br.com.nord_tool_backend.dto.DrumcamVozSalaAbertaDto;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.exception.NaoEncontradoException;
 import br.com.nord_tool_backend.security.Acao;
@@ -23,6 +24,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Collectors;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -94,12 +98,18 @@ public class DrumcamVozServiceImpl implements DrumcamVozService {
     private static final class Sala {
         private final String codigo;
         private final Long criador;
+        private final String titulo;
+        private final boolean listada;
+        private final Instant criadaEm;
         private final Map<String, Participante> participantes = new LinkedHashMap<>();
         private Instant vaziaDesde;
 
-        private Sala(String codigo, Long criador, Instant agora) {
+        private Sala(String codigo, Long criador, String titulo, boolean listada, Instant agora) {
             this.codigo = codigo;
             this.criador = criador;
+            this.titulo = titulo;
+            this.listada = listada;
+            this.criadaEm = agora;
             this.vaziaDesde = agora;
         }
 
@@ -140,7 +150,7 @@ public class DrumcamVozServiceImpl implements DrumcamVozService {
     }
 
     @Override
-    public synchronized DrumcamVozSalaDto criar(String nome) {
+    public synchronized DrumcamVozSalaDto criar(String nome, String titulo, boolean listada) {
         Long eu = autorizacao.exigir(Modulo.REPERTORIO, Acao.LEITURA).getId();
         limpar();
         if (salas.size() >= MAX_SALAS) throw new EntradaInvalidaException("Muitas salas abertas agora. Tente de novo em instantes.");
@@ -150,9 +160,24 @@ public class DrumcamVozServiceImpl implements DrumcamVozService {
         do {
             codigo = codigoNovo();
         } while (salas.containsKey(codigo));
-        Sala sala = new Sala(codigo, eu, clock.instant());
+        Sala sala = new Sala(codigo, eu, tituloLimpo(titulo), listada, clock.instant());
         salas.put(codigo, sala);
         return new DrumcamVozSalaDto(codigo, novoBilhete(sala, null, eu, nome));
+    }
+
+    @Override
+    public synchronized List<DrumcamVozSalaAbertaDto> abertas() {
+        autorizacao.exigir(Modulo.REPERTORIO, Acao.LEITURA);
+        limpar();
+        return salas.values().stream()
+            .filter(s -> s.listada && s.conectados() > 0)
+            .sorted(Comparator.<Sala>comparingInt(s -> s.participantes.size() >= MAX_PARTICIPANTES ? 1 : 0)
+                .thenComparing(s -> s.criadaEm, Comparator.reverseOrder())
+                .thenComparing(s -> s.codigo))
+            .limit(100)
+            .map(s -> new DrumcamVozSalaAbertaDto(s.codigo, s.titulo, s.conectados(),
+                MAX_PARTICIPANTES, s.participantes.size() >= MAX_PARTICIPANTES))
+            .collect(Collectors.toList());
     }
 
     @Override
@@ -318,6 +343,11 @@ public class DrumcamVozServiceImpl implements DrumcamVozService {
 
     static String normalizar(String codigo) {
         return codigo == null ? "" : codigo.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
+    }
+
+    private static String tituloLimpo(String titulo) {
+        String n = titulo == null ? "" : titulo.replaceAll("[\\p{Cntrl}<>]", "").trim();
+        return n.isEmpty() ? "Sala de voz" : n.substring(0, Math.min(n.length(), 60));
     }
 
     private static String nomeLimpo(String nome) {
