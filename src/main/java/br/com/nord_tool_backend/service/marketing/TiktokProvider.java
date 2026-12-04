@@ -15,8 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * TikTok (Login Kit + Content Posting API, postagem direta). Enquanto o app do TikTok não passa pela auditoria, o
- * TikTok só aceita posts privados ("só eu"): o NordTool tenta público quando pedido e, se recusado, posta privado e avisa.
+ * TikTok Login Kit e Content Posting API. Preserva a visibilidade explícita.
  */
 @Component
 public class TiktokProvider extends ProviderHttp {
@@ -133,46 +132,79 @@ public class TiktokProvider extends ProviderHttp {
 
     @Override
     public ResultadoPublicacao publicar(String acesso, String idExterno, VideoParaPublicar video) {
-        JsonNode info = postJson(API + "/post/publish/creator_info/query/", acesso, "{}");
-        verificar(info);
-        List<String> opcoes = new ArrayList<>();
-        info.at("/data/privacy_level_options").forEach(o -> opcoes.add(o.asText()));
-        boolean querPublico = video.isPublico() && opcoes.contains(PUBLICO);
-        String privacidade;
-        if (querPublico) privacidade = PUBLICO;
-        else if (opcoes.isEmpty() || opcoes.contains(PRIVADO)) privacidade = PRIVADO;
-        else privacidade = opcoes.get(0);
-        String aviso = video.isPublico() && !querPublico
-                ? "O TikTok só liberou post privado para esta conta. Dá para torná-lo público no app do TikTok." : null;
-
-        JsonNode inicio;
-        try {
-            inicio = iniciar(acesso, video, privacidade);
-        } catch (FalhaRedeException e) {
-            if (!PUBLICO.equals(privacidade)) throw e;
-            // App ainda sem auditoria: o TikTok só aceita privado.
-            privacidade = PRIVADO;
-            aviso = "O TikTok postou como privado (\"só eu\"): enquanto o app do NordTool não passa pela auditoria do TikTok, "
-                    + "os posts pela API ficam privados. Dá para torná-lo público no app do TikTok.";
-            inicio = iniciar(acesso, video, privacidade);
-        }
-        String publishId = inicio.at("/data/publish_id").asText("");
-        String uploadUrl = inicio.at("/data/upload_url").asText("");
-        if (publishId.isEmpty() || uploadUrl.isEmpty()) throw new FalhaRedeException("TikTok não abriu o envio do vídeo.");
-        enviarPartes(uploadUrl, video);
-        String id = aguardar(acesso, publishId);
-        return new ResultadoPublicacao(id == null ? publishId : id, null, PUBLICO.equals(privacidade), aviso);
+        String privacidade = video.isPublico() ? PUBLICO : PRIVADO;
+        exigirPrivacidade(infoCriador(acesso), privacidade);
+        Preparacao inicio = iniciar(acesso, video, privacidade, false, false, false);
+        enviarPartes(inicio.uploadUrl, video);
+        String id = aguardar(acesso, inicio.publishId);
+        return new ResultadoPublicacao(id == null ? inicio.publishId : id, null, video.isPublico(), null);
     }
 
-    private JsonNode iniciar(String acesso, VideoParaPublicar video, String privacidade) {
+    public Map<String, Object> contaFilaPrivada(String acesso) {
+        JsonNode info = infoCriador(acesso);
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("apelido", info.path("creator_nickname").asText(""));
+        r.put("privado", visibilidades(info).contains(PRIVADO));
+        r.put("duracaoMaximaSegundos", info.path("max_video_post_duration_sec").asInt(0));
+        return r;
+    }
+
+    public Preparacao prepararFilaPrivada(String acesso, VideoParaPublicar video, double segundos, boolean marca, boolean ia) {
+        JsonNode info = infoCriador(acesso);
+        exigirPrivacidade(info, PRIVADO);
+        int max = info.path("max_video_post_duration_sec").asInt(0);
+        if (!(segundos >= 3 && segundos <= max)) {
+            throw new FalhaRedeException("O vídeo não atende à duração que o TikTok permite para esta conta.");
+        }
+        return iniciar(acesso, video, PRIVADO, true, marca, ia);
+    }
+
+    public void enviarFilaPrivada(Preparacao envio, VideoParaPublicar video) {
+        enviarPartes(envio.uploadUrl, video);
+    }
+
+    public static final class Preparacao {
+        public final String publishId;
+        private final String uploadUrl;
+
+        Preparacao(String publishId, String uploadUrl) {
+            this.publishId = publishId;
+            this.uploadUrl = uploadUrl;
+        }
+    }
+
+    private JsonNode infoCriador(String acesso) {
+        JsonNode info = postJson(API + "/post/publish/creator_info/query/", acesso, "{}");
+        verificar(info);
+        return info.path("data");
+    }
+
+    private static List<String> visibilidades(JsonNode dados) {
+        List<String> opcoes = new ArrayList<>();
+        dados.path("privacy_level_options").forEach(o -> opcoes.add(o.asText()));
+        return opcoes;
+    }
+
+    private static void exigirPrivacidade(JsonNode dados, String visibilidade) {
+        if (!visibilidades(dados).contains(visibilidade)) {
+            throw new FalhaRedeException("O TikTok não oferece a visibilidade selecionada nesta conta. Nenhum envio iniciado.");
+        }
+    }
+
+    private Preparacao iniciar(String acesso, VideoParaPublicar video, String privacidade, boolean privadoFila, boolean marca, boolean ia) {
         long[] partes = partes(video.getTamanho());
         ObjectNode corpo = json.createObjectNode();
         ObjectNode post = corpo.putObject("post_info");
         post.put("title", legenda(video));
         post.put("privacy_level", privacidade);
-        post.put("disable_duet", false);
-        post.put("disable_comment", false);
-        post.put("disable_stitch", false);
+        post.put("disable_duet", privadoFila);
+        post.put("disable_comment", privadoFila);
+        post.put("disable_stitch", privadoFila);
+        if (privadoFila) {
+            post.put("brand_organic_toggle", marca);
+            post.put("brand_content_toggle", false);
+            post.put("is_aigc", ia);
+        }
         ObjectNode fonte = corpo.putObject("source_info");
         fonte.put("source", "FILE_UPLOAD");
         fonte.put("video_size", video.getTamanho());
@@ -180,7 +212,12 @@ public class TiktokProvider extends ProviderHttp {
         fonte.put("total_chunk_count", partes[1]);
         JsonNode r = postJson(API + "/post/publish/video/init/", acesso, corpo.toString());
         verificar(r);
-        return r;
+        String publishId = r.at("/data/publish_id").asText("");
+        String uploadUrl = r.at("/data/upload_url").asText("");
+        if (publishId.isEmpty() || publishId.length() > 64 || uploadUrl.isEmpty()) {
+            throw new FalhaRedeException("TikTok não confirmou a abertura do envio.");
+        }
+        return new Preparacao(publishId, uploadUrl);
     }
 
     /** Tamanho da parte e quantas partes: até 10 MB vai inteiro; acima, partes de 10 MB e a sobra entra na última. */
@@ -206,7 +243,18 @@ public class TiktokProvider extends ProviderHttp {
         }
     }
 
-    /** Espera o TikTok publicar; devolve o id do post público, ou nulo se ficou privado/processando. */
+    /** Não inicia nem reenvia o vídeo: consulta o identificador já persistido. */
+    public String consultarFilaPrivada(String acesso, String publishId) {
+        ObjectNode corpo = json.createObjectNode().put("publish_id", publishId);
+        JsonNode r = postJson(API + "/post/publish/status/fetch/", acesso, corpo.toString());
+        verificar(r);
+        String status = r.at("/data/status").asText("");
+        if ("PUBLISH_COMPLETE".equals(status)) return "PRIVADO";
+        if ("FAILED".equals(status)) return "ERRO";
+        return "PROCESSANDO";
+    }
+
+    /** Só retorna depois de PUBLISH_COMPLETE; nulo significa confirmado sem ID público. */
     private String aguardar(String acesso, String publishId) {
         ObjectNode corpo = json.createObjectNode().put("publish_id", publishId);
         for (int i = 0; i < TENTATIVAS; i++) {
@@ -222,7 +270,7 @@ public class TiktokProvider extends ProviderHttp {
             }
             esperar(PAUSA_MS);
         }
-        return null;
+        throw new FalhaRedeException("O TikTok ainda não confirmou o post. Confira na conta antes de qualquer novo envio.");
     }
 
     private static String legenda(VideoParaPublicar v) {

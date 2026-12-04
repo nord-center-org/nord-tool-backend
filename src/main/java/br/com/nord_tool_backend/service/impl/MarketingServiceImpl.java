@@ -14,14 +14,19 @@ import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.exception.NaoEncontradoException;
 import br.com.nord_tool_backend.exception.NegocioException;
 import br.com.nord_tool_backend.form.MarketingConectarForm;
+import br.com.nord_tool_backend.form.MarketingFilaPrivadaForm;
 import br.com.nord_tool_backend.form.MarketingMidiaForm;
 import br.com.nord_tool_backend.form.MarketingPublicarForm;
 import br.com.nord_tool_backend.repository.MarketingRepository;
+import br.com.nord_tool_backend.repository.impl.MarketingFilaPrivadaRepository;
+import br.com.nord_tool_backend.repository.impl.MarketingFilaPrivadaRepository.Trabalho;
 import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.MarketingService;
 import br.com.nord_tool_backend.service.marketing.FalhaRedeException;
+import br.com.nord_tool_backend.service.marketing.DuracaoMp4;
+import br.com.nord_tool_backend.service.marketing.TiktokProvider;
 import br.com.nord_tool_backend.service.marketing.MarketingCofre;
 import br.com.nord_tool_backend.service.marketing.PainelRede;
 import br.com.nord_tool_backend.service.marketing.PostRede;
@@ -34,6 +39,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.scheduling.annotation.Scheduled;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -42,6 +48,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -58,6 +65,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Marketing (v1): a pessoa conecta as próprias contas do YouTube, do Instagram e do TikTok pelo login oficial de cada
@@ -115,6 +123,18 @@ public class MarketingServiceImpl implements MarketingService {
             this.em = em;
             this.painel = painel;
         }
+    }
+
+    private static final int MAX_MP4_FILA_PRIVADA = 20 * 1024 * 1024;
+    private final AtomicBoolean processandoFila = new AtomicBoolean();
+    private MarketingFilaPrivadaRepository filaPrivada;
+    private boolean filaHabilitada;
+
+    @Autowired
+    void configurarFilaPrivada(MarketingFilaPrivadaRepository fila,
+                               @Value("${nord-tool.marketing.fila-privada.habilitada:false}") boolean habilitada) {
+        this.filaPrivada = fila;
+        this.filaHabilitada = habilitada;
     }
 
     private final MarketingRepository repository;
@@ -295,7 +315,7 @@ public class MarketingServiceImpl implements MarketingService {
     private void limparMidias() {
         long limite = agora() - VIDA_MIDIA_MS;
         midias.entrySet().removeIf(e -> {
-            if (e.getValue().criadaEm >= limite) return false;
+            if (e.getValue().criadaEm >= limite || e.getValue().publicando.get() > 0) return false;
             apagar(e.getValue());
             return true;
         });
@@ -382,7 +402,11 @@ public class MarketingServiceImpl implements MarketingService {
         VideoParaPublicar video = new VideoParaPublicar(m.arquivo, m.tamanho, m.tipo, corta(titulo, 150), corta(legenda, 2200),
                 form.isInPublico(), urlPublica);
         List<Long> ids = new ArrayList<>();
-        m.publicando.addAndGet(escolhidas.size());
+        synchronized (m) {
+            if (midias.get(form.getIdMidia()) != m || !m.publicando.compareAndSet(0, escolhidas.size())) {
+                throw new EntradaInvalidaException("O vídeo já foi recebido para outro envio.");
+            }
+        }
         for (MarketingContaRegistroDto c : escolhidas) {
             Long idPub = repository.criarPublicacao(eu, c.getId(), video.getTitulo(), legenda.isEmpty() ? null : video.getLegenda(),
                     form.isInPublico());
@@ -417,11 +441,184 @@ public class MarketingServiceImpl implements MarketingService {
         }
     }
 
+    private void exigirFila() {
+        if (!filaHabilitada) throw new NegocioException("A fila privada ainda não foi habilitada neste ambiente.");
+    }
+
+    private MarketingContaRegistroDto contaFila(Long usuario, Long conta) {
+        return repository.conta(usuario, conta).filter(c -> RedeSocial.TIKTOK.name().equals(c.getCdRede()))
+                .orElseThrow(() -> new NaoEncontradoException("Conta TikTok não encontrada."));
+    }
+
+    private TiktokProvider tiktokFila() {
+        RedeSocialProvider provedor = provedor(RedeSocial.TIKTOK.name());
+        if (!(provedor instanceof TiktokProvider)) throw new NegocioException("A fila exige a integração oficial do TikTok.");
+        return (TiktokProvider) provedor;
+    }
+
+    @Override
+    public Map<String, Object> contaFilaPrivada(Long idConta) {
+        Long eu = autorizacao.exigir(Modulo.MARKETING, Acao.ESCRITA).getId();
+        exigirFila();
+        MarketingContaRegistroDto conta = contaFila(eu, idConta);
+        TiktokProvider provedor = tiktokFila();
+        try {
+            return provedor.contaFilaPrivada(acesso(conta, provedor));
+        } catch (FalhaRedeException e) {
+            throw new NegocioException(e.getMessage());
+        }
+    }
+
+    @Override
+    public List<MarketingPublicacaoDto> agendarFilaPrivada(MarketingFilaPrivadaForm form) {
+        Long eu = autorizacao.exigir(Modulo.MARKETING, Acao.ESCRITA).getId();
+        exigirFila();
+        MarketingFilaPrivadaForm.Opcoes opcoes = form.getFilaPrivada();
+        if (form.isInPublico() || form.getIdsContas().size() != 1 || opcoes == null || !opcoes.isConfirmouTermos()) {
+            throw new EntradaInvalidaException("Escolha uma única conta TikTok, confirme 'Só eu' e aceite os termos do vídeo.");
+        }
+        MarketingContaRegistroDto conta = contaFila(eu, form.getIdsContas().get(0));
+        Optional<Long> anterior = filaPrivada.existente(eu, conta.getId(), form.getIdMidia());
+        if (anterior.isPresent()) return linhaFila(eu, anterior.get());
+        Instant quando = opcoes.getAgendarPara();
+        Instant agora = Instant.ofEpochMilli(agora());
+        if (quando == null || quando.isBefore(agora) || quando.isAfter(agora.plus(Duration.ofDays(7)))) {
+            throw new EntradaInvalidaException("Escolha um horário entre agora e daqui a 7 dias.");
+        }
+        Midia midia = minha(form.getIdMidia(), eu);
+        if (!"video/mp4".equals(midia.tipo) || midia.tamanho > MAX_MP4_FILA_PRIVADA) {
+            throw new EntradaInvalidaException("A fila privada aceita MP4 de até 20 MiB.");
+        }
+        TiktokProvider provedor = tiktokFila();
+        synchronized (midia) {
+            Optional<Long> repetida = filaPrivada.existente(eu, conta.getId(), form.getIdMidia());
+            if (repetida.isPresent()) return linhaFila(eu, repetida.get());
+            if (!midia.completa() || midia.publicando.get() != 0) {
+                throw new EntradaInvalidaException("O vídeo precisa terminar de subir e não estar em outro envio.");
+            }
+            try {
+                double duracao = DuracaoMp4.segundos(midia.arquivo);
+                Map<String, Object> criador = provedor.contaFilaPrivada(acesso(conta, provedor));
+                if (!Boolean.TRUE.equals(criador.get("privado"))) {
+                    throw new EntradaInvalidaException("A conta não oferece a visibilidade 'Só eu'. Nenhum envio foi agendado.");
+                }
+                int max = ((Number) criador.get("duracaoMaximaSegundos")).intValue();
+                if (duracao < 3 || duracao > max) {
+                    throw new EntradaInvalidaException("A duração do vídeo não é compatível com esta conta TikTok.");
+                }
+                Long id = filaPrivada.agendar(eu, conta.getId(), conta.getTxIdExterno(), form.getIdMidia(),
+                        form.getTxTitulo().trim(), form.getTxLegenda() == null ? null : form.getTxLegenda().trim(), quando,
+                        duracao, opcoes.isMarcaPropria(), opcoes.isGeradoPorIa(), Files.readAllBytes(midia.arquivo));
+                if (midias.remove(form.getIdMidia(), midia)) apagar(midia);
+                return linhaFila(eu, id);
+            } catch (IOException e) {
+                throw new EntradaInvalidaException("Não foi possível ler a mídia. Exporte um MP4 com duração válida e tente de novo.");
+            } catch (FalhaRedeException e) {
+                throw new NegocioException(e.getMessage());
+            }
+        }
+    }
+
+    private List<MarketingPublicacaoDto> linhaFila(Long usuario, Long id) {
+        List<MarketingPublicacaoDto> linhas = new ArrayList<>();
+        for (MarketingPublicacaoDto dto : publicacoesUsuario(usuario)) {
+            if (dto.getId().equals(id)) linhas.add(dto);
+        }
+        return linhas;
+    }
+
+    @Override
+    public void cancelarFilaPrivada(Long id) {
+        Long eu = autorizacao.exigir(Modulo.MARKETING, Acao.ESCRITA).getId();
+        exigirFila();
+        if (!filaPrivada.cancelar(eu, id)) throw new NaoEncontradoException("Agendamento não encontrado ou já iniciado.");
+    }
+
+    @Scheduled(fixedDelay = 60_000)
+    public void verificarFilaPrivada() {
+        if (!filaHabilitada || !processandoFila.compareAndSet(false, true)) return;
+        executor.execute(() -> {
+            try {
+                filaPrivada.tratarExpirados();
+                filaPrivada.reservarConsulta().ifPresent(this::consultarFilaPrivada);
+                filaPrivada.reservarEnvio().ifPresent(this::enviarFilaPrivada);
+            } catch (RuntimeException e) {
+                log.warn("Não foi possível processar a fila privada do Marketing: {}", e.getClass().getSimpleName());
+            } finally {
+                processandoFila.set(false);
+            }
+        });
+    }
+
+    private void enviarFilaPrivada(Trabalho trabalho) {
+        Path arquivo = null;
+        boolean abriu = false;
+        String publishId = null;
+        try {
+            MarketingContaRegistroDto conta = contaFila(trabalho.usuario, trabalho.conta);
+            TiktokProvider provedor = tiktokFila();
+            String acesso = acesso(conta, provedor);
+            arquivo = Files.createTempFile(pasta, "marketing-privado-", ".mp4");
+            Files.write(arquivo, trabalho.dados);
+            VideoParaPublicar video = new VideoParaPublicar(arquivo, trabalho.dados.length, "video/mp4",
+                    trabalho.titulo, trabalho.legenda, false, null);
+            abriu = true;
+            TiktokProvider.Preparacao preparacao = provedor.prepararFilaPrivada(acesso, video, trabalho.duracao, trabalho.marca, trabalho.ia);
+            filaPrivada.registrarId(trabalho.id, preparacao.publishId);
+            publishId = preparacao.publishId;
+            provedor.enviarFilaPrivada(preparacao, video);
+            filaPrivada.processando(trabalho.id);
+        } catch (IOException | RuntimeException e) {
+            if (publishId != null) {
+                // Se o upload chegou, a consulta posterior é mais segura do que repetir.
+                filaPrivada.processando(trabalho.id);
+            } else if (abriu) {
+                filaPrivada.concluir(trabalho.id, "INDETERMINADO", "O TikTok recusou ou não confirmou o início. Confira a conta e o limite antes de postar novamente.");
+            } else {
+                filaPrivada.concluir(trabalho.id, "ERRO", "O envio não iniciou. Confira a mídia e se a conta continua conectada.");
+            }
+        } finally {
+            if (arquivo != null) {
+                try {
+                    Files.deleteIfExists(arquivo);
+                } catch (IOException e) {
+                    log.warn("Não foi possível apagar a mídia temporária da fila privada.");
+                }
+            }
+        }
+    }
+
+    private void consultarFilaPrivada(Trabalho trabalho) {
+        try {
+            MarketingContaRegistroDto conta = contaFila(trabalho.usuario, trabalho.conta);
+            TiktokProvider provedor = tiktokFila();
+            String status = provedor.consultarFilaPrivada(acesso(conta, provedor), trabalho.publishId);
+            if ("PRIVADO".equals(status)) {
+                filaPrivada.concluir(trabalho.id, status, "O TikTok confirmou o post privado.");
+                paineis.remove(trabalho.usuario);
+            } else if ("ERRO".equals(status)) {
+                filaPrivada.concluir(trabalho.id, status, "O TikTok confirmou que o envio não foi publicado.");
+            }
+        } catch (FalhaRedeException e) {
+            // Não confunda falha de consulta com falha de publicação. Não reenvie.
+            log.debug("A consulta ao TikTok ainda não confirmou o agendamento {}", trabalho.id);
+        }
+    }
+
+    private List<MarketingPublicacaoDto> publicacoesUsuario(Long eu) {
+        List<MarketingPublicacaoDto> itens = repository.publicacoes(eu, LIMITE_PUBLICACOES);
+        if (filaHabilitada) {
+            Map<Long, Instant> datas = filaPrivada.agendamentos(eu);
+            itens.forEach(p -> p.setDhAgendada(datas.get(p.getId())));
+        }
+        return itens;
+    }
+
     @Override
     public List<MarketingPublicacaoDto> publicacoes() {
         Long eu = autorizacao.exigir(Modulo.MARKETING, Acao.LEITURA).getId();
         repository.marcarPresas(eu);
-        return repository.publicacoes(eu, LIMITE_PUBLICACOES);
+        return publicacoesUsuario(eu);
     }
 
     // ------------------------------------------------------------------ painel

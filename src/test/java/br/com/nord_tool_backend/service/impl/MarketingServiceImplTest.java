@@ -13,14 +13,18 @@ import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.exception.NaoEncontradoException;
 import br.com.nord_tool_backend.exception.NegocioException;
 import br.com.nord_tool_backend.form.MarketingConectarForm;
+import br.com.nord_tool_backend.form.MarketingFilaPrivadaForm;
 import br.com.nord_tool_backend.form.MarketingMidiaForm;
 import br.com.nord_tool_backend.form.MarketingPublicarForm;
 import br.com.nord_tool_backend.repository.MarketingRepository;
+import br.com.nord_tool_backend.repository.impl.MarketingFilaPrivadaRepository;
+import br.com.nord_tool_backend.repository.impl.MarketingFilaPrivadaRepository.Trabalho;
 import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.marketing.FalhaRedeException;
+import br.com.nord_tool_backend.service.marketing.DuracaoMp4;
 import br.com.nord_tool_backend.service.marketing.InstagramProvider;
 import br.com.nord_tool_backend.service.marketing.MarketingCofre;
 import br.com.nord_tool_backend.service.marketing.PainelRede;
@@ -43,6 +47,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 
+import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -69,6 +75,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -81,6 +88,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -705,6 +713,150 @@ class MarketingServiceImplTest {
         }
     }
 
+
+    @Test
+    void filaDesativadaNaoAgendaNemConsultaAConta() {
+        MarketingFilaPrivadaRepository fila = mock(MarketingFilaPrivadaRepository.class);
+        service.configurarFilaPrivada(fila, false);
+        assertThrows(NegocioException.class, () -> service.agendarFilaPrivada(new MarketingFilaPrivadaForm()));
+        assertThrows(NegocioException.class, () -> service.contaFilaPrivada(4L));
+        service.verificarFilaPrivada();
+        verify(fila, never()).tratarExpirados();
+    }
+
+    @Test
+    void filaExigeConsentimentoPropriedadeContaTikTokEHorarioFuturo() {
+        MarketingFilaPrivadaRepository fila = mock(MarketingFilaPrivadaRepository.class);
+        service.configurarFilaPrivada(fila, true);
+        MarketingFilaPrivadaForm f = formFila("midia");
+        f.getFilaPrivada().setConfirmouTermos(false);
+        assertThrows(EntradaInvalidaException.class, () -> service.agendarFilaPrivada(f));
+        f.getFilaPrivada().setConfirmouTermos(true);
+        f.setInPublico(true);
+        assertThrows(EntradaInvalidaException.class, () -> service.agendarFilaPrivada(f));
+        f.setInPublico(false);
+        when(repository.conta(EU, 4L)).thenReturn(Optional.of(conta(4L, RedeSocial.INSTAGRAM, "tok", null)));
+        assertThrows(NaoEncontradoException.class, () -> service.agendarFilaPrivada(f));
+        when(repository.conta(EU, 4L)).thenReturn(Optional.of(conta(4L, RedeSocial.TIKTOK, "tok", null)));
+        f.getFilaPrivada().setAgendarPara(AGORA.minusSeconds(1));
+        assertThrows(EntradaInvalidaException.class, () -> service.agendarFilaPrivada(f));
+        verify(fila, never()).reservarEnvio();
+    }
+
+    @Test
+    void filaLeCriadorComTokenDaContaEAgendaSemPublicarAgora() {
+        TiktokProvider tt = mock(TiktokProvider.class);
+        when(tt.rede()).thenReturn(RedeSocial.TIKTOK);
+        when(tt.configurada()).thenReturn(true);
+        Map<String, Object> criador = Map.of("apelido", "Demo", "privado", true, "duracaoMaximaSegundos", 60);
+        when(tt.contaFilaPrivada("token-demo")).thenReturn(criador);
+        service = new MarketingServiceImpl(repository, autorizacao, cofre, List.of(tt), new String[0], "", "",
+                Runnable::run, relogio, pasta);
+        MarketingFilaPrivadaRepository fila = mock(MarketingFilaPrivadaRepository.class);
+        service.configurarFilaPrivada(fila, true);
+        when(repository.conta(EU, 4L)).thenReturn(Optional.of(conta(4L, RedeSocial.TIKTOK, "token-demo", null)));
+        assertEquals("Demo", service.contaFilaPrivada(4L).get("apelido"));
+        byte[] dados = mp4Exemplo();
+        String id = enviar(dados, "video/mp4");
+        MarketingPublicacaoDto row = new MarketingPublicacaoDto();
+        row.setId(41L);
+        row.setCdStatus("AGENDADO");
+        when(repository.publicacoes(EU, MarketingServiceImpl.LIMITE_PUBLICACOES)).thenReturn(List.of(row));
+        when(fila.agendamentos(EU)).thenReturn(Map.of(41L, AGORA.plusSeconds(600)));
+        when(fila.agendar(eq(EU), eq(4L), eq("ext-4"), eq(id), eq("Demo"), isNull(), eq(AGORA.plusSeconds(600)),
+                anyDouble(), eq(false), eq(false), any())).thenReturn(41L);
+        assertEquals(AGORA.plusSeconds(600), service.agendarFilaPrivada(formFila(id)).get(0).getDhAgendada());
+        when(fila.existente(EU, 4L, id)).thenReturn(Optional.of(41L));
+        assertEquals(41L, service.agendarFilaPrivada(formFila(id)).get(0).getId());
+        verify(tt, never()).prepararFilaPrivada(anyString(), any(), anyDouble(), anyBoolean(), anyBoolean());
+        when(fila.cancelar(EU, 41L)).thenReturn(true);
+        service.cancelarFilaPrivada(41L);
+        assertThrows(NaoEncontradoException.class, () -> service.cancelarFilaPrivada(42L));
+        service.verificarFilaPrivada();
+        verify(fila).tratarExpirados();
+    }
+
+
+    @Test
+    void executorConsultaAntesDeDeclararPublicadoETrataEnvioSemConta() {
+        TiktokProvider tt = mock(TiktokProvider.class);
+        when(tt.rede()).thenReturn(RedeSocial.TIKTOK);
+        when(tt.configurada()).thenReturn(true);
+        when(tt.consultarFilaPrivada("token-demo", "p123")).thenReturn("PROCESSANDO", "PRIVADO", "ERRO");
+        service = new MarketingServiceImpl(repository, autorizacao, cofre, List.of(tt), new String[0], "", "",
+                Runnable::run, relogio, pasta);
+        MarketingFilaPrivadaRepository fila = mock(MarketingFilaPrivadaRepository.class);
+        service.configurarFilaPrivada(fila, true);
+        when(repository.conta(EU, 4L)).thenReturn(Optional.of(conta(4L, RedeSocial.TIKTOK, "token-demo", null)));
+        Trabalho consulta = new Trabalho(1L, EU, 4L, null, null, null, 0, false, false, "p123");
+        when(fila.reservarConsulta()).thenReturn(Optional.of(consulta));
+        service.verificarFilaPrivada();
+        verify(fila, never()).concluir(any(), anyString(), anyString());
+        service.verificarFilaPrivada();
+        verify(fila).concluir(eq(1L), eq("PRIVADO"), anyString());
+        service.verificarFilaPrivada();
+        verify(fila).concluir(eq(1L), eq("ERRO"), anyString());
+        when(fila.reservarConsulta()).thenReturn(Optional.empty());
+        Trabalho envio = new Trabalho(2L, EU, 9L, "Promo", null, mp4Exemplo(), 24.5, true, true, null);
+        when(fila.reservarEnvio()).thenReturn(Optional.of(envio));
+        service.verificarFilaPrivada();
+        verify(fila).concluir(eq(2L), eq("ERRO"), anyString());
+        verify(tt, never()).prepararFilaPrivada(anyString(), any(), anyDouble(), anyBoolean(), anyBoolean());
+    }
+
+    @Test
+    void executorUsaIdDaRedeAntesDoUploadNaoMarcaComoPublicadoEReconsultaSeNecessario() {
+        RestTemplate http = new RestTemplate();
+        MockRestServiceServer api = MockRestServiceServer.bindTo(http).build();
+        List<Long> bytes = new ArrayList<>();
+        TiktokProvider tt = new TiktokProvider(http, "demo", "mock") {
+            @Override
+            protected RespostaEnvio enviarTrecho(String url, String metodo, Map<String, String> cab,
+                                                Path arquivo, long ini, long tamanho) {
+                assertTrue(Files.isRegularFile(arquivo));
+                bytes.add(tamanho);
+                return new RespostaEnvio(201, "", Optional.empty());
+            }
+        };
+        service = new MarketingServiceImpl(repository, autorizacao, cofre, List.of(tt), new String[0], "", "",
+                Runnable::run, relogio, pasta);
+        MarketingFilaPrivadaRepository fila = mock(MarketingFilaPrivadaRepository.class);
+        service.configurarFilaPrivada(fila, true);
+        when(repository.conta(EU, 4L)).thenReturn(Optional.of(conta(4L, RedeSocial.TIKTOK, "token-demo", null)));
+        Trabalho envio = new Trabalho(2L, EU, 4L, "Promo", null, mp4Exemplo(), 24.5, true, true, null);
+        when(fila.reservarEnvio()).thenReturn(Optional.of(envio), Optional.empty());
+        api.expect(requestTo(Tiktok.CONSULTA)).andRespond(withSuccess(Tiktok.CRIADOR, MediaType.APPLICATION_JSON));
+        api.expect(requestTo(Tiktok.INICIAR)).andRespond(withSuccess("{\"data\":{\"publish_id\":\"p123\",\"upload_url\":\"https://example.test/\"}}", MediaType.APPLICATION_JSON));
+        service.verificarFilaPrivada();
+        api.verify();
+        assertEquals(List.of((long) mp4Exemplo().length), bytes);
+        org.mockito.InOrder ordem = org.mockito.Mockito.inOrder(fila);
+        ordem.verify(fila).registrarId(2L, "p123");
+        ordem.verify(fila).processando(2L);
+        verify(fila, never()).concluir(any(), anyString(), anyString());
+    }
+
+    private static MarketingFilaPrivadaForm formFila(String id) {
+        MarketingFilaPrivadaForm f = new MarketingFilaPrivadaForm();
+        f.setIdMidia(id);
+        f.setIdsContas(List.of(4L));
+        f.setTxTitulo("Demo");
+        f.setInPublico(false);
+        MarketingFilaPrivadaForm.Opcoes opcoes = new MarketingFilaPrivadaForm.Opcoes();
+        opcoes.setConfirmouTermos(true);
+        opcoes.setAgendarPara(AGORA.plusSeconds(600));
+        f.setFilaPrivada(opcoes);
+        return f;
+    }
+
+    private static byte[] mp4Exemplo() {
+        ByteBuffer b = ByteBuffer.allocate(52);
+        b.putInt(16).putInt(0x66747970).putLong(0);
+        b.putInt(36).putInt(0x6d6f6f76);
+        b.putInt(28).putInt(0x6d766864).putInt(0).putLong(0).putInt(1000).putInt(24500);
+        return b.array();
+    }
+
     /** URL de envio do YouTube (a mesma do provedor). */
     static final class YoutubeProviderUpload {
         static final String URL = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status";
@@ -833,7 +985,7 @@ class MarketingServiceImplTest {
         };
 
         @Test
-        void conectaRenovaPainelEPublicaPrivadoQuandoOAppNaoTemAuditoria() {
+        void conectaRenovaPainelRecusaPublicoSemFallbackEEnviaPrivadoQuandoSolicitado() {
             assertTrue(tt.configurada());
             assertTrue(tt.urlAutorizacao("https://app/v", "st").contains("client_key=chave"));
             api.verify();
@@ -879,6 +1031,12 @@ class MarketingServiceImplTest {
                     .andExpect(content().string(containsString("PUBLIC_TO_EVERYONE")))
                     .andRespond(withStatus(HttpStatus.FORBIDDEN).body("{\"error\":{\"code\":\"unaudited_client_can_only_post_to_private_accounts\"}}")
                             .contentType(MediaType.APPLICATION_JSON));
+            assertThrows(FalhaRedeException.class, () -> tt.publicar("A2", "o1", videoDe(pasta, tamanho, true)));
+            assertTrue(envios.isEmpty());
+            api.verify();
+            api.reset();
+            api.expect(requestTo("https://open.tiktokapis.com/v2/post/publish/creator_info/query/"))
+                    .andRespond(withSuccess("{\"data\":{\"privacy_level_options\":[\"SELF_ONLY\"]}}", MediaType.APPLICATION_JSON));
             api.expect(requestTo("https://open.tiktokapis.com/v2/post/publish/video/init/"))
                     .andExpect(content().string(containsString("SELF_ONLY")))
                     .andExpect(content().string(containsString("\"total_chunk_count\":2")))
@@ -888,10 +1046,10 @@ class MarketingServiceImplTest {
                     .andRespond(withSuccess("{\"data\":{\"status\":\"PROCESSING_UPLOAD\"},\"error\":{\"code\":\"ok\"}}", MediaType.APPLICATION_JSON));
             api.expect(requestTo("https://open.tiktokapis.com/v2/post/publish/status/fetch/"))
                     .andRespond(withSuccess("{\"data\":{\"status\":\"PUBLISH_COMPLETE\"},\"error\":{\"code\":\"ok\"}}", MediaType.APPLICATION_JSON));
-            ResultadoPublicacao res = tt.publicar("A2", "o1", videoDe(pasta, tamanho, true));
+            ResultadoPublicacao res = tt.publicar("A2", "o1", videoDe(pasta, tamanho, false));
             assertFalse(res.isPublico());
             assertEquals("pub1", res.getIdExterno());
-            assertTrue(res.getAviso().contains("auditoria"));
+            assertNull(res.getAviso());
             long parte = 10L * 1024 * 1024;
             assertEquals(Arrays.asList("bytes 0-" + (parte - 1) + "/" + tamanho + " " + parte,
                     "bytes " + parte + "-" + (tamanho - 1) + "/" + tamanho + " " + (tamanho - parte)), envios);
@@ -940,6 +1098,54 @@ class MarketingServiceImplTest {
                     .andRespond(withSuccess("{\"error\":\"invalid_request\",\"error_description\":\"code expirado\"}", MediaType.APPLICATION_JSON));
             assertEquals("TikTok recusou: code expirado", assertThrows(FalhaRedeException.class, () -> tt.conectar("c", "r")).getMessage());
             api.verify();
+        }
+        private static final String CONSULTA = "https://open.tiktokapis.com/v2/post/publish/creator_info/query/";
+        private static final String INICIAR = "https://open.tiktokapis.com/v2/post/publish/video/init/";
+        private static final String ESTADO = "https://open.tiktokapis.com/v2/post/publish/status/fetch/";
+        private static final String CRIADOR = "{\"data\":{\"creator_nickname\":\"Demo\",\"privacy_level_options\":[\"SELF_ONLY\"],\"max_video_post_duration_sec\":60},\"error\":{\"code\":\"ok\"}}";
+        @Test
+        void enviaSomenteComoPrivadoComRotulos() {
+            api.expect(requestTo(CONSULTA)).andRespond(withSuccess(CRIADOR, MediaType.APPLICATION_JSON));
+            api.expect(requestTo(INICIAR)).andExpect(method(HttpMethod.POST))
+                    .andExpect(jsonPath("$.post_info.privacy_level").value("SELF_ONLY"))
+                    .andExpect(jsonPath("$.post_info.disable_comment").value(true))
+                    .andExpect(jsonPath("$.post_info.brand_organic_toggle").value(true))
+                    .andExpect(jsonPath("$.post_info.brand_content_toggle").value(false))
+                    .andExpect(jsonPath("$.post_info.is_aigc").value(true))
+                    .andRespond(withSuccess("{\"data\":{\"publish_id\":\"demo\",\"upload_url\":\"https://open-upload.tiktokapis.com/video/\"}}", MediaType.APPLICATION_JSON));
+            assertEquals("demo", tt.prepararFilaPrivada("token", videoDe(pasta, 3500, false), 24, true, true).publishId);
+            api.verify();
+        }
+    
+        @Test
+        void naoTrocaPublicoPorPrivadoENaoEnviaVideoLongo() {
+            api.expect(requestTo(CONSULTA)).andRespond(withSuccess(CRIADOR, MediaType.APPLICATION_JSON));
+            api.expect(requestTo(CONSULTA)).andRespond(withSuccess(CRIADOR, MediaType.APPLICATION_JSON));
+            assertThrows(FalhaRedeException.class, () -> tt.publicar("token", "conta", videoDe(pasta, 3500, true)));
+            assertThrows(FalhaRedeException.class, () -> tt.prepararFilaPrivada("token", videoDe(pasta, 3500, false), 70, false, false));
+            api.verify();
+        }
+    
+        @Test
+        void processamentoNaoContaComoPublicado() {
+            api.expect(requestTo(ESTADO)).andRespond(withSuccess("{\"data\":{\"status\":\"PROCESSING_UPLOAD\"}}", MediaType.APPLICATION_JSON));
+            api.expect(requestTo(ESTADO)).andRespond(withSuccess("{\"data\":{\"status\":\"PUBLISH_COMPLETE\"}}", MediaType.APPLICATION_JSON));
+            assertEquals("PROCESSANDO", tt.consultarFilaPrivada("token", "demo"));
+            assertEquals("PRIVADO", tt.consultarFilaPrivada("token", "demo"));
+            api.verify();
+        }
+    
+        @Test
+        void validaCabecalhoEDuracaoDoMp4() throws IOException {
+            Path alvo = pasta.resolve("demo.mp4");
+            ByteBuffer b = ByteBuffer.allocate(52);
+            b.putInt(16).putInt(0x66747970).putLong(0);
+            b.putInt(36).putInt(0x6d6f6f76);
+            b.putInt(28).putInt(0x6d766864).putInt(0).putLong(0).putInt(1000).putInt(24500);
+            Files.write(alvo, b.array());
+            assertEquals(24.5, DuracaoMp4.segundos(alvo));
+            Files.write(alvo, new byte[]{0, 1, 2, 3});
+            assertThrows(IOException.class, () -> DuracaoMp4.segundos(alvo));
         }
     }
 }
