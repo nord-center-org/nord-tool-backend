@@ -1,0 +1,9 @@
+{
+  "api": "https://nordtool-api.example/api/v1/nord-tool/",
+  "perfis": {
+    "codex": {"ligado": false, "perfil": "C:\\Lugia\\codex", "confirmouSemCobranca": false},
+    "claude": {"ligado": false, "perfil": "C:\\Lugia\\claude", "confirmouSemCobranca": false},
+    "gemini": {"ligado": false, "perfil": "C:\\Lugia\\gemini", "confirmouSemCobranca": false},
+    "opencode": {"ligado": false, "perfil": "C:\\Lugia\\opencode", "modelo": "opencode/modelo-verificado-free", "confirmouSemCobranca": false}
+  }
+}

@@ -102,6 +102,9 @@ nord-tool:
     subject: ${NORD_PUSH_SUBJECT:${NORD_APP_URL:mailto:nordtool@localhost}}
     lembretes: ${NORD_PUSH_LEMBRETES:true}
   lugia:
+    orquestracao:
+      habilitada: ${NORD_LUGIA_ORQUESTRACAO_HABILITADA:false}
+      diretorio: ${NORD_LUGIA_ORQUESTRACAO_DIRETORIO:}
     # Chat multi-IA. Cada provedor aparece com chave + ao menos um modelo. Chaves só pelo ambiente.
     anthropic-api-key: ${ANTHROPIC_API_KEY:}
     openai-api-key: ${OPENAI_API_KEY:}
