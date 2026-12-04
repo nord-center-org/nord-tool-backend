@@ -1,2 +1,2 @@
 kokoro-onnx==0.6.1
-Pillow==12.3.0
+Pillow==13.0.0
