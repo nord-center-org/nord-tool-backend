@@ -601,6 +601,7 @@ public class MarketingServiceImpl implements MarketingService {
             }
         } catch (FalhaRedeException e) {
             // Não confunda falha de consulta com falha de publicação. Não reenvie.
+            log.debug("A consulta ao TikTok ainda não confirmou o agendamento {}", trabalho.id);
         }
     }
 

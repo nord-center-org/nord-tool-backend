@@ -148,7 +148,7 @@ public class MarketingFilaPrivadaRepository {
         public final double duracao;
         public final boolean marca, ia;
 
-        Trabalho(Long id, Long usuario, Long conta, String titulo, String legenda, byte[] dados, double duracao,
+        public Trabalho(Long id, Long usuario, Long conta, String titulo, String legenda, byte[] dados, double duracao,
                  boolean marca, boolean ia, String publishId) {
             this.id=id; this.usuario=usuario; this.conta=conta; this.titulo=titulo; this.legenda=legenda;
             this.dados=dados; this.duracao=duracao; this.marca=marca; this.ia=ia; this.publishId=publishId;

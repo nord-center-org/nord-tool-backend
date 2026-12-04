@@ -18,6 +18,7 @@ import br.com.nord_tool_backend.form.MarketingMidiaForm;
 import br.com.nord_tool_backend.form.MarketingPublicarForm;
 import br.com.nord_tool_backend.repository.MarketingRepository;
 import br.com.nord_tool_backend.repository.impl.MarketingFilaPrivadaRepository;
+import br.com.nord_tool_backend.repository.impl.MarketingFilaPrivadaRepository.Trabalho;
 import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
@@ -773,6 +774,66 @@ class MarketingServiceImplTest {
         assertThrows(NaoEncontradoException.class, () -> service.cancelarFilaPrivada(42L));
         service.verificarFilaPrivada();
         verify(fila).tratarExpirados();
+    }
+
+
+    @Test
+    void executorConsultaAntesDeDeclararPublicadoETrataEnvioSemConta() {
+        TiktokProvider tt = mock(TiktokProvider.class);
+        when(tt.rede()).thenReturn(RedeSocial.TIKTOK);
+        when(tt.configurada()).thenReturn(true);
+        when(tt.consultarFilaPrivada("token-demo", "p123")).thenReturn("PROCESSANDO", "PRIVADO", "ERRO");
+        service = new MarketingServiceImpl(repository, autorizacao, cofre, List.of(tt), new String[0], "", "",
+                Runnable::run, relogio, pasta);
+        MarketingFilaPrivadaRepository fila = mock(MarketingFilaPrivadaRepository.class);
+        service.configurarFilaPrivada(fila, true);
+        when(repository.conta(EU, 4L)).thenReturn(Optional.of(conta(4L, RedeSocial.TIKTOK, "token-demo", null)));
+        Trabalho consulta = new Trabalho(1L, EU, 4L, null, null, null, 0, false, false, "p123");
+        when(fila.reservarConsulta()).thenReturn(Optional.of(consulta));
+        service.verificarFilaPrivada();
+        verify(fila, never()).concluir(any(), anyString(), anyString());
+        service.verificarFilaPrivada();
+        verify(fila).concluir(eq(1L), eq("PRIVADO"), anyString());
+        service.verificarFilaPrivada();
+        verify(fila).concluir(eq(1L), eq("ERRO"), anyString());
+        when(fila.reservarConsulta()).thenReturn(Optional.empty());
+        Trabalho envio = new Trabalho(2L, EU, 9L, "Promo", null, mp4Exemplo(), 24.5, true, true, null);
+        when(fila.reservarEnvio()).thenReturn(Optional.of(envio));
+        service.verificarFilaPrivada();
+        verify(fila).concluir(eq(2L), eq("ERRO"), anyString());
+        verify(tt, never()).prepararFilaPrivada(anyString(), any(), anyDouble(), anyBoolean(), anyBoolean());
+    }
+
+    @Test
+    void executorUsaIdDaRedeAntesDoUploadNaoMarcaComoPublicadoEReconsultaSeNecessario() {
+        RestTemplate http = new RestTemplate();
+        MockRestServiceServer api = MockRestServiceServer.bindTo(http).build();
+        List<Long> bytes = new ArrayList<>();
+        TiktokProvider tt = new TiktokProvider(http, "demo", "mock") {
+            @Override
+            protected RespostaEnvio enviarTrecho(String url, String metodo, Map<String, String> cab,
+                                                Path arquivo, long ini, long tamanho) {
+                assertTrue(Files.isRegularFile(arquivo));
+                bytes.add(tamanho);
+                return new RespostaEnvio(201, "", Optional.empty());
+            }
+        };
+        service = new MarketingServiceImpl(repository, autorizacao, cofre, List.of(tt), new String[0], "", "",
+                Runnable::run, relogio, pasta);
+        MarketingFilaPrivadaRepository fila = mock(MarketingFilaPrivadaRepository.class);
+        service.configurarFilaPrivada(fila, true);
+        when(repository.conta(EU, 4L)).thenReturn(Optional.of(conta(4L, RedeSocial.TIKTOK, "token-demo", null)));
+        Trabalho envio = new Trabalho(2L, EU, 4L, "Promo", null, mp4Exemplo(), 24.5, true, true, null);
+        when(fila.reservarEnvio()).thenReturn(Optional.of(envio), Optional.empty());
+        api.expect(requestTo(Tiktok.CONSULTA)).andRespond(withSuccess(Tiktok.CRIADOR, MediaType.APPLICATION_JSON));
+        api.expect(requestTo(Tiktok.INICIAR)).andRespond(withSuccess("{\"data\":{\"publish_id\":\"p123\",\"upload_url\":\"https://example.test/\"}}", MediaType.APPLICATION_JSON));
+        service.verificarFilaPrivada();
+        api.verify();
+        assertEquals(List.of((long) mp4Exemplo().length), bytes);
+        org.mockito.InOrder ordem = org.mockito.Mockito.inOrder(fila);
+        ordem.verify(fila).registrarId(2L, "p123");
+        ordem.verify(fila).processando(2L);
+        verify(fila, never()).concluir(any(), anyString(), anyString());
     }
 
     private static MarketingFilaPrivadaForm formFila(String id) {
