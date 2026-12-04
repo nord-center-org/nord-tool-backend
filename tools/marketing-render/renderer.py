@@ -46,8 +46,13 @@ def config(input_dir, key):
             raise ValueError("Texto não pode conter caracteres de controle")
     if data.get("voz", "pf_dora") not in VOICE_NAMES:
         raise ValueError("Voz não suportada")
-    data["clip"] = asset(data.get("clip"), (".mp4",".webm"))
-    if data["clip"].stat().st_size > 64*1024*1024:
+    preset = data.get("preset")
+    if preset not in (None, "caixinha"):
+        raise ValueError("Preset não suportado")
+    if bool(preset) == bool(data.get("clip")):
+        raise ValueError("Informe somente um preset ou um arquivo de vídeo")
+    data["clip"] = asset(data["clip"], (".mp4",".webm")) if not preset else None
+    if data["clip"] and data["clip"].stat().st_size > 64*1024*1024:
         raise ValueError("Clipe acima de 64 MiB")
     data["captions"] = asset(data["legendas"], ".srt") if data.get("legendas") else None
     # Optional brand asset must be reviewed and supplied alongside the clip.
@@ -121,8 +126,15 @@ def artwork(job, folder):
     block(d,(540,991),job["cta"],60,780,"#0D2742")
     outro.save(folder/"outro.png")
 
-def render(job, path, models):
-    meta=probe(job["clip"]); clip_time=duracao(meta)
+def render(job, path, models, frontend_dist=None):
+    clip = job["clip"]
+    if not clip:
+        if frontend_dist is None:
+            raise ValueError("O preset exige montagem do frontend compilado")
+        clip = path/"capturado.webm"
+        capture = Path(__file__).with_name("capture-caixinha.cjs")
+        run("node",str(capture),str(frontend_dist),str(clip))
+    meta=probe(clip); clip_time=duracao(meta)
     stream=next((x for x in meta["streams"] if x["codec_type"] == "video"), None)
     if not stream or not 1 <= stream["width"] <= 3840 or not 1 <= stream["height"] <= 3840:
         raise ValueError("Vídeo de entrada inválido")
@@ -147,7 +159,7 @@ def render(job, path, models):
            "[3:a]highpass=f=65,acompressor=threshold=0.18:ratio=2.3,"
            "alimiter=limit=0.91,adelay=100,apad[a]")
     export=path/"video.mp4"
-    run("ffmpeg","-nostdin","-v","error","-protocol_whitelist","file","-format_whitelist","mov,matroska,webm","-i",str(job["clip"]),
+    run("ffmpeg","-nostdin","-v","error","-protocol_whitelist","file","-format_whitelist","mov,matroska,webm","-i",str(clip),
         "-i",str(path/"hook.png"),"-i",str(path/"outro.png"),"-i",str(wav),"-filter_complex_threads","2",
         "-filter_complex",video,"-map","[v]","-map","[a]","-t",str(total),"-c:v","libx264","-preset","veryfast",
         "-threads","3","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-movflags","+faststart",str(export))
@@ -160,7 +172,7 @@ def render(job, path, models):
     (path/"resultado.json").write_text(json.dumps({"estado":"PRONTO_PARA_REVISAO","duracao":total,
         "video":"video.mp4","imagem":"imagem.png","temLegendas":bool(job["captions"]),
         "sha256":hashlib.sha256(export.read_bytes()).hexdigest(),"publicado":False},indent=2))
-    for name in ("voice.wav","hook.png","outro.png","captions.srt"):
+    for name in ("voice.wav","hook.png","outro.png","captions.srt","capturado.webm"):
         (path/name).unlink(missing_ok=True)
 
 @contextlib.contextmanager
@@ -208,7 +220,9 @@ if __name__=="__main__":
     parser.add_argument("--fila",type=Path,required=True)
     parser.add_argument("--modelos",type=Path,required=True)
     parser.add_argument("--limite-diario",type=int,default=48)
+    parser.add_argument("--frontend-dist",type=Path)
     args=parser.parse_args()
     if not 1<=args.limite_diario<=48:
         parser.error("--limite-diario deve ser de 1 a 48")
-    print(process(args.fila.resolve(),args.modelos.resolve(),args.limite_diario))
+    print(process(args.fila.resolve(),args.modelos.resolve(),args.limite_diario,
+                  lambda job, dest, models: render(job, dest, models, args.frontend_dist)))

@@ -1,0 +1,14 @@
+package br.com.nord_tool_backend.form;
+
+import lombok.Data;
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.Pattern;
+import javax.validation.constraints.Size;
+
+@Data
+public class MarketingRenderForm {
+    @NotBlank @Size(max = 72) private String gancho;
+    @NotBlank @Size(max = 50) private String cta;
+    @NotBlank @Size(max = 440) private String roteiro;
+    @Pattern(regexp = "pf_dora|pm_alex") private String voz;
+}

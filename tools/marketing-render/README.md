@@ -57,6 +57,17 @@ pública. Mantenha retenção de saídas separada da contagem diária e execute
 apenas uma instância por volume. O controle local com lock não substitui
 coordenação distribuída.
 
+## Captura automática do preset Caixinha
+
+Em vez de `"clip"`, especifique `"preset":"caixinha"` e passe
+`--frontend-dist /frontend` (montagem somente leitura do frontend compilado
+com aquela funcionalidade). O serviço renderiza a UI real a partir do bundle
+fornecido, mas registra uma sessão **fictícia**, preenche um modelo de Excel
+fictício e bloqueia todos os pedidos externos. Não aponte para a sessão aberta
+de um cliente. O worker não monta Railway nem baixa a versão de produção.
+A execução com Docker não usa rede externa. O preset falha se os controles do
+frontend mudarem: atualize o preset e valide antes de mudar o bundle.
+
 ## Integração proposta
 
 A tela Marketing revisa o briefing e manda a captura de demonstração e o
@@ -65,11 +76,32 @@ da peça e usa um volume privado para o spool. Um importador vincula os
 artefatos validados ao dono, sem credenciais sociais no renderizador. Só
 então o usuário pode enviar o MP4 para a fila de publicação privada.
 
-Este piloto é o renderizador e a camada de arquivos; **não** cria a captura
-sozinho, nem agenda um servidor, não envia mídia a redes sociais, não instala
+Este piloto é o renderizador e a camada de arquivos; captura apenas a Caixinha; **não** agenda um servidor, não envia mídia a redes sociais, não instala
 um fluxo no Railway, e não implementa alinhamento automático das legendas.
 Valide imagem, qualidade de voz e tempos no celular antes de aprovar o
 vídeo. Para operação real, faça benchmark e defina retenção e armazenamento
 antes de programar 48 execuções/dia.
 
 Testes locais: `python -m unittest -v`.
+
+### API opcional do NordTool
+
+Habilitação no backend: `NORD_MARKETING_RENDER_HABILITADO=true` e
+`NORD_MARKETING_RENDER_DIRETORIO=/caminho/privado/fila`. Desligada por
+padrão. Use exatamente o mesmo volume privado para API e renderizador.
+Em hospedagens onde os containers não compartilham volumes, use um host/serviço
+com ambos os processos ou armazenamento compartilhado próprio; não habilite
+com dois discos independentes.
+
+A aba Gerar peça detecta `GET /marketing/renderizacoes`. Permissão MARKETING
+LEITURA lista e baixa apenas artefatos próprios; ESCRITA enfileira o preset
+com gancho, chamada, texto e voz. Limite de espera de 12 peças por pessoa e 120
+globalmente, considerando uma única instância de API. Arquivos são servidos
+por rota autenticada, sem links públicos ou cache. Não monte a fila com donos
+divergentes ou com permissões de escrita para usuários finais. Em produção,
+planeje limpeza das três subpastas, preservando os resultados da janela diária
+usada para contagem e nunca apagando um trabalho em pronto-para-revisão sem
+política de retenção definida.
+
+Nenhuma execução associa automaticamente o vídeo ao TikTok. Revisão e
+agendamento privado são passos separados.
