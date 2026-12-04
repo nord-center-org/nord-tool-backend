@@ -23,6 +23,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -130,7 +131,9 @@ public class LugiaOrquestracaoServiceImpl implements LugiaOrquestracaoService {
         if (pedidos.stream().anyMatch(p -> p.getEtapas().stream()
                 .anyMatch(e -> provedor.equals(e.getProvedor()) && EM_EXECUCAO.equals(e.getEstado())))) return null;
         Collections.reverse(pedidos);
-        for (Pedido p : pedidos) {
+        Trabalho escolhido = null;
+        for (Iterator<Pedido> it = pedidos.iterator(); escolhido == null && it.hasNext();) {
+            Pedido p = it.next();
             if (!p.isAprovado() || p.isCancelado()) continue;
             Optional<Etapa> achou = p.getEtapas().stream()
                     .filter(e -> provedor.equals(e.getProvedor()) && AGUARDANDO.equals(e.getEstado())).findFirst();
@@ -147,9 +150,9 @@ public class LugiaOrquestracaoServiceImpl implements LugiaOrquestracaoService {
             t.setFinalidade(e.getFinalidade());
             t.setTarefa(p.getTarefa());
             t.setReserva(segredo);
-            return t;
+            escolhido = t;
         }
-        return null;
+        return escolhido;
     }
 
     @Override public synchronized void concluir(String id, String provedor, String reserva, String estado, String resultado)
