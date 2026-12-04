@@ -74,6 +74,8 @@ nord-tool:
     # Provedor de arquivos: POSTGRES (provisório). Definitivo ainda a decidir (Drive/S3).
     provider: ${NORD_STORAGE_PROVIDER:POSTGRES}
   marketing:
+    fila-privada:
+      habilitada: ${NORD_MARKETING_FILA_PRIVADA_HABILITADA:false}
     # Marketing: apps de cada rede (criados pela pessoa no console de desenvolvedor da rede). Sem as chaves, a rede
     # aparece como "não configurada". As chaves nunca vão para o cliente nem para o log.
     youtube:

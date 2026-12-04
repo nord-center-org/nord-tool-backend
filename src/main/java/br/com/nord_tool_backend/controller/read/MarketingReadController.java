@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @RestController
@@ -49,6 +50,12 @@ public class MarketingReadController implements BaseResponse {
     @GetMapping("/marketing/publicacoes")
     public ResponseEntity<ApiResponseBody<List<MarketingPublicacaoDto>>> publicacoes() {
         return ok(service.publicacoes());
+    }
+
+    @Operation(summary = "Consulta o criador TikTok e a disponibilidade de Só eu")
+    @GetMapping("/marketing/publicacoes/fila-privada/contas/{idConta}")
+    public ResponseEntity<ApiResponseBody<Map<String, Object>>> contaFilaPrivada(@PathVariable Long idConta) {
+        return ok(service.contaFilaPrivada(idConta));
     }
 
     @Operation(summary = "Painel: seguidores, views e posts recentes de cada conta conectada")

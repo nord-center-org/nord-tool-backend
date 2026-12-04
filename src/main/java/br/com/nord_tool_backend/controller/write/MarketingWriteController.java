@@ -6,6 +6,7 @@ import br.com.nord_tool_backend.dto.MarketingContaDto;
 import br.com.nord_tool_backend.dto.MarketingMidiaDto;
 import br.com.nord_tool_backend.dto.MarketingPublicacaoDto;
 import br.com.nord_tool_backend.form.MarketingConectarForm;
+import br.com.nord_tool_backend.form.MarketingFilaPrivadaForm;
 import br.com.nord_tool_backend.form.MarketingMidiaForm;
 import br.com.nord_tool_backend.form.MarketingPublicarForm;
 import br.com.nord_tool_backend.service.MarketingService;
@@ -74,5 +75,20 @@ public class MarketingWriteController implements BaseResponse {
     public ResponseEntity<ApiResponseBody<List<MarketingPublicacaoDto>>> publicar(@Valid @RequestBody MarketingPublicarForm form) {
         String base = ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString();
         return created(service.publicar(form, base));
+    }
+    @Operation(summary = "Agenda um vídeo autorizado explicitamente para envio ao TikTok como Só eu")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PostMapping("/publicacoes/fila-privada")
+    public ResponseEntity<ApiResponseBody<List<MarketingPublicacaoDto>>> agendarPrivado(
+            @Valid @RequestBody MarketingFilaPrivadaForm form) {
+        return created(service.agendarFilaPrivada(form));
+    }
+
+    @Operation(summary = "Cancela um envio privado ainda não iniciado")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @DeleteMapping("/publicacoes/fila-privada/{id}")
+    public ResponseEntity<ApiResponseBody<Void>> cancelarPrivado(@PathVariable Long id) {
+        service.cancelarFilaPrivada(id);
+        return noContent();
     }
 }
