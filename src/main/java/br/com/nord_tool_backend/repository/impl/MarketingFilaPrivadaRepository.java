@@ -86,7 +86,7 @@ public class MarketingFilaPrivadaRepository {
                         rs.getBytes(6), rs.getDouble(7), rs.getBoolean(8), rs.getBoolean(9), rs.getString(10)));
         itens.forEach(t -> {
             jdbc.update("UPDATE marketing_fila_privada SET dh_tentativa=NOW() WHERE id_publicacao=?", t.id);
-            status(t.id, "ENVIANDO", "Enviando ao TikTok como privado.");
+            status(t.id, "PROCESSANDO", "Enviando ao TikTok como privado.");
         });
         return itens.stream().findFirst();
     }
@@ -122,17 +122,18 @@ public class MarketingFilaPrivadaRepository {
     }
 
     public void tratarExpirados() {
-        // Nunca inicia outra publicação se um processo caiu após a tentativa. Com ID, consulta somente.
-        jdbc.update("UPDATE marketing_publicacao p SET cd_status='PROCESSANDO', dh_atualizacao=NOW(),"
-                + " tx_aviso='Envio interrompido. Consultando o identificador registrado no TikTok.'"
-                + " FROM marketing_fila_privada q WHERE p.id_publicacao=q.id_publicacao AND p.cd_status='ENVIANDO'"
-                + " AND p.dh_atualizacao<NOW()-INTERVAL '15 minutes' AND q.tx_publish_id IS NOT NULL");
-        jdbc.update("UPDATE marketing_fila_privada q SET bn_midia=NULL, dh_proxima_consulta=COALESCE(q.dh_proxima_consulta,NOW())"
-                + " FROM marketing_publicacao p WHERE p.id_publicacao=q.id_publicacao AND p.cd_status='PROCESSANDO' AND q.bn_midia IS NOT NULL");
+        bloquearFila();
+        // A rota antiga só limpa ENVIANDO. A fila usa PROCESSANDO desde a reserva, sem estimular reenvio após reinício.
+        // Um upload de duas partes pode levar até 20 minutos; espere 40 antes de interpretar a ausência de atualização.
+        jdbc.update("UPDATE marketing_fila_privada q SET bn_midia=NULL, dh_proxima_consulta=NOW()"
+                + " FROM marketing_publicacao p WHERE p.id_publicacao=q.id_publicacao AND p.cd_status='PROCESSANDO'"
+                + " AND q.dh_proxima_consulta IS NULL AND q.dh_tentativa<NOW()-INTERVAL '40 minutes'"
+                + " AND q.tx_publish_id IS NOT NULL");
         jdbc.update("UPDATE marketing_publicacao p SET cd_status='INDETERMINADO', dh_atualizacao=NOW(),"
                 + " tx_aviso='Não foi possível confirmar o envio. Confira no TikTok antes de postar novamente.'"
-                + " FROM marketing_fila_privada q WHERE p.id_publicacao=q.id_publicacao AND ((p.cd_status='ENVIANDO'"
-                + " AND p.dh_atualizacao<NOW()-INTERVAL '15 minutes') OR (p.cd_status='PROCESSANDO' AND q.dh_tentativa<NOW()-INTERVAL '24 hours'))");
+                + " FROM marketing_fila_privada q WHERE p.id_publicacao=q.id_publicacao AND p.cd_status='PROCESSANDO' AND"
+                + " ((q.tx_publish_id IS NULL AND q.dh_tentativa<NOW()-INTERVAL '40 minutes')"
+                + " OR q.dh_tentativa<NOW()-INTERVAL '24 hours')");
         jdbc.update("UPDATE marketing_publicacao p SET cd_status='CANCELADO', dh_atualizacao=NOW(), tx_aviso='O horário autorizado expirou.'"
                 + " FROM marketing_fila_privada q WHERE p.id_publicacao=q.id_publicacao AND p.cd_status='AGENDADO'"
                 + " AND q.dh_agendada<NOW()-INTERVAL '24 hours'");
