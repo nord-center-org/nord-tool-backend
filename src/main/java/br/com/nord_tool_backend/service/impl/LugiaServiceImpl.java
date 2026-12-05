@@ -1,14 +1,17 @@
 package br.com.nord_tool_backend.service.impl;
 
+import br.com.nord_tool_backend.dto.LugiaAssistenteDto;
 import br.com.nord_tool_backend.dto.LugiaConversaDto;
 import br.com.nord_tool_backend.dto.LugiaMensagemDto;
 import br.com.nord_tool_backend.dto.LugiaModeloDto;
 import br.com.nord_tool_backend.dto.LugiaModelosDto;
+import br.com.nord_tool_backend.dto.LugiaPessoaDto;
 import br.com.nord_tool_backend.dto.LugiaParteDto;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.exception.NaoEncontradoException;
 import br.com.nord_tool_backend.exception.NegocioException;
 import br.com.nord_tool_backend.form.LugiaAnexoForm;
+import br.com.nord_tool_backend.form.LugiaAssistenteForm;
 import br.com.nord_tool_backend.form.LugiaChatForm;
 import br.com.nord_tool_backend.form.LugiaTituloForm;
 import br.com.nord_tool_backend.repository.LugiaRepository;
@@ -54,6 +57,8 @@ public class LugiaServiceImpl implements LugiaService {
     /** Chat dos cadernos (Bloco de notas v4): o Bloco de notas da pessoa vai junto no prompt de sistema. */
     static final String CONTEXTO_CADERNOS = "cadernos";
     static final String PREFIXO_CADERNOS = "Cadernos · ";
+    /** v7: o chat de sempre, com IA (o seletor Lugia/Rodolfo manda isto ou nada). */
+    static final String ASSISTENTE_LUGIA = "lugia";
     /** Pausa de um modelo que falhou sem o provedor dizer por quanto tempo esperar. */
     static final long PAUSA_PADRAO_SEGUNDOS = 60;
     static final long PAUSA_MAXIMA_SEGUNDOS = 24 * 60 * 60;
@@ -105,11 +110,59 @@ public class LugiaServiceImpl implements LugiaService {
     }
 
     @Override
+    public List<LugiaPessoaDto> pessoas() {
+        UsuarioAutenticado u = autorizacao.exigir(Modulo.LUGIA, Acao.LEITURA);
+        return repository.pessoas(u.getId());
+    }
+
+    @Override
+    public List<LugiaAssistenteDto> assistentes() {
+        UsuarioAutenticado u = autorizacao.exigir(Modulo.LUGIA, Acao.LEITURA);
+        boolean admin = u.acao(Modulo.LUGIA).atende(Acao.ADMIN);
+        List<LugiaAssistenteDto> lista = repository.assistentes();
+        for (LugiaAssistenteDto a : lista) {
+            a.setDisponivel(a.getIdUsuario() != null);
+            a.setSouEu(u.getId().equals(a.getIdUsuario()));
+            // Quem responde pela ficha só aparece para quem administra a Lugia.
+            if (!admin) {
+                a.setIdUsuario(null);
+                a.setNmUsuario(null);
+            }
+        }
+        return lista;
+    }
+
+    @Override
+    public LugiaAssistenteDto ligarAssistente(String codigo, LugiaAssistenteForm form) {
+        autorizacao.exigir(Modulo.LUGIA, Acao.ADMIN);
+        Long idUsuario = form == null ? null : form.getIdUsuario();
+        List<LugiaAssistenteDto> lista = repository.assistentes();
+        LugiaAssistenteDto ficha = lista.stream().filter(a -> a.getCodigo().equals(codigo)).findFirst()
+                .orElseThrow(() -> new NaoEncontradoException("Assistente não encontrado."));
+        if (idUsuario != null) {
+            if (!repository.usuarioApto(idUsuario)) throw new EntradaInvalidaException("Escolha um usuário ativo e aprovado.");
+            boolean emOutra = lista.stream().anyMatch(a -> !a.getCodigo().equals(codigo) && idUsuario.equals(a.getIdUsuario()));
+            if (emOutra) throw new EntradaInvalidaException("Este usuário já responde por outro assistente.");
+        }
+        if (!repository.ligarAssistente(codigo, idUsuario)) throw new NaoEncontradoException("Assistente não encontrado.");
+        return assistentes().stream().filter(a -> a.getCodigo().equals(ficha.getCodigo())).findFirst().orElse(ficha);
+    }
+
+    @Override
     public List<LugiaMensagemDto> mensagens(Long idConversa) {
         UsuarioAutenticado u = autorizacao.exigir(Modulo.LUGIA, Acao.LEITURA);
-        conversaDoUsuario(u, idConversa);
+        LugiaConversaDto conversa = conversaDoUsuario(u, idConversa);
+        // v5: abrir a conversa com uma pessoa conta como leitura (o outro lado vê "lida").
+        if (conversa.getIdPessoa() != null) repository.marcarLida(idConversa, u.getId());
         return repository.mensagens(idConversa).stream()
-                .map(m -> new LugiaMensagemDto(m.getPapel(), m.getProvedor(), paraTela(m.getPartes()), null))
+                .map(m -> {
+                    LugiaMensagemDto t = new LugiaMensagemDto(m.getPapel(), m.getProvedor(), paraTela(m.getPartes()), null);
+                    t.setIdAutor(m.getIdAutor());
+                    t.setNmAutor(m.getNmAutor());
+                    t.setCriadaEm(m.getCriadaEm());
+                    t.setAssistente(m.getAssistente());
+                    return t;
+                })
                 .collect(Collectors.toList());
     }
 
@@ -130,6 +183,16 @@ public class LugiaServiceImpl implements LugiaService {
         boolean modoAgente = MODO_AGENTE.equals(form.getModo());
         UsuarioAutenticado u = autorizacao.exigir(Modulo.LUGIA, modoAgente ? Acao.ADMIN : Acao.LEITURA);
 
+        // v5: conversa com uma pessoa (nova ou já existente) não passa por nenhuma IA.
+        LugiaConversaDto existente = form.getIdConversa() == null ? null : conversaDoUsuario(u, form.getIdConversa());
+        // v7: conversa nova com um assistente humano (ex.: Rodolfo): é uma conversa com a pessoa que responde por ele.
+        LugiaAssistenteDto assistente = existente == null ? assistenteDoPedido(u, form.getAssistente()) : null;
+        if (existente != null ? existente.getIdPessoa() != null : form.getIdPessoa() != null || assistente != null) {
+            if (modoAgente) throw new EntradaInvalidaException("A conversa com uma pessoa não usa o modo executar.");
+            conversarComPessoa(u, existente, form, assistente, saida);
+            return;
+        }
+
         boolean automatico = !modoAgente && AUTOMATICO.equals(form.getModelo());
         List<Opcao> opcoes = Collections.emptyList();
         if (modoAgente) {
@@ -149,8 +212,8 @@ public class LugiaServiceImpl implements LugiaService {
 
         LugiaConversaDto conversa;
         List<LugiaMensagemDto> historico = new ArrayList<>();
-        if (form.getIdConversa() != null) {
-            conversa = conversaDoUsuario(u, form.getIdConversa());
+        if (existente != null) {
+            conversa = existente;
             historico.addAll(repository.mensagens(conversa.getId()));
         } else {
             conversa = new LugiaConversaDto();
@@ -336,6 +399,57 @@ public class LugiaServiceImpl implements LugiaService {
         return partes.stream()
                 .map(p -> LugiaParteDto.TEXTO.equals(p.getTipo()) ? p : new LugiaParteDto(p.getTipo(), null, p.getMime(), null, p.getNome()))
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * v5: grava a mensagem na conversa com a pessoa e avisa a tela, sem chamar IA (sem custo). Quem escreve pode ser o
+     * dono ou a pessoa; a conversa fica lida para quem escreveu.
+     */
+    private void conversarComPessoa(UsuarioAutenticado u, LugiaConversaDto existente, LugiaChatForm form, LugiaAssistenteDto assistente,
+                                    LugiaSaida saida) {
+        List<LugiaParteDto> partes = partes(form);
+        Long idConversa;
+        // v7: quem escreve pelo assistente (a pessoa ligada à ficha) grava a mensagem como resposta dele.
+        String respondeComo = null;
+        if (existente != null) {
+            idConversa = existente.getId();
+            if (existente.getAssistente() != null && u.getId().equals(existente.getIdPessoa())) respondeComo = existente.getAssistente();
+        } else {
+            Long idPessoa = assistente != null ? assistente.getIdUsuario() : form.getIdPessoa();
+            if (idPessoa.equals(u.getId())) throw new EntradaInvalidaException("Escolha outra pessoa para conversar.");
+            LugiaPessoaDto pessoa = repository.pessoas(u.getId()).stream().filter(p -> p.getId().equals(idPessoa)).findFirst()
+                    .orElseThrow(() -> new EntradaInvalidaException("Pessoa indisponível para conversar."));
+            String texto = form.getTexto() == null ? "" : form.getTexto();
+            String nome = assistente != null ? assistente.getNome() : pessoa.getNome();
+            idConversa = repository.criarConversaComPessoa(u.getId(), nome + " · " + tituloInicial(texto, partes), idPessoa,
+                    assistente != null ? assistente.getCodigo() : null);
+        }
+        LugiaMensagemDto mensagem = new LugiaMensagemDto(LugiaMensagemDto.PESSOA, null, partes, null);
+        mensagem.setIdAutor(u.getId());
+        mensagem.setAssistente(respondeComo);
+        repository.adicionarMensagem(idConversa, mensagem, null, null, null);
+        repository.marcarLida(idConversa, u.getId());
+        saida.abrir();
+        saida.conversa(idConversa);
+        saida.fim("pessoa");
+    }
+
+    /**
+     * v7: o assistente humano pedido no chat (ex.: rodolfo). {@code null} ou "lugia" é o chat com IA.
+     * Recusa quando a ficha não existe, não tem login ligado ou é a própria pessoa que pede.
+     */
+    private LugiaAssistenteDto assistenteDoPedido(UsuarioAutenticado u, String codigo) {
+        if (codigo == null || codigo.isEmpty() || ASSISTENTE_LUGIA.equals(codigo)) return null;
+        LugiaAssistenteDto a = repository.assistentes().stream().filter(x -> codigo.equals(x.getCodigo())).findFirst()
+                .orElseThrow(() -> new EntradaInvalidaException("Assistente indisponível."));
+        if (a.getIdUsuario() == null) {
+            throw new NegocioException("LUGIA_ASSISTENTE_SEM_LOGIN", a.getNome()
+                    + " ainda não está ligado a um login do NordTool. Um administrador da Lugia liga em Lugia, no botão ao lado de " + a.getNome() + ".");
+        }
+        if (a.getIdUsuario().equals(u.getId())) {
+            throw new EntradaInvalidaException("Você responde como " + a.getNome() + ": as conversas chegam para você na lista.");
+        }
+        return a;
     }
 
     private LugiaConversaDto conversaDoUsuario(UsuarioAutenticado u, Long idConversa) {
