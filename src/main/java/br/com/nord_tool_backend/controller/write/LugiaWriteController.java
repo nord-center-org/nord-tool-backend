@@ -2,6 +2,8 @@ package br.com.nord_tool_backend.controller.write;
 
 import br.com.nord_tool_backend.controller.response.ApiResponseBody;
 import br.com.nord_tool_backend.controller.response.BaseResponse;
+import br.com.nord_tool_backend.dto.LugiaAssistenteDto;
+import br.com.nord_tool_backend.form.LugiaAssistenteForm;
 import br.com.nord_tool_backend.form.LugiaChatForm;
 import br.com.nord_tool_backend.form.LugiaTituloForm;
 import br.com.nord_tool_backend.service.LugiaService;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -56,6 +59,12 @@ public class LugiaWriteController implements BaseResponse {
     public ResponseEntity<ApiResponseBody<Void>> excluir(@PathVariable Long id) {
         service.excluir(id);
         return noContent();
+    }
+
+    @Operation(summary = "v6: liga a ficha do assistente (ex.: Rodolfo) ao login que responde por ele")
+    @PutMapping("/assistentes/{codigo}")
+    public ResponseEntity<ApiResponseBody<LugiaAssistenteDto>> ligarAssistente(@PathVariable String codigo, @RequestBody LugiaAssistenteForm form) {
+        return ok(service.ligarAssistente(codigo, form));
     }
 
     /**
