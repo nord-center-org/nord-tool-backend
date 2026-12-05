@@ -65,6 +65,14 @@ nord-tool:
     token: ${NORD_COTACAO_TOKEN:}
     ttl-seconds: ${NORD_COTACAO_TTL_SEGUNDOS:60}
     timeout-seconds: ${NORD_COTACAO_TIMEOUT_SEGUNDOS:5}
+  github:
+    # Central da Equipe v2 (Entregas): PRs e Actions da organização, só leitura. O token (fine-grained, somente leitura
+    # de Pull requests, Actions e Metadata) fica só no ambiente do servidor e nunca é exposto à API.
+    url: ${NORD_GITHUB_URL:https://api.github.com}
+    token: ${NORD_GITHUB_TOKEN:}
+    organizacao: ${NORD_GITHUB_ORG:}
+    ttl-seconds: ${NORD_GITHUB_TTL_SEGUNDOS:20}
+    timeout-seconds: ${NORD_GITHUB_TIMEOUT_SEGUNDOS:8}
   mail:
     # Remetente exibido; padrão = NORD_MAIL_USERNAME.
     from: ${NORD_MAIL_FROM:${NORD_MAIL_USERNAME:}}
