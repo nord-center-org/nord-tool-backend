@@ -60,4 +60,18 @@ public interface BlocoNotasRepository {
     Optional<Long> arquivoDoPdf(Long idPdf, Long idUsuario, Long idCaderno);
 
     void ligarPdf(Long idPagina, Long idPdf, Integer nrPagina);
+
+    // ---------- compartilhamento ----------
+
+    /** Dono do caderno (para abrir o caderno de outra pessoa que foi compartilhado). */
+    Optional<Long> donoDoCaderno(Long id);
+
+    Optional<Long> cadernoDaPagina(Long idPagina);
+
+    Optional<Long> cadernoDaImagem(Long idImagem);
+
+    Optional<Long> cadernoDoPdf(Long idPdf);
+
+    /** Cadernos de outras pessoas compartilhados comigo, com o dono e o nível. */
+    List<BlocoCadernoDto> cadernosCompartilhados(Long idUsuario);
 }
