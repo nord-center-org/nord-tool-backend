@@ -48,6 +48,7 @@ class BlocoNotasServiceImplTest {
     private ArmazenamentoService armazenamento;
     private BlocoNotasServiceImpl service;
     private AutorizacaoService autorizacao;
+    private br.com.nord_tool_backend.repository.CompartilhamentoRepository compartilhamentos;
     private final ObjectMapper mapper = new ObjectMapper();
 
     @BeforeEach
@@ -57,7 +58,8 @@ class BlocoNotasServiceImplTest {
         autorizacao = mock(AutorizacaoService.class);
         when(autorizacao.exigir(org.mockito.ArgumentMatchers.any(br.com.nord_tool_backend.security.Modulo.class), org.mockito.ArgumentMatchers.any(br.com.nord_tool_backend.security.Acao.class))).thenReturn(new UsuarioAutenticado(EU, "eu@obra.com", "USUARIO",
                 Collections.emptyMap(), 0, java.time.Instant.now()));
-        service = new BlocoNotasServiceImpl(repository, autorizacao, armazenamento, mapper);
+        compartilhamentos = mock(br.com.nord_tool_backend.repository.CompartilhamentoRepository.class);
+        service = new BlocoNotasServiceImpl(repository, autorizacao, armazenamento, mapper, compartilhamentos);
         when(repository.caderno(1L, EU)).thenReturn(Optional.of(caderno(1L)));
     }
 
@@ -465,5 +467,114 @@ class BlocoNotasServiceImplTest {
         org.junit.jupiter.api.Assertions.assertThrows(br.com.nord_tool_backend.exception.AcessoNegadoException.class,
                 () -> service.criar(new br.com.nord_tool_backend.form.BlocoCadernoForm()));
         org.junit.jupiter.api.Assertions.assertThrows(br.com.nord_tool_backend.exception.AcessoNegadoException.class, () -> service.excluir(1L));
+    }
+
+    // ---------- compartilhamento (features/compartilhamento/v1.md) ----------
+
+    private static final Long DONO = 9L;
+
+    /** Caderno 5 é do DONO e foi compartilhado comigo (EU) com o nível dado (vazio = sem acesso). */
+    private void cadernoDeOutro(String nivel) {
+        when(repository.caderno(5L, EU)).thenReturn(Optional.empty());
+        when(repository.donoDoCaderno(5L)).thenReturn(Optional.of(DONO));
+        BlocoCadernoDto c = caderno(5L);
+        c.setId(5L);
+        when(repository.caderno(5L, DONO)).thenReturn(Optional.of(c));
+        when(compartilhamentos.nivel("CADERNO", 5L, EU)).thenReturn(Optional.ofNullable(nivel));
+        when(compartilhamentos.nomeDoUsuario(DONO)).thenReturn(Optional.of("Bento Vilar"));
+        BlocoPaginaDto p = pagina(50L, null);
+        p.setIdCaderno(5L);
+        when(repository.pagina(50L, EU)).thenReturn(Optional.empty());
+        when(repository.cadernoDaPagina(50L)).thenReturn(Optional.of(5L));
+        when(repository.pagina(50L, DONO)).thenReturn(Optional.of(p));
+        when(repository.conteudo(50L, DONO)).thenReturn(Optional.of("{\"itens\":[]}"));
+        when(repository.paginas(5L, DONO)).thenReturn(new ArrayList<>(Collections.singletonList(p)));
+    }
+
+    @Test
+    void compartilhadoComVerAbreOCadernoComODonoEONivel() {
+        cadernoDeOutro("VER");
+        BlocoCadernoDto c = service.abrir(5L);
+        assertEquals(Boolean.FALSE, c.getFlProprio());
+        assertEquals("VER", c.getCdNivel());
+        assertEquals("Bento Vilar", c.getNmDono());
+        assertEquals(1, c.getPaginas().size());
+        assertEquals(50L, service.pagina(50L).getId());
+    }
+
+    @Test
+    void meuCadernoVemComoProprioEDono() {
+        BlocoCadernoDto c = service.abrir(1L);
+        assertEquals(Boolean.TRUE, c.getFlProprio());
+        assertEquals("DONO", c.getCdNivel());
+        verify(compartilhamentos, never()).nivel(anyString(), any(), any());
+    }
+
+    @Test
+    void semCompartilhamentoOCadernoDeOutroNaoExiste() {
+        cadernoDeOutro(null);
+        assertThrows(NaoEncontradoException.class, () -> service.abrir(5L));
+        assertThrows(NaoEncontradoException.class, () -> service.pagina(50L));
+    }
+
+    @Test
+    void quemSoVeNaoSalvaAPagina() {
+        cadernoDeOutro("VER");
+        BlocoConteudoForm f = new BlocoConteudoForm();
+        f.setConteudo(mapper.createObjectNode().set("itens", mapper.createArrayNode()));
+        f.setNrVersao(3);
+        assertThrows(br.com.nord_tool_backend.exception.AcessoNegadoException.class, () -> service.salvar(50L, f));
+        verify(repository, never()).salvarConteudo(any(), anyString(), anyString(), anyInt());
+    }
+
+    @Test
+    void quemEditaSalvaAPaginaNoCadernoDoDono() {
+        cadernoDeOutro("EDITAR");
+        when(repository.salvarConteudo(eq(50L), anyString(), anyString(), eq(3))).thenReturn(1);
+        BlocoConteudoForm f = new BlocoConteudoForm();
+        f.setConteudo(mapper.createObjectNode().set("itens", mapper.createArrayNode()));
+        f.setNrVersao(3);
+        service.salvar(50L, f);
+        verify(repository).salvarConteudo(eq(50L), anyString(), anyString(), eq(3));
+        verify(repository).tocarCaderno(5L);
+    }
+
+    @Test
+    void quemEditaNaoRenomeiaNemExclui() {
+        cadernoDeOutro("EDITAR");
+        BlocoCadernoForm f = new BlocoCadernoForm();
+        f.setNmTitulo("Outro nome");
+        f.setNrVersao(1);
+        assertThrows(br.com.nord_tool_backend.exception.AcessoNegadoException.class, () -> service.alterar(5L, f));
+        assertThrows(br.com.nord_tool_backend.exception.AcessoNegadoException.class, () -> service.excluir(5L));
+        verify(repository, never()).excluirCaderno(any(), any());
+    }
+
+    @Test
+    void excluirOCadernoApagaOsCompartilhamentos() {
+        when(repository.arquivosDoCaderno(1L)).thenReturn(Collections.emptyList());
+        service.excluir(1L);
+        verify(compartilhamentos).removerDoRecurso("CADERNO", 1L);
+        verify(repository).excluirCaderno(1L, EU);
+    }
+
+    @Test
+    void imagemDoCadernoCompartilhadoAbreSoComAcesso() {
+        cadernoDeOutro("VER");
+        when(repository.arquivoDaImagem(70L, EU)).thenReturn(Optional.empty());
+        when(repository.cadernoDaImagem(70L)).thenReturn(Optional.of(5L));
+        when(repository.arquivoDaImagem(70L, DONO)).thenReturn(Optional.of(71L));
+        when(armazenamento.abrir(71L)).thenReturn(new ArquivoConteudo("i.jpg", "image/jpeg", 6, JPEG));
+        assertEquals(71L, service.baixarImagem(70L).getVersao());
+        when(compartilhamentos.nivel("CADERNO", 5L, EU)).thenReturn(Optional.empty());
+        assertThrows(NaoEncontradoException.class, () -> service.baixarImagem(70L));
+    }
+
+    @Test
+    void listaCompartilhadosComigo() {
+        BlocoCadernoDto c = caderno(5L);
+        c.setFlProprio(false);
+        when(repository.cadernosCompartilhados(EU)).thenReturn(Collections.singletonList(c));
+        assertEquals(1, service.cadernosCompartilhados().size());
     }
 }

@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -26,10 +27,10 @@ public class BlocoNotasReadController implements BaseResponse {
 
     private final BlocoNotasService service;
 
-    @Operation(summary = "Meus cadernos (sem páginas)")
+    @Operation(summary = "Meus cadernos (sem páginas); escopo=comigo lista os compartilhados comigo")
     @GetMapping
-    public ResponseEntity<ApiResponseBody<List<BlocoCadernoDto>>> cadernos() {
-        return ok(service.cadernos());
+    public ResponseEntity<ApiResponseBody<List<BlocoCadernoDto>>> cadernos(@RequestParam(value = "escopo", required = false) String escopo) {
+        return ok("comigo".equalsIgnoreCase(escopo) ? service.cadernosCompartilhados() : service.cadernos());
     }
 
     @Operation(summary = "Caderno com as páginas (sem o desenho)")
