@@ -4,6 +4,7 @@ import br.com.nord_tool_backend.dto.LugiaConversaDto;
 import br.com.nord_tool_backend.dto.LugiaMensagemDto;
 import br.com.nord_tool_backend.dto.LugiaModelosDto;
 import br.com.nord_tool_backend.dto.LugiaParteDto;
+import br.com.nord_tool_backend.dto.LugiaPessoaDto;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.exception.NaoEncontradoException;
 import br.com.nord_tool_backend.exception.NegocioException;
@@ -591,6 +592,111 @@ class LugiaServiceImplTest {
     }
 
     /** Saída que só registra os eventos em ordem. */
+    // ---------------------------------------------------------------- v5: conversa com uma pessoa
+
+    private static LugiaConversaDto conversaComPessoa(Long id, Long dono, Long pessoa) {
+        LugiaConversaDto c = new LugiaConversaDto();
+        c.setId(id);
+        c.setTitulo("Rodolfo · oi");
+        c.setIdDono(dono);
+        c.setIdPessoa(pessoa);
+        return c;
+    }
+
+    @Test
+    void conversaNovaComPessoaGravaSemChamarIa() {
+        when(repository.pessoas(7L)).thenReturn(Collections.singletonList(new LugiaPessoaDto(9L, "Rodolfo")));
+        when(repository.criarConversaComPessoa(eq(7L), anyString(), eq(9L))).thenReturn(40L);
+        LugiaChatForm f = chat("Bom dia, Rodolfo");
+        f.setIdPessoa(9L);
+
+        service.conversar(f, saida);
+
+        ArgumentCaptor<LugiaMensagemDto> gravada = ArgumentCaptor.forClass(LugiaMensagemDto.class);
+        verify(repository).adicionarMensagem(eq(40L), gravada.capture(), isNull(), isNull(), isNull());
+        assertEquals(LugiaMensagemDto.PESSOA, gravada.getValue().getPapel());
+        assertEquals(7L, gravada.getValue().getIdAutor());
+        verify(repository).marcarLida(40L, 7L);
+        verify(claude, never()).conversar(anyString(), anyString(), anyList(), any());
+        assertEquals(Arrays.asList("abrir", "conversa:40", "fim:pessoa"), saida.eventos);
+    }
+
+    @Test
+    void pessoaRespondeNaConversaDoDono() {
+        when(repository.buscarConversa(7L, 40L)).thenReturn(Optional.of(conversaComPessoa(40L, 3L, 7L)));
+        LugiaChatForm f = chat("Recebido, vou ver");
+        f.setIdConversa(40L);
+        f.setModelo(null);
+
+        service.conversar(f, saida);
+
+        ArgumentCaptor<LugiaMensagemDto> gravada = ArgumentCaptor.forClass(LugiaMensagemDto.class);
+        verify(repository).adicionarMensagem(eq(40L), gravada.capture(), isNull(), isNull(), isNull());
+        assertEquals(7L, gravada.getValue().getIdAutor());
+        verify(repository).marcarLida(40L, 7L);
+        verify(claude, never()).conversar(anyString(), anyString(), anyList(), any());
+    }
+
+    @Test
+    void naoConversaComQuemNaoEstaNaLista() {
+        when(repository.pessoas(7L)).thenReturn(Collections.emptyList());
+        LugiaChatForm f = chat("oi");
+        f.setIdPessoa(99L);
+        assertThrows(EntradaInvalidaException.class, () -> service.conversar(f, saida));
+        verify(repository, never()).criarConversaComPessoa(anyLong(), anyString(), anyLong());
+    }
+
+    @Test
+    void naoConversaConsigoMesmo() {
+        LugiaChatForm f = chat("oi");
+        f.setIdPessoa(7L);
+        assertThrows(EntradaInvalidaException.class, () -> service.conversar(f, saida));
+    }
+
+    @Test
+    void conversaComPessoaNaoUsaModoExecutar() {
+        logado(Acao.ADMIN);
+        when(agente.disponivel()).thenReturn(true);
+        when(repository.buscarConversa(7L, 40L)).thenReturn(Optional.of(conversaComPessoa(40L, 7L, 9L)));
+        LugiaChatForm f = chat("faça isso");
+        f.setIdConversa(40L);
+        f.setModo("agente");
+        assertThrows(EntradaInvalidaException.class, () -> service.conversar(f, saida));
+        verify(agente, never()).executar(any(), any(), any());
+    }
+
+    @Test
+    void abrirConversaComPessoaMarcaComoLidaEMostraAutor() {
+        when(repository.buscarConversa(7L, 40L)).thenReturn(Optional.of(conversaComPessoa(40L, 3L, 7L)));
+        LugiaMensagemDto m = new LugiaMensagemDto(LugiaMensagemDto.PESSOA, null,
+                Collections.singletonList(new LugiaParteDto(LugiaParteDto.TEXTO, "oi", null, null, null)), null);
+        m.setIdAutor(3L);
+        m.setNmAutor("Nicolas");
+        when(repository.mensagens(40L)).thenReturn(Collections.singletonList(m));
+
+        List<LugiaMensagemDto> lidas = service.mensagens(40L);
+
+        verify(repository).marcarLida(40L, 7L);
+        assertEquals(3L, lidas.get(0).getIdAutor());
+        assertEquals("Nicolas", lidas.get(0).getNmAutor());
+    }
+
+    @Test
+    void abrirConversaComIaNaoMarcaLeitura() {
+        LugiaConversaDto c = new LugiaConversaDto();
+        c.setId(30L);
+        when(repository.buscarConversa(7L, 30L)).thenReturn(Optional.of(c));
+        when(repository.mensagens(30L)).thenReturn(Collections.emptyList());
+        service.mensagens(30L);
+        verify(repository, never()).marcarLida(anyLong(), anyLong());
+    }
+
+    @Test
+    void pessoasDisponiveis() {
+        when(repository.pessoas(7L)).thenReturn(Collections.singletonList(new LugiaPessoaDto(9L, "Rodolfo")));
+        assertEquals("Rodolfo", service.pessoas().get(0).getNome());
+    }
+
     private static final class SaidaGravada implements LugiaSaida {
         final List<String> eventos = new ArrayList<>();
 

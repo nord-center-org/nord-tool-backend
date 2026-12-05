@@ -13,4 +13,13 @@ public class LugiaConversaDto {
     /** Sessão do agente Claude ligada à conversa (modo executar). */
     @JsonIgnore
     private String sessaoAgente;
+    /** v5: dono da conversa e, quando é conversa com uma pessoa, quem é ela. */
+    private Long idDono;
+    private String nmDono;
+    private Long idPessoa;
+    private String nmPessoa;
+    /** v5: quando o outro lado leu a conversa pela última vez (conversa com pessoa). */
+    private LocalDateTime lidaPeloOutroEm;
+    /** v5: mensagens do outro lado que você ainda não leu. */
+    private Integer naoLidas;
 }
