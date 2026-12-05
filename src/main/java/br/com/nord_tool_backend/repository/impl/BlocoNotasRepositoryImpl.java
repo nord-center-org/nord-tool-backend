@@ -199,4 +199,37 @@ public class BlocoNotasRepositoryImpl implements BlocoNotasRepository {
         executor.executar("Erro ao ligar a página ao PDF", () -> jdbc.update(q("SPU.BLOCO.PAGINA.PDF"), new MapSqlParameterSource("id", idPagina)
                 .addValue("idPdf", idPdf, Types.BIGINT).addValue("nrPagina", nrPagina, Types.INTEGER)));
     }
+
+    // ---------- compartilhamento ----------
+
+    private Optional<Long> id(String chave, Long id) {
+        return executor.executar("Erro ao buscar o caderno", () ->
+                jdbc.queryForList(q(chave), new MapSqlParameterSource("id", id), Long.class).stream().findFirst());
+    }
+
+    @Override
+    public Optional<Long> donoDoCaderno(Long id) {
+        return id("SPS.BLOCO.CADERNO.DONO", id);
+    }
+
+    @Override
+    public Optional<Long> cadernoDaPagina(Long idPagina) {
+        return id("SPS.BLOCO.PAGINA.CADERNO", idPagina);
+    }
+
+    @Override
+    public Optional<Long> cadernoDaImagem(Long idImagem) {
+        return id("SPS.BLOCO.IMAGEM.CADERNO", idImagem);
+    }
+
+    @Override
+    public Optional<Long> cadernoDoPdf(Long idPdf) {
+        return id("SPS.BLOCO.PDF.CADERNO", idPdf);
+    }
+
+    @Override
+    public List<BlocoCadernoDto> cadernosCompartilhados(Long idUsuario) {
+        return executor.executar("Erro ao listar os cadernos compartilhados", () ->
+                jdbc.query(q("SPS.BLOCO.CADERNOS.COMIGO"), new MapSqlParameterSource("idUsuario", idUsuario), CADERNO));
+    }
 }

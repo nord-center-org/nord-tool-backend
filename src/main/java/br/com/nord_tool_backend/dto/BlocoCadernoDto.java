@@ -23,4 +23,9 @@ public class BlocoCadernoDto {
     /** Primeira página, para a miniatura da capa. */
     private Long idCapa;
     private List<BlocoPaginaDto> paginas;
+    /** Compartilhamento: falso quando o caderno é de outra pessoa (ausente = meu, como antes). */
+    private Boolean flProprio;
+    private String nmDono;
+    /** DONO | EDITAR | VER */
+    private String cdNivel;
 }

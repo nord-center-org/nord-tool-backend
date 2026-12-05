@@ -14,6 +14,9 @@ public interface BlocoNotasService {
 
     List<BlocoCadernoDto> cadernos();
 
+    /** Compartilhamento: cadernos de outras pessoas compartilhados comigo. */
+    List<BlocoCadernoDto> cadernosCompartilhados();
+
     /** O caderno com as páginas (sem o desenho). */
     BlocoCadernoDto abrir(Long id);
 
