@@ -2,8 +2,10 @@ package br.com.nord_tool_backend.controller.read;
 
 import br.com.nord_tool_backend.controller.response.ApiResponseBody;
 import br.com.nord_tool_backend.controller.response.BaseResponse;
+import br.com.nord_tool_backend.dto.CentralEntregasDto;
 import br.com.nord_tool_backend.dto.CentralEquipeModoDto;
 import br.com.nord_tool_backend.dto.CentralIntegranteDto;
+import br.com.nord_tool_backend.service.CentralEntregasService;
 import br.com.nord_tool_backend.service.CentralEquipeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,6 +23,7 @@ import java.util.List;
 @Tag(name = "Central da Equipe")
 public class CentralEquipeReadController implements BaseResponse {
     private final CentralEquipeService service;
+    private final CentralEntregasService entregas;
 
     @Operation(summary = "Lista integrantes ativos e metadados de avatares, sem arquivos")
     @GetMapping("/integrantes")
@@ -32,5 +35,11 @@ public class CentralEquipeReadController implements BaseResponse {
     @GetMapping("/modo")
     public ResponseEntity<ApiResponseBody<CentralEquipeModoDto>> modo() {
         return ok(service.modo());
+    }
+
+    @Operation(summary = "v2: PRs e Actions dos repositórios da organização no GitHub (só leitura, ADMIN da Central)")
+    @GetMapping("/entregas")
+    public ResponseEntity<ApiResponseBody<CentralEntregasDto>> entregas() {
+        return ok(entregas.entregas());
     }
 }
