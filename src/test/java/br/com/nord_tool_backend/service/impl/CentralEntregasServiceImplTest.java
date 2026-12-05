@@ -9,6 +9,12 @@ import br.com.nord_tool_backend.service.github.GithubCliente;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestTemplate;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -22,6 +28,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -149,5 +160,44 @@ class CentralEntregasServiceImplTest {
         assertEquals("SUCESSO", CentralEntregasServiceImpl.resumoCi(json("[{'status':'completed','conclusion':'success'},{'status':'completed','conclusion':'skipped'}]")));
         assertEquals("RODANDO", CentralEntregasServiceImpl.resumoCi(json("[{'status':'completed','conclusion':'success'},{'status':'in_progress'}]")));
         assertEquals("FALHA", CentralEntregasServiceImpl.resumoCi(json("[{'status':'in_progress'},{'status':'completed','conclusion':'timed_out'}]")));
+    }
+
+    // ---------------------------------------------------------------- GithubCliente (ETag, erros, configuração)
+
+
+    @Test
+    void enviaTokenEReaproveitaARespostaQuandoOGithubResponde304() {
+        RestTemplate http = new RestTemplate();
+        MockRestServiceServer servidor = MockRestServiceServer.bindTo(http).build();
+        GithubCliente cliente = new GithubCliente(http, "https://api.github.test/", "tk", "org");
+        HttpHeaders comEtag = new HttpHeaders();
+        comEtag.setETag("\"v1\"");
+        servidor.expect(requestTo("https://api.github.test/orgs/org/repos")).andExpect(method(HttpMethod.GET))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer tk"))
+                .andRespond(withSuccess("[{\"name\":\"app\"}]", MediaType.APPLICATION_JSON).headers(comEtag));
+        servidor.expect(requestTo("https://api.github.test/orgs/org/repos"))
+                .andExpect(header(HttpHeaders.IF_NONE_MATCH, "\"v1\""))
+                .andRespond(withStatus(HttpStatus.NOT_MODIFIED));
+
+        assertEquals("app", cliente.get("/orgs/org/repos").get(0).path("name").asText());
+        assertEquals("app", cliente.get("/orgs/org/repos").get(0).path("name").asText());
+        servidor.verify();
+    }
+
+    @Test
+    void erroDoGithubViraMensagemSeguraParaATela() {
+        RestTemplate http = new RestTemplate();
+        MockRestServiceServer servidor = MockRestServiceServer.bindTo(http).build();
+        GithubCliente cliente = new GithubCliente(http, "https://api.github.test", "tk", "org");
+        servidor.expect(requestTo("https://api.github.test/x")).andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+        GithubCliente.GithubFalha falha = assertThrows(GithubCliente.GithubFalha.class, () -> cliente.get("/x"));
+        assertEquals("O token do GitHub é inválido ou expirou.", falha.getMessage());
+    }
+
+    @Test
+    void soEstaConfiguradoComTokenEOrganizacao() {
+        assertTrue(new GithubCliente(new RestTemplate(), "https://x", "tk", "org").configurado());
+        assertFalse(new GithubCliente(new RestTemplate(), "https://x", " ", "org").configurado());
+        assertFalse(new GithubCliente(new RestTemplate(), "https://x", "tk", "").configurado());
     }
 }
