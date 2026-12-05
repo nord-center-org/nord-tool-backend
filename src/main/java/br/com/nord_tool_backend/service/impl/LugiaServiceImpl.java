@@ -21,6 +21,7 @@ import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.BlocoAssistenteService;
 import br.com.nord_tool_backend.service.LugiaService;
+import br.com.nord_tool_backend.service.LugiaTempoRealService;
 import br.com.nord_tool_backend.service.lugia.LugiaAgenteClient;
 import br.com.nord_tool_backend.service.lugia.LugiaFalhaException;
 import br.com.nord_tool_backend.service.lugia.LugiaIaProvider;
@@ -74,11 +75,14 @@ public class LugiaServiceImpl implements LugiaService {
     private final LugiaProperties props;
     private final BlocoAssistenteService blocoAssistente;
     private final Clock clock;
+    /** v8: aviso na hora para a tela aberta e notificação para o outro lado nas conversas com pessoa. */
+    private final LugiaTempoRealService tempoReal;
     /** Modelo (provedor:modelo) → até quando fica no fim da fila do modo Automático. Só em memória: some no restart. */
     private final Map<String, Instant> pausados = new ConcurrentHashMap<>();
 
     public LugiaServiceImpl(LugiaRepository repository, AutorizacaoService autorizacao, List<LugiaIaProvider> provedores,
-                            LugiaAgenteClient agente, LugiaProperties props, BlocoAssistenteService blocoAssistente, Clock clock) {
+                            LugiaAgenteClient agente, LugiaProperties props, BlocoAssistenteService blocoAssistente, Clock clock,
+                            LugiaTempoRealService tempoReal) {
         this.repository = repository;
         this.autorizacao = autorizacao;
         this.provedores = provedores;
@@ -86,6 +90,7 @@ public class LugiaServiceImpl implements LugiaService {
         this.props = props;
         this.blocoAssistente = blocoAssistente;
         this.clock = clock;
+        this.tempoReal = tempoReal;
     }
 
     @Override
@@ -409,11 +414,13 @@ public class LugiaServiceImpl implements LugiaService {
                                     LugiaSaida saida) {
         List<LugiaParteDto> partes = partes(form);
         Long idConversa;
+        Long idDestino;
         // v7: quem escreve pelo assistente (a pessoa ligada à ficha) grava a mensagem como resposta dele.
         String respondeComo = null;
         if (existente != null) {
             idConversa = existente.getId();
             if (existente.getAssistente() != null && u.getId().equals(existente.getIdPessoa())) respondeComo = existente.getAssistente();
+            idDestino = u.getId().equals(existente.getIdDono()) ? existente.getIdPessoa() : existente.getIdDono();
         } else {
             Long idPessoa = assistente != null ? assistente.getIdUsuario() : form.getIdPessoa();
             if (idPessoa.equals(u.getId())) throw new EntradaInvalidaException("Escolha outra pessoa para conversar.");
@@ -423,6 +430,7 @@ public class LugiaServiceImpl implements LugiaService {
             String nome = assistente != null ? assistente.getNome() : pessoa.getNome();
             idConversa = repository.criarConversaComPessoa(u.getId(), nome + " · " + tituloInicial(texto, partes), idPessoa,
                     assistente != null ? assistente.getCodigo() : null);
+            idDestino = idPessoa;
         }
         LugiaMensagemDto mensagem = new LugiaMensagemDto(LugiaMensagemDto.PESSOA, null, partes, null);
         mensagem.setIdAutor(u.getId());
@@ -432,6 +440,22 @@ public class LugiaServiceImpl implements LugiaService {
         saida.abrir();
         saida.conversa(idConversa);
         saida.fim("pessoa");
+        // v8: o outro lado recebe na hora (tela aberta) e a notificação no celular.
+        tempoReal.mensagemNova(idConversa, idDestino, nomeDoAssistente(respondeComo), trechoDoAviso(form.getTexto()), u);
+    }
+
+    /** v8: nome mostrado na notificação quando a pessoa responde como um assistente (ex.: Rodolfo). */
+    private String nomeDoAssistente(String codigo) {
+        if (codigo == null) return null;
+        return repository.assistentes().stream().filter(a -> codigo.equals(a.getCodigo())).map(LugiaAssistenteDto::getNome)
+                .findFirst().orElse(null);
+    }
+
+    /** v8: começo do texto para a notificação (sem o texto inteiro, que pode ser longo). */
+    static String trechoDoAviso(String texto) {
+        if (texto == null) return null;
+        String t = texto.trim().replaceAll("\\s+", " ");
+        return t.length() <= 140 ? t : t.substring(0, 139) + "…";
     }
 
     /**

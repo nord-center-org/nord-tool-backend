@@ -19,6 +19,7 @@ import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.BlocoAssistenteService;
+import br.com.nord_tool_backend.service.LugiaTempoRealService;
 import br.com.nord_tool_backend.service.lugia.LugiaAgenteClient;
 import br.com.nord_tool_backend.service.lugia.LugiaFalhaException;
 import br.com.nord_tool_backend.service.lugia.LugiaIaProvider;
@@ -66,6 +67,7 @@ class LugiaServiceImplTest {
     private LugiaIaProvider gemini;
     private LugiaAgenteClient agente;
     private BlocoAssistenteService blocoAssistente;
+    private LugiaTempoRealService tempoReal;
     private LugiaServiceImpl service;
     private SaidaGravada saida;
     private MutableClock relogio;
@@ -78,8 +80,9 @@ class LugiaServiceImplTest {
         gemini = provedor("gemini", "Gemini", false, "gemini-flash-latest");
         agente = mock(LugiaAgenteClient.class);
         blocoAssistente = mock(BlocoAssistenteService.class);
+        tempoReal = mock(LugiaTempoRealService.class);
         relogio = new MutableClock(Instant.parse("2026-10-29T12:00:00Z"));
-        service = new LugiaServiceImpl(repository, autorizacao, Arrays.asList(claude, gemini), agente, propriedades(""), blocoAssistente, relogio);
+        service = new LugiaServiceImpl(repository, autorizacao, Arrays.asList(claude, gemini), agente, propriedades(""), blocoAssistente, relogio, tempoReal);
         saida = new SaidaGravada();
         logado(Acao.LEITURA);
         when(repository.criarConversa(eq(7L), anyString())).thenReturn(30L);
@@ -113,7 +116,7 @@ class LugiaServiceImplTest {
     private LugiaServiceImpl comGratuitos(String cadeia, LugiaIaProvider... gratuitos) {
         List<LugiaIaProvider> todos = new ArrayList<>(Collections.singletonList(claude));
         todos.addAll(Arrays.asList(gratuitos));
-        return new LugiaServiceImpl(repository, autorizacao, todos, agente, propriedades(cadeia), blocoAssistente, relogio);
+        return new LugiaServiceImpl(repository, autorizacao, todos, agente, propriedades(cadeia), blocoAssistente, relogio, tempoReal);
     }
 
     private static void responde(LugiaIaProvider p, String texto) {
@@ -629,6 +632,8 @@ class LugiaServiceImplTest {
         verify(repository).marcarLida(40L, 7L);
         verify(claude, never()).conversar(anyString(), anyString(), anyList(), any());
         assertEquals(Arrays.asList("abrir", "conversa:40", "fim:pessoa"), saida.eventos);
+        // v8: a pessoa recebe na hora, com o nome de quem escreveu (null = o serviço de avisos usa o login).
+        verify(tempoReal).mensagemNova(eq(40L), eq(9L), isNull(), eq("Bom dia, Rodolfo"), any());
     }
 
     @Test
@@ -645,6 +650,8 @@ class LugiaServiceImplTest {
         assertEquals(7L, gravada.getValue().getIdAutor());
         verify(repository).marcarLida(40L, 7L);
         verify(claude, never()).conversar(anyString(), anyString(), anyList(), any());
+        // v8: a resposta da pessoa avisa o dono da conversa.
+        verify(tempoReal).mensagemNova(eq(40L), eq(3L), isNull(), eq("Recebido, vou ver"), any());
     }
 
     @Test
@@ -747,6 +754,7 @@ class LugiaServiceImplTest {
     @Test
     void respostaDoLoginDoRodolfoFicaGravadaComoRodolfo() {
         logadoComo(9L, Acao.LEITURA);
+        when(repository.assistentes()).thenReturn(Collections.singletonList(rodolfo(9L)));
         LugiaConversaDto c = conversaComPessoa(50L, 7L, 9L);
         c.setAssistente("rodolfo");
         when(repository.buscarConversa(9L, 50L)).thenReturn(Optional.of(c));
@@ -760,6 +768,8 @@ class LugiaServiceImplTest {
         verify(repository).adicionarMensagem(eq(50L), gravada.capture(), isNull(), isNull(), isNull());
         assertEquals("rodolfo", gravada.getValue().getAssistente());
         assertEquals(9L, gravada.getValue().getIdAutor());
+        // v8: o dono recebe a notificação "Rodolfo no chat da Lugia".
+        verify(tempoReal).mensagemNova(eq(50L), eq(7L), eq("Rodolfo"), eq("Primeiro a revisão do caderno."), any());
     }
 
     @Test
@@ -776,6 +786,17 @@ class LugiaServiceImplTest {
         ArgumentCaptor<LugiaMensagemDto> gravada = ArgumentCaptor.forClass(LugiaMensagemDto.class);
         verify(repository).adicionarMensagem(eq(50L), gravada.capture(), isNull(), isNull(), isNull());
         assertNull(gravada.getValue().getAssistente());
+        // v8: a pergunta do dono chega ao login do Rodolfo na hora.
+        verify(tempoReal).mensagemNova(eq(50L), eq(9L), isNull(), eq("Obrigado!"), any());
+    }
+
+    @Test
+    void trechoDoAvisoCortaTextoLongoEJuntaEspacos() {
+        assertNull(LugiaServiceImpl.trechoDoAviso(null));
+        assertEquals("a b c", LugiaServiceImpl.trechoDoAviso("  a\n b \t c "));
+        String longo = LugiaServiceImpl.trechoDoAviso(String.join("", Collections.nCopies(200, "x")));
+        assertEquals(140, longo.length());
+        assertTrue(longo.endsWith("…"));
     }
 
     @Test

@@ -37,6 +37,12 @@ public interface NotificacaoService {
     void sacRespondido(Long idDono, Long idChamado, String titulo, String status, UsuarioAutenticado ator);
 
     /**
+     * Lugia v8: mensagem nova numa conversa com pessoa no chat da Lugia. Avisa só quem recebeu; {@code deQuem} é o nome
+     * mostrado (o do assistente, quando a pessoa responde como Rodolfo) e {@code trecho}, o começo do texto.
+     */
+    void lugiaMensagem(Long idDestino, Long idConversa, String deQuem, String trecho, UsuarioAutenticado ator);
+
+    /**
      * Caixa de notificações da pessoa (lida pelo app Android em segundo plano): os avisos depois de {@code depois}.
      * Sem {@code depois}, só diz de onde começar (o app não mostra avisos antigos ao instalar).
      */

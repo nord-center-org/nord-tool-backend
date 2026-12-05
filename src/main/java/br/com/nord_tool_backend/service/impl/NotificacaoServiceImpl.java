@@ -218,6 +218,18 @@ public class NotificacaoServiceImpl implements NotificacaoService {
         emSegundoPlano(() -> avisarAtividade(autor, metodo.toUpperCase(Locale.ROOT), caminho, area.get(), verbo));
     }
 
+    @Override
+    public void lugiaMensagem(Long idDestino, Long idConversa, String deQuem, String trecho, UsuarioAutenticado ator) {
+        if (idDestino == null || idConversa == null) return;
+        emSegundoPlano(() -> {
+            String nome = deQuem == null || deQuem.trim().isEmpty() ? primeiroNome(repository.nomeDoUsuario(ator.getId())) : deQuem.trim();
+            String corpo = trecho == null || trecho.trim().isEmpty() ? "Enviou um anexo." : trecho.trim();
+            // Mensagem para você no chat: não tem preferência para desligar (é uma conversa direta).
+            avisar(Set.of(idDestino), ator, p -> true,
+                    new Aviso("lugia", nome + " no chat da Lugia", corpo, "/lugia?conversa=" + idConversa, "lugia-" + idConversa));
+        });
+    }
+
     private void avisarAtividade(UsuarioAutenticado autor, String metodo, String caminho, String area, String verbo) {
         repository.registrarAtividade(autor.getId(), metodo, corte(caminho, 300), area);
         Set<Long> admins = new LinkedHashSet<>(administradores());
