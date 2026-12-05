@@ -45,7 +45,7 @@ public class LugiaReadController implements BaseResponse {
         return ok(service.pessoas());
     }
 
-    @Operation(summary = "v6: assistentes humanos (ex.: Rodolfo) para conversar no chat")
+    @Operation(summary = "v7: assistentes humanos (ex.: Rodolfo) para conversar no chat")
     @GetMapping("/assistentes")
     public ResponseEntity<ApiResponseBody<List<LugiaAssistenteDto>>> assistentes() {
         return ok(service.assistentes());

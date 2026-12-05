@@ -23,6 +23,6 @@ public class LugiaConversaDto {
     /** v5: mensagens do outro lado que você ainda não leu. */
     private Integer naoLidas;
 
-    /** v6: conversa com um assistente humano (ex.: rodolfo); null é conversa com IA ou com uma pessoa qualquer. */
+    /** v7: conversa com um assistente humano (ex.: rodolfo); null é conversa com IA ou com uma pessoa qualquer. */
     private String assistente;
 }

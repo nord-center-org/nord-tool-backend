@@ -707,7 +707,7 @@ class LugiaServiceImplTest {
         assertEquals("Rodolfo", service.pessoas().get(0).getNome());
     }
 
-    // ---------------------------------------------------------------- v6: Rodolfo como assistente
+    // ---------------------------------------------------------------- v7: Rodolfo como assistente
 
     private static LugiaAssistenteDto rodolfo(Long idUsuario) {
         LugiaAssistenteDto a = new LugiaAssistenteDto();

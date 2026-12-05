@@ -29,7 +29,7 @@ public class LugiaMensagemDto {
     private Long idAutor;
     private String nmAutor;
     private LocalDateTime criadaEm;
-    /** v6: a mensagem foi a resposta de um assistente humano (ex.: rodolfo). */
+    /** v7: a mensagem foi a resposta de um assistente humano (ex.: rodolfo). */
     private String assistente;
 
     public LugiaMensagemDto(String papel, String provedor, List<LugiaParteDto> partes, String nativo) {

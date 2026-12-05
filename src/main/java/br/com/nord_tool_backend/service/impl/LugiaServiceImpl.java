@@ -57,7 +57,7 @@ public class LugiaServiceImpl implements LugiaService {
     /** Chat dos cadernos (Bloco de notas v4): o Bloco de notas da pessoa vai junto no prompt de sistema. */
     static final String CONTEXTO_CADERNOS = "cadernos";
     static final String PREFIXO_CADERNOS = "Cadernos · ";
-    /** v6: o chat de sempre, com IA (o seletor Lugia/Rodolfo manda isto ou nada). */
+    /** v7: o chat de sempre, com IA (o seletor Lugia/Rodolfo manda isto ou nada). */
     static final String ASSISTENTE_LUGIA = "lugia";
     /** Pausa de um modelo que falhou sem o provedor dizer por quanto tempo esperar. */
     static final long PAUSA_PADRAO_SEGUNDOS = 60;
@@ -185,7 +185,7 @@ public class LugiaServiceImpl implements LugiaService {
 
         // v5: conversa com uma pessoa (nova ou já existente) não passa por nenhuma IA.
         LugiaConversaDto existente = form.getIdConversa() == null ? null : conversaDoUsuario(u, form.getIdConversa());
-        // v6: conversa nova com um assistente humano (ex.: Rodolfo): é uma conversa com a pessoa que responde por ele.
+        // v7: conversa nova com um assistente humano (ex.: Rodolfo): é uma conversa com a pessoa que responde por ele.
         LugiaAssistenteDto assistente = existente == null ? assistenteDoPedido(u, form.getAssistente()) : null;
         if (existente != null ? existente.getIdPessoa() != null : form.getIdPessoa() != null || assistente != null) {
             if (modoAgente) throw new EntradaInvalidaException("A conversa com uma pessoa não usa o modo executar.");
@@ -409,7 +409,7 @@ public class LugiaServiceImpl implements LugiaService {
                                     LugiaSaida saida) {
         List<LugiaParteDto> partes = partes(form);
         Long idConversa;
-        // v6: quem escreve pelo assistente (a pessoa ligada à ficha) grava a mensagem como resposta dele.
+        // v7: quem escreve pelo assistente (a pessoa ligada à ficha) grava a mensagem como resposta dele.
         String respondeComo = null;
         if (existente != null) {
             idConversa = existente.getId();
@@ -435,7 +435,7 @@ public class LugiaServiceImpl implements LugiaService {
     }
 
     /**
-     * v6: o assistente humano pedido no chat (ex.: rodolfo). {@code null} ou "lugia" é o chat com IA.
+     * v7: o assistente humano pedido no chat (ex.: rodolfo). {@code null} ou "lugia" é o chat com IA.
      * Recusa quando a ficha não existe, não tem login ligado ou é a própria pessoa que pede.
      */
     private LugiaAssistenteDto assistenteDoPedido(UsuarioAutenticado u, String codigo) {

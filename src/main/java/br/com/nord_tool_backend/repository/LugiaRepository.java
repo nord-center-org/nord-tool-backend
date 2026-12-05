@@ -18,7 +18,7 @@ public interface LugiaRepository {
     Long criarConversa(Long idUsuario, String titulo);
 
     /** v5: conversa do usuário com outra pessoa (sem IA). */
-    /** v5/v6: conversa com uma pessoa; {@code assistente} (ex.: rodolfo) quando a pessoa responde por um assistente. */
+    /** v5/v7: conversa com uma pessoa; {@code assistente} (ex.: rodolfo) quando a pessoa responde por um assistente. */
     Long criarConversaComPessoa(Long idUsuario, String titulo, Long idPessoa, String assistente);
 
     /** v5: marca a conversa como lida pelo usuário (dono ou pessoa). */
@@ -27,13 +27,13 @@ public interface LugiaRepository {
     /** v5: pessoas ativas e aprovadas, menos o próprio usuário. */
     List<LugiaPessoaDto> pessoas(Long idUsuario);
 
-    /** v6: integrantes humanos ativos da Central da Equipe, com o login (ativo e aprovado) que responde por cada um. */
+    /** v7: integrantes humanos ativos da Central da Equipe, com o login (ativo e aprovado) que responde por cada um. */
     List<LugiaAssistenteDto> assistentes();
 
-    /** v6: liga a ficha ao login (ou desliga, com null). Falso quando a ficha não existe ou não é humana. */
+    /** v7: liga a ficha ao login (ou desliga, com null). Falso quando a ficha não existe ou não é humana. */
     boolean ligarAssistente(String codigo, Long idUsuario);
 
-    /** v6: o login existe, está ativo e aprovado. */
+    /** v7: o login existe, está ativo e aprovado. */
     boolean usuarioApto(Long idUsuario);
 
     boolean renomear(Long idUsuario, Long idConversa, String titulo);

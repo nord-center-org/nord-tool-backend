@@ -27,7 +27,7 @@ public class LugiaChatForm {
     /** v5: começa uma conversa com esta pessoa (usuário do NordTool) em vez de uma IA. */
     private Long idPessoa;
 
-    /** v6: abre a conversa com um assistente humano (ex.: rodolfo); lugia ou vazio é o chat com IA. */
+    /** v7: abre a conversa com um assistente humano (ex.: rodolfo); lugia ou vazio é o chat com IA. */
     @Size(max = 40)
     private String assistente;
 }

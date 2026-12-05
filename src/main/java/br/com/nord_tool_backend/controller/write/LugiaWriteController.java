@@ -61,7 +61,7 @@ public class LugiaWriteController implements BaseResponse {
         return noContent();
     }
 
-    @Operation(summary = "v6: liga a ficha do assistente (ex.: Rodolfo) ao login que responde por ele")
+    @Operation(summary = "v7: liga a ficha do assistente (ex.: Rodolfo) ao login que responde por ele")
     @PutMapping("/assistentes/{codigo}")
     public ResponseEntity<ApiResponseBody<LugiaAssistenteDto>> ligarAssistente(@PathVariable String codigo, @RequestBody LugiaAssistenteForm form) {
         return ok(service.ligarAssistente(codigo, form));

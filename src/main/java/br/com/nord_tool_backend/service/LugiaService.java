@@ -22,10 +22,10 @@ public interface LugiaService {
     /** v5: pessoas com quem dá para conversar dentro do chat (sem IA). */
     List<LugiaPessoaDto> pessoas();
 
-    /** v6: assistentes humanos (ex.: Rodolfo) com quem dá para abrir conversa no chat. */
+    /** v7: assistentes humanos (ex.: Rodolfo) com quem dá para abrir conversa no chat. */
     List<LugiaAssistenteDto> assistentes();
 
-    /** v6: liga a ficha do assistente ao login que responde por ele (só ADMIN da Lugia). */
+    /** v7: liga a ficha do assistente ao login que responde por ele (só ADMIN da Lugia). */
     LugiaAssistenteDto ligarAssistente(String codigo, LugiaAssistenteForm form);
 
     /** Mensagens para a tela (anexos sem o conteúdo). */
