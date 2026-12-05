@@ -1,9 +1,11 @@
 package br.com.nord_tool_backend.service;
 
+import br.com.nord_tool_backend.dto.LugiaAssistenteDto;
 import br.com.nord_tool_backend.dto.LugiaConversaDto;
 import br.com.nord_tool_backend.dto.LugiaMensagemDto;
 import br.com.nord_tool_backend.dto.LugiaModelosDto;
 import br.com.nord_tool_backend.dto.LugiaPessoaDto;
+import br.com.nord_tool_backend.form.LugiaAssistenteForm;
 import br.com.nord_tool_backend.form.LugiaChatForm;
 import br.com.nord_tool_backend.form.LugiaTituloForm;
 import br.com.nord_tool_backend.service.lugia.LugiaSaida;
@@ -19,6 +21,12 @@ public interface LugiaService {
 
     /** v5: pessoas com quem dá para conversar dentro do chat (sem IA). */
     List<LugiaPessoaDto> pessoas();
+
+    /** v7: assistentes humanos (ex.: Rodolfo) com quem dá para abrir conversa no chat. */
+    List<LugiaAssistenteDto> assistentes();
+
+    /** v7: liga a ficha do assistente ao login que responde por ele (só ADMIN da Lugia). */
+    LugiaAssistenteDto ligarAssistente(String codigo, LugiaAssistenteForm form);
 
     /** Mensagens para a tela (anexos sem o conteúdo). */
     List<LugiaMensagemDto> mensagens(Long idConversa);

@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.service.impl;
 
+import br.com.nord_tool_backend.dto.LugiaAssistenteDto;
 import br.com.nord_tool_backend.dto.LugiaConversaDto;
 import br.com.nord_tool_backend.dto.LugiaMensagemDto;
 import br.com.nord_tool_backend.dto.LugiaModelosDto;
@@ -9,6 +10,7 @@ import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.exception.NaoEncontradoException;
 import br.com.nord_tool_backend.exception.NegocioException;
 import br.com.nord_tool_backend.form.LugiaAnexoForm;
+import br.com.nord_tool_backend.form.LugiaAssistenteForm;
 import br.com.nord_tool_backend.form.LugiaChatForm;
 import br.com.nord_tool_backend.form.LugiaTituloForm;
 import br.com.nord_tool_backend.repository.LugiaRepository;
@@ -137,6 +139,14 @@ class LugiaServiceImplTest {
         Map<Modulo, Acao> permissoes = new EnumMap<>(Modulo.class);
         permissoes.put(Modulo.LUGIA, nivel);
         UsuarioAutenticado u = new UsuarioAutenticado(7L, "nick@nord.com", "ADMIN", permissoes, 0, Instant.now());
+        when(autorizacao.exigir(eq(Modulo.LUGIA), any())).thenReturn(u);
+        return u;
+    }
+
+    private UsuarioAutenticado logadoComo(Long id, Acao nivel) {
+        Map<Modulo, Acao> permissoes = new EnumMap<>(Modulo.class);
+        permissoes.put(Modulo.LUGIA, nivel);
+        UsuarioAutenticado u = new UsuarioAutenticado(id, "outro@nord.com", "USUARIO", permissoes, 0, Instant.now());
         when(autorizacao.exigir(eq(Modulo.LUGIA), any())).thenReturn(u);
         return u;
     }
@@ -606,7 +616,7 @@ class LugiaServiceImplTest {
     @Test
     void conversaNovaComPessoaGravaSemChamarIa() {
         when(repository.pessoas(7L)).thenReturn(Collections.singletonList(new LugiaPessoaDto(9L, "Rodolfo")));
-        when(repository.criarConversaComPessoa(eq(7L), anyString(), eq(9L))).thenReturn(40L);
+        when(repository.criarConversaComPessoa(eq(7L), anyString(), eq(9L), isNull())).thenReturn(40L);
         LugiaChatForm f = chat("Bom dia, Rodolfo");
         f.setIdPessoa(9L);
 
@@ -643,7 +653,7 @@ class LugiaServiceImplTest {
         LugiaChatForm f = chat("oi");
         f.setIdPessoa(99L);
         assertThrows(EntradaInvalidaException.class, () -> service.conversar(f, saida));
-        verify(repository, never()).criarConversaComPessoa(anyLong(), anyString(), anyLong());
+        verify(repository, never()).criarConversaComPessoa(anyLong(), anyString(), anyLong(), any());
     }
 
     @Test
@@ -695,6 +705,156 @@ class LugiaServiceImplTest {
     void pessoasDisponiveis() {
         when(repository.pessoas(7L)).thenReturn(Collections.singletonList(new LugiaPessoaDto(9L, "Rodolfo")));
         assertEquals("Rodolfo", service.pessoas().get(0).getNome());
+    }
+
+    // ---------------------------------------------------------------- v7: Rodolfo como assistente
+
+    private static LugiaAssistenteDto rodolfo(Long idUsuario) {
+        LugiaAssistenteDto a = new LugiaAssistenteDto();
+        a.setCodigo("rodolfo");
+        a.setNome("Rodolfo");
+        a.setCargo("Coordenação da Equipe");
+        a.setIdUsuario(idUsuario);
+        a.setNmUsuario(idUsuario == null ? null : "Login do Rodolfo");
+        return a;
+    }
+
+    private static LugiaChatForm paraRodolfo(String texto) {
+        LugiaChatForm f = chat(texto);
+        f.setModelo(null);
+        f.setAssistente("rodolfo");
+        return f;
+    }
+
+    @Test
+    void conversaComRodolfoVaiParaOLoginDeleSemIa() {
+        when(repository.assistentes()).thenReturn(Collections.singletonList(rodolfo(9L)));
+        when(repository.pessoas(7L)).thenReturn(Collections.singletonList(new LugiaPessoaDto(9L, "Login do Rodolfo")));
+        when(repository.criarConversaComPessoa(eq(7L), anyString(), eq(9L), eq("rodolfo"))).thenReturn(50L);
+
+        service.conversar(paraRodolfo("Rodolfo, prioridade de hoje?"), saida);
+
+        ArgumentCaptor<String> titulo = ArgumentCaptor.forClass(String.class);
+        verify(repository).criarConversaComPessoa(eq(7L), titulo.capture(), eq(9L), eq("rodolfo"));
+        assertTrue(titulo.getValue().startsWith("Rodolfo · "));
+        ArgumentCaptor<LugiaMensagemDto> gravada = ArgumentCaptor.forClass(LugiaMensagemDto.class);
+        verify(repository).adicionarMensagem(eq(50L), gravada.capture(), isNull(), isNull(), isNull());
+        assertNull(gravada.getValue().getAssistente(), "quem pergunta não responde como o Rodolfo");
+        verify(claude, never()).conversar(anyString(), anyString(), anyList(), any());
+        assertEquals(Arrays.asList("abrir", "conversa:50", "fim:pessoa"), saida.eventos);
+    }
+
+    @Test
+    void respostaDoLoginDoRodolfoFicaGravadaComoRodolfo() {
+        logadoComo(9L, Acao.LEITURA);
+        LugiaConversaDto c = conversaComPessoa(50L, 7L, 9L);
+        c.setAssistente("rodolfo");
+        when(repository.buscarConversa(9L, 50L)).thenReturn(Optional.of(c));
+        LugiaChatForm f = chat("Primeiro a revisão do caderno.");
+        f.setModelo(null);
+        f.setIdConversa(50L);
+
+        service.conversar(f, saida);
+
+        ArgumentCaptor<LugiaMensagemDto> gravada = ArgumentCaptor.forClass(LugiaMensagemDto.class);
+        verify(repository).adicionarMensagem(eq(50L), gravada.capture(), isNull(), isNull(), isNull());
+        assertEquals("rodolfo", gravada.getValue().getAssistente());
+        assertEquals(9L, gravada.getValue().getIdAutor());
+    }
+
+    @Test
+    void donoNaConversaComRodolfoNaoRespondeComoRodolfo() {
+        LugiaConversaDto c = conversaComPessoa(50L, 7L, 9L);
+        c.setAssistente("rodolfo");
+        when(repository.buscarConversa(7L, 50L)).thenReturn(Optional.of(c));
+        LugiaChatForm f = chat("Obrigado!");
+        f.setModelo(null);
+        f.setIdConversa(50L);
+
+        service.conversar(f, saida);
+
+        ArgumentCaptor<LugiaMensagemDto> gravada = ArgumentCaptor.forClass(LugiaMensagemDto.class);
+        verify(repository).adicionarMensagem(eq(50L), gravada.capture(), isNull(), isNull(), isNull());
+        assertNull(gravada.getValue().getAssistente());
+    }
+
+    @Test
+    void rodolfoSemLoginLigadoAvisa() {
+        when(repository.assistentes()).thenReturn(Collections.singletonList(rodolfo(null)));
+        NegocioException e = assertThrows(NegocioException.class, () -> service.conversar(paraRodolfo("oi"), saida));
+        assertTrue(e.getMessage().contains("ainda não está ligado"));
+        verify(repository, never()).criarConversaComPessoa(anyLong(), anyString(), anyLong(), any());
+    }
+
+    @Test
+    void rodolfoNaoAbreConversaComEleMesmo() {
+        logadoComo(9L, Acao.LEITURA);
+        when(repository.assistentes()).thenReturn(Collections.singletonList(rodolfo(9L)));
+        assertThrows(EntradaInvalidaException.class, () -> service.conversar(paraRodolfo("oi"), saida));
+    }
+
+    @Test
+    void assistenteLugiaEhOChatComIa() {
+        when(claude.conversar(anyString(), anyString(), anyList(), any())).thenReturn(new LugiaResposta("ok", null, "stop", 1, 1));
+        LugiaChatForm f = chat("oi");
+        f.setAssistente("lugia");
+        service.conversar(f, saida);
+        verify(repository, never()).assistentes();
+        verify(repository).criarConversa(eq(7L), anyString());
+    }
+
+    @Test
+    void assistentesEscondemOLoginDeQuemNaoAdministra() {
+        when(repository.assistentes()).thenReturn(Collections.singletonList(rodolfo(9L)));
+        LugiaAssistenteDto a = service.assistentes().get(0);
+        assertTrue(a.isDisponivel());
+        assertFalse(a.isSouEu());
+        assertNull(a.getIdUsuario());
+        assertNull(a.getNmUsuario());
+    }
+
+    @Test
+    void assistentesMostramOLoginParaAdminEMarcamSouEu() {
+        logadoComo(9L, Acao.ADMIN);
+        when(repository.assistentes()).thenReturn(Collections.singletonList(rodolfo(9L)));
+        LugiaAssistenteDto a = service.assistentes().get(0);
+        assertTrue(a.isSouEu());
+        assertEquals(9L, a.getIdUsuario());
+    }
+
+    @Test
+    void adminLigaRodolfoAoLogin() {
+        logado(Acao.ADMIN);
+        when(repository.assistentes()).thenReturn(Collections.singletonList(rodolfo(null)));
+        when(repository.usuarioApto(9L)).thenReturn(true);
+        when(repository.ligarAssistente("rodolfo", 9L)).thenReturn(true);
+        LugiaAssistenteForm f = new LugiaAssistenteForm();
+        f.setIdUsuario(9L);
+        service.ligarAssistente("rodolfo", f);
+        verify(repository).ligarAssistente("rodolfo", 9L);
+    }
+
+    @Test
+    void ligarRecusaLoginInativoOuJaUsado() {
+        logado(Acao.ADMIN);
+        LugiaAssistenteDto outro = rodolfo(9L);
+        outro.setCodigo("outro");
+        when(repository.assistentes()).thenReturn(Arrays.asList(rodolfo(null), outro));
+        LugiaAssistenteForm f = new LugiaAssistenteForm();
+        f.setIdUsuario(8L);
+        when(repository.usuarioApto(8L)).thenReturn(false);
+        assertThrows(EntradaInvalidaException.class, () -> service.ligarAssistente("rodolfo", f));
+        f.setIdUsuario(9L);
+        when(repository.usuarioApto(9L)).thenReturn(true);
+        assertThrows(EntradaInvalidaException.class, () -> service.ligarAssistente("rodolfo", f));
+        verify(repository, never()).ligarAssistente(anyString(), any());
+    }
+
+    @Test
+    void ligarExigeAdmin() {
+        when(autorizacao.exigir(Modulo.LUGIA, Acao.ADMIN)).thenThrow(new NegocioException("SEM_PERMISSAO", "sem permissão"));
+        assertThrows(NegocioException.class, () -> service.ligarAssistente("rodolfo", new LugiaAssistenteForm()));
+        verify(repository, never()).ligarAssistente(anyString(), any());
     }
 
     private static final class SaidaGravada implements LugiaSaida {
