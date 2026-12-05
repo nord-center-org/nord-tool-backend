@@ -92,7 +92,7 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
         }
         Long id = repository.inserirCaderno(u.getId(), form.getNmTitulo().trim(), cor(form.getCdCor()));
         repository.inserirPagina(id, 1, fundo(form.getCdFundo()), LARGURA_A4, ALTURA_A4, null, VAZIO);
-        return comPaginas(comDono(caderno(id, u.getId()), u.getId()), u.getId());
+        return comPaginas(comDono(caderno(id, u.getId())), u.getId());
     }
 
     @Override
@@ -104,7 +104,7 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
         if (repository.alterarCaderno(id, u.getId(), form.getNmTitulo().trim(), cor(form.getCdCor()), form.getNrVersao()) == 0) {
             throw new ConflitoException("O caderno mudou em outro aparelho. Recarregue e tente de novo.");
         }
-        return comDono(caderno(id, u.getId()), u.getId());
+        return comDono(caderno(id, u.getId()));
     }
 
     @Override
@@ -366,7 +366,7 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
      */
     private Acesso acesso(Long idCaderno, UsuarioAutenticado u, NivelArquivo exigido) {
         Optional<BlocoCadernoDto> meu = repository.caderno(idCaderno, u.getId());
-        if (meu.isPresent()) return new Acesso(comDono(meu.get(), u.getId()), u.getId(), NivelArquivo.DONO);
+        if (meu.isPresent()) return new Acesso(comDono(meu.get()), u.getId(), NivelArquivo.DONO);
         Long dono = repository.donoDoCaderno(idCaderno).orElseThrow(() -> new NaoEncontradoException("Caderno não encontrado"));
         NivelArquivo nivel = compartilhamentos.nivel(RecursoCompartilhado.CADERNO.name(), idCaderno, u.getId())
                 .map(NivelArquivo::compartilhavel).orElseThrow(() -> new NaoEncontradoException("Caderno não encontrado"));
@@ -398,7 +398,7 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
         }
     }
 
-    private static BlocoCadernoDto comDono(BlocoCadernoDto c, Long dono) {
+    private static BlocoCadernoDto comDono(BlocoCadernoDto c) {
         c.setFlProprio(true);
         c.setCdNivel(NivelArquivo.DONO.name());
         return c;
