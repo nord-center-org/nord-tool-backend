@@ -130,6 +130,7 @@ public class LugiaRepositoryImpl implements LugiaRepository {
                 new MapSqlParameterSource("idConversa", idConversa), (rs, i) -> {
                     LugiaMensagemDto m = new LugiaMensagemDto(
                             rs.getString("papel"), rs.getString("provedor"), lerPartes(rs.getString("partes")), rs.getString("nativo"));
+                    m.setAssistente(rs.getString("assistente"));
                     m.setIdAutor(rs.getObject("idAutor") == null ? null : rs.getLong("idAutor"));
                     m.setNmAutor(rs.getString("nmAutor"));
                     java.sql.Timestamp criada = rs.getTimestamp("criadaEm");
@@ -144,6 +145,7 @@ public class LugiaRepositoryImpl implements LugiaRepository {
             jdbc.update(qMensagem, new MapSqlParameterSource("idConversa", idConversa)
                     .addValue("papel", m.getPapel())
                     .addValue("provedor", m.getProvedor())
+                    .addValue("assistente", m.getAssistente(), Types.VARCHAR)
                     .addValue("modelo", modelo)
                     .addValue("partes", escrever(m.getPartes()))
                     .addValue("nativo", m.getNativo(), Types.VARCHAR)

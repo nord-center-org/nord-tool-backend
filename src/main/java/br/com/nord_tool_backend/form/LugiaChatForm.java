@@ -12,6 +12,9 @@ import java.util.List;
 public class LugiaChatForm {
     private Long idConversa;
     private String modelo;
+    /** Perfil do chat de IA. Ausente usa a Lugia. */
+    @Size(max = 16)
+    private String assistente;
     @Size(max = 100_000)
     private String texto;
     @Valid

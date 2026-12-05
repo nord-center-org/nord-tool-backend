@@ -22,6 +22,8 @@ public class LugiaMensagemDto {
 
     private String papel;
     private String provedor;
+    /** Perfil da IA que respondeu. Não identifica o provedor nem uma pessoa. */
+    private String assistente;
     private List<LugiaParteDto> partes;
     @JsonIgnore
     private String nativo;

@@ -203,9 +203,59 @@ class LugiaServiceImplTest {
         assertEquals(LugiaMensagemDto.USUARIO, msgs.getAllValues().get(0).getPapel());
         LugiaMensagemDto resposta = msgs.getAllValues().get(1);
         assertEquals("claude", resposta.getProvedor());
+        assertEquals("lugia", resposta.getAssistente());
         assertEquals("Olá, Nick!", resposta.getPartes().get(0).getTexto());
         assertEquals("{\"content\":[]}", resposta.getNativo());
         verify(repository).adicionarMensagem(eq(30L), eq(resposta), eq("claude-opus-5-5"), eq(10), eq(3));
+    }
+
+    @Test
+    void rodolfoRespondeNaConversaExistenteEGravaPerfilSemTrocarProvedor() {
+        LugiaConversaDto conversa = new LugiaConversaDto();
+        conversa.setId(44L);
+        when(repository.buscarConversa(7L, 44L)).thenReturn(Optional.of(conversa));
+        LugiaMensagemDto antiga = new LugiaMensagemDto(LugiaMensagemDto.ASSISTENTE, "claude",
+                Collections.singletonList(LugiaParteDto.texto("Resposta anterior da Lugia")), null);
+        when(repository.mensagens(44L)).thenReturn(Collections.singletonList(antiga));
+        claudeResponde("Posso separar isso em duas tarefas.");
+        LugiaChatForm form = chat("Organize o trabalho");
+        form.setIdConversa(44L);
+        form.setAssistente("rodolfo");
+
+        service.conversar(form, saida);
+
+        assertTrue(saida.eventos.contains("conversa:44"));
+        verify(repository, never()).criarConversa(anyLong(), anyString());
+        verify(agente, never()).disponivel();
+        ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
+        verify(claude).conversar(eq("claude-opus-5-5"), prompt.capture(), anyList(), any());
+        assertTrue(prompt.getValue().contains("Você é Rodolfo"));
+        ArgumentCaptor<LugiaMensagemDto> msgs = ArgumentCaptor.forClass(LugiaMensagemDto.class);
+        verify(repository, times(2)).adicionarMensagem(eq(44L), msgs.capture(), any(), any(), any());
+        assertNull(msgs.getAllValues().get(0).getAssistente());
+        assertEquals("rodolfo", msgs.getAllValues().get(1).getAssistente());
+        assertEquals("claude", msgs.getAllValues().get(1).getProvedor());
+        when(repository.mensagens(44L)).thenReturn(Arrays.asList(antiga, msgs.getAllValues().get(1)));
+        List<LugiaMensagemDto> historico = service.mensagens(44L);
+        assertEquals("lugia", historico.get(0).getAssistente());
+        assertEquals("rodolfo", historico.get(1).getAssistente());
+    }
+
+    @Test
+    void perfilDoRodolfoNaoEntraEmExecutarPessoaOuContextoDeCadernos() {
+        for (String canal : Arrays.asList("agente", "pessoa", "cadernos")) {
+            LugiaChatForm form = chat("Fora do modo permitido");
+            form.setAssistente("rodolfo");
+            if ("agente".equals(canal)) form.setModo(canal);
+            if ("pessoa".equals(canal)) form.setIdPessoa(12L);
+            if ("cadernos".equals(canal)) form.setContexto(canal);
+            assertThrows(EntradaInvalidaException.class, () -> service.conversar(form, saida));
+        }
+        LugiaChatForm desconhecido = chat("Perfil inválido");
+        desconhecido.setAssistente("outro");
+        assertThrows(EntradaInvalidaException.class, () -> service.conversar(desconhecido, saida));
+        verify(repository, never()).adicionarMensagem(anyLong(), any(), any(), any(), any());
+        verify(agente, never()).disponivel();
     }
 
     @Test

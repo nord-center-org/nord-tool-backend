@@ -49,6 +49,8 @@ import java.util.stream.Collectors;
 @Service @Slf4j
 public class LugiaServiceImpl implements LugiaService {
 
+    private static final String LUGIA = "lugia";
+    private static final String RODOLFO = "rodolfo";
     static final String MODO_AGENTE = "agente";
     static final String PROVEDOR_AGENTE = "agente";
     static final String AUTOMATICO = "automatico";
@@ -120,6 +122,7 @@ public class LugiaServiceImpl implements LugiaService {
         return repository.mensagens(idConversa).stream()
                 .map(m -> {
                     LugiaMensagemDto t = new LugiaMensagemDto(m.getPapel(), m.getProvedor(), paraTela(m.getPartes()), null);
+                    if (LugiaMensagemDto.ASSISTENTE.equals(m.getPapel())) t.setAssistente(perfilConhecido(m.getAssistente()));
                     t.setIdAutor(m.getIdAutor());
                     t.setNmAutor(m.getNmAutor());
                     t.setCriadaEm(m.getCriadaEm());
@@ -147,7 +150,13 @@ public class LugiaServiceImpl implements LugiaService {
 
         // v5: conversa com uma pessoa (nova ou já existente) não passa por nenhuma IA.
         LugiaConversaDto existente = form.getIdConversa() == null ? null : conversaDoUsuario(u, form.getIdConversa());
-        if (existente != null ? existente.getIdPessoa() != null : form.getIdPessoa() != null) {
+        String assistente = resolverAssistente(form.getAssistente());
+        boolean comPessoa = existente != null ? existente.getIdPessoa() != null : form.getIdPessoa() != null;
+        if (RODOLFO.equals(assistente) && (comPessoa || modoAgente || form.getIdPessoa() != null
+                || (form.getContexto() != null && !form.getContexto().isBlank()))) {
+            throw new EntradaInvalidaException("Rodolfo só está disponível no chat de IA, no modo Conversar.");
+        }
+        if (comPessoa) {
             if (modoAgente) throw new EntradaInvalidaException("A conversa com uma pessoa não usa o modo executar.");
             conversarComPessoa(u, existente, form, saida);
             return;
@@ -168,7 +177,8 @@ public class LugiaServiceImpl implements LugiaService {
         List<LugiaParteDto> partes = partes(form);
         String texto = form.getTexto() == null ? "" : form.getTexto();
         boolean cadernos = !modoAgente && CONTEXTO_CADERNOS.equals(form.getContexto());
-        String promptSistema = cadernos ? sistema() + "\n\n" + blocoAssistente.contexto(texto, form.getTipoAberto(), form.getIdAberto()) : sistema();
+        String perfil = RODOLFO.equals(assistente) ? sistemaRodolfo() : sistema();
+        String promptSistema = cadernos ? perfil + "\n\n" + blocoAssistente.contexto(texto, form.getTipoAberto(), form.getIdAberto()) : perfil;
 
         LugiaConversaDto conversa;
         List<LugiaMensagemDto> historico = new ArrayList<>();
@@ -226,12 +236,12 @@ public class LugiaServiceImpl implements LugiaService {
                     }
                 }
             }
-            gravarResposta(conversa.getId(), provedorId, modelo, resposta.getTexto(), resposta.getNativo(),
+            gravarResposta(conversa.getId(), assistente, provedorId, modelo, resposta.getTexto(), resposta.getNativo(),
                     resposta.getTokensEntrada(), resposta.getTokensSaida());
             saida.fim(resposta.getMotivo());
         } catch (LugiaFalhaException e) {
             // Guarda o que já chegou: a pessoa vê a resposta parcial ao reabrir a conversa.
-            gravarResposta(conversa.getId(), provedorId, modelo, recebido.toString(), null, null, null);
+            gravarResposta(conversa.getId(), assistente, provedorId, modelo, recebido.toString(), null, null, null);
             saida.erro(e.getMessage());
         }
     }
@@ -253,13 +263,32 @@ public class LugiaServiceImpl implements LugiaService {
         throw new NegocioException("LUGIA_LIMITE", "Todas as IAs gratuitas estão no limite agora. Tente de novo em alguns minutos.");
     }
 
-    private void gravarResposta(Long idConversa, String provedor, String modelo, String texto, String nativo,
+    private void gravarResposta(Long idConversa, String assistente, String provedor, String modelo, String texto, String nativo,
                                 Integer tokensEntrada, Integer tokensSaida) {
         if ((texto == null || texto.isEmpty()) && nativo == null) return;
         List<LugiaParteDto> partes = new ArrayList<>();
         partes.add(LugiaParteDto.texto(texto == null ? "" : texto));
-        repository.adicionarMensagem(idConversa, new LugiaMensagemDto(LugiaMensagemDto.ASSISTENTE, provedor, partes, nativo),
-                modelo, tokensEntrada, tokensSaida);
+        LugiaMensagemDto mensagem = new LugiaMensagemDto(LugiaMensagemDto.ASSISTENTE, provedor, partes, nativo);
+        mensagem.setAssistente(assistente);
+        repository.adicionarMensagem(idConversa, mensagem, modelo, tokensEntrada, tokensSaida);
+    }
+
+    private static String resolverAssistente(String solicitado) {
+        if (solicitado == null || solicitado.isBlank()) return LUGIA;
+        if (LUGIA.equals(solicitado) || RODOLFO.equals(solicitado)) return solicitado;
+        throw new EntradaInvalidaException("Assistente inválido. Escolha Lugia ou Rodolfo.");
+    }
+
+    private static String perfilConhecido(String salvo) {
+        return RODOLFO.equals(salvo) ? RODOLFO : LUGIA;
+    }
+
+    private static String sistemaRodolfo() {
+        return String.join("\n",
+                "Você é Rodolfo, assistente de IA do NordTool. Não se apresente como outra IA nem como pessoa real.",
+                "Ajude em português do Brasil, com respostas diretas: entenda a prioridade, organize próximos passos e proponha divisão de tarefas quando pedirem.",
+                "Responda usando apenas o contexto desta conversa do NordTool. Não diga que leu o ChatGPT, outras conversas ou arquivos sem evidência.",
+                "Você orienta e prepara propostas. Não executa mudanças, não publica, não acessa contas de terceiros e não afirma que delegou tarefas.");
     }
 
     /** Estável entre as mensagens (sem data/hora) para aproveitar o cache de prompt dos provedores. */
