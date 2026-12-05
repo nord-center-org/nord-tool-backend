@@ -33,8 +33,12 @@ public class LugiaReadController implements BaseResponse {
 
     @Operation(summary = "v8: avisos na hora (SSE) das conversas com pessoa; o evento traz só o id da conversa")
     @GetMapping(value = "/eventos", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter eventos() {
-        return tempoReal.inscrever();
+    public ResponseEntity<SseEmitter> eventos() {
+        // Sem cache e sem buffer no proxy (Railway/nginx): o aviso tem que sair na hora.
+        return ResponseEntity.ok()
+                .header("Cache-Control", "no-cache")
+                .header("X-Accel-Buffering", "no")
+                .body(tempoReal.inscrever());
     }
 
     @Operation(summary = "Modelos disponíveis, nível do usuário e se o modo executar está liberado")
