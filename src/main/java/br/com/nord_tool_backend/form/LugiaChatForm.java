@@ -24,4 +24,6 @@ public class LugiaChatForm {
     @Size(max = 20)
     private String tipoAberto;
     private Long idAberto;
+    /** v5: começa uma conversa com esta pessoa (usuário do NordTool) em vez de uma IA. */
+    private Long idPessoa;
 }

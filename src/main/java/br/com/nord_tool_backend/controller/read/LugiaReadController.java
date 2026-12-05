@@ -5,6 +5,7 @@ import br.com.nord_tool_backend.controller.response.BaseResponse;
 import br.com.nord_tool_backend.dto.LugiaConversaDto;
 import br.com.nord_tool_backend.dto.LugiaMensagemDto;
 import br.com.nord_tool_backend.dto.LugiaModelosDto;
+import br.com.nord_tool_backend.dto.LugiaPessoaDto;
 import br.com.nord_tool_backend.service.LugiaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -35,6 +36,12 @@ public class LugiaReadController implements BaseResponse {
     @GetMapping("/conversas")
     public ResponseEntity<ApiResponseBody<List<LugiaConversaDto>>> conversas() {
         return ok(service.conversas());
+    }
+
+    @Operation(summary = "Pessoas com quem dá para conversar dentro do chat (v5, sem IA)")
+    @GetMapping("/pessoas")
+    public ResponseEntity<ApiResponseBody<List<LugiaPessoaDto>>> pessoas() {
+        return ok(service.pessoas());
     }
 
     @Operation(summary = "Mensagens da conversa (anexos sem o conteúdo)")

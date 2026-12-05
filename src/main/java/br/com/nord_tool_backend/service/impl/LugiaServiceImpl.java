@@ -4,6 +4,7 @@ import br.com.nord_tool_backend.dto.LugiaConversaDto;
 import br.com.nord_tool_backend.dto.LugiaMensagemDto;
 import br.com.nord_tool_backend.dto.LugiaModeloDto;
 import br.com.nord_tool_backend.dto.LugiaModelosDto;
+import br.com.nord_tool_backend.dto.LugiaPessoaDto;
 import br.com.nord_tool_backend.dto.LugiaParteDto;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.exception.NaoEncontradoException;
@@ -105,11 +106,25 @@ public class LugiaServiceImpl implements LugiaService {
     }
 
     @Override
+    public List<LugiaPessoaDto> pessoas() {
+        UsuarioAutenticado u = autorizacao.exigir(Modulo.LUGIA, Acao.LEITURA);
+        return repository.pessoas(u.getId());
+    }
+
+    @Override
     public List<LugiaMensagemDto> mensagens(Long idConversa) {
         UsuarioAutenticado u = autorizacao.exigir(Modulo.LUGIA, Acao.LEITURA);
-        conversaDoUsuario(u, idConversa);
+        LugiaConversaDto conversa = conversaDoUsuario(u, idConversa);
+        // v5: abrir a conversa com uma pessoa conta como leitura (o outro lado vê "lida").
+        if (conversa.getIdPessoa() != null) repository.marcarLida(idConversa, u.getId());
         return repository.mensagens(idConversa).stream()
-                .map(m -> new LugiaMensagemDto(m.getPapel(), m.getProvedor(), paraTela(m.getPartes()), null))
+                .map(m -> {
+                    LugiaMensagemDto t = new LugiaMensagemDto(m.getPapel(), m.getProvedor(), paraTela(m.getPartes()), null);
+                    t.setIdAutor(m.getIdAutor());
+                    t.setNmAutor(m.getNmAutor());
+                    t.setCriadaEm(m.getCriadaEm());
+                    return t;
+                })
                 .collect(Collectors.toList());
     }
 
@@ -130,6 +145,14 @@ public class LugiaServiceImpl implements LugiaService {
         boolean modoAgente = MODO_AGENTE.equals(form.getModo());
         UsuarioAutenticado u = autorizacao.exigir(Modulo.LUGIA, modoAgente ? Acao.ADMIN : Acao.LEITURA);
 
+        // v5: conversa com uma pessoa (nova ou já existente) não passa por nenhuma IA.
+        LugiaConversaDto existente = form.getIdConversa() == null ? null : conversaDoUsuario(u, form.getIdConversa());
+        if (existente != null ? existente.getIdPessoa() != null : form.getIdPessoa() != null) {
+            if (modoAgente) throw new EntradaInvalidaException("A conversa com uma pessoa não usa o modo executar.");
+            conversarComPessoa(u, existente, form, saida);
+            return;
+        }
+
         boolean automatico = !modoAgente && AUTOMATICO.equals(form.getModelo());
         List<Opcao> opcoes = Collections.emptyList();
         if (modoAgente) {
@@ -149,8 +172,8 @@ public class LugiaServiceImpl implements LugiaService {
 
         LugiaConversaDto conversa;
         List<LugiaMensagemDto> historico = new ArrayList<>();
-        if (form.getIdConversa() != null) {
-            conversa = conversaDoUsuario(u, form.getIdConversa());
+        if (existente != null) {
+            conversa = existente;
             historico.addAll(repository.mensagens(conversa.getId()));
         } else {
             conversa = new LugiaConversaDto();
@@ -336,6 +359,32 @@ public class LugiaServiceImpl implements LugiaService {
         return partes.stream()
                 .map(p -> LugiaParteDto.TEXTO.equals(p.getTipo()) ? p : new LugiaParteDto(p.getTipo(), null, p.getMime(), null, p.getNome()))
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * v5: grava a mensagem na conversa com a pessoa e avisa a tela, sem chamar IA (sem custo). Quem escreve pode ser o
+     * dono ou a pessoa; a conversa fica lida para quem escreveu.
+     */
+    private void conversarComPessoa(UsuarioAutenticado u, LugiaConversaDto existente, LugiaChatForm form, LugiaSaida saida) {
+        List<LugiaParteDto> partes = partes(form);
+        Long idConversa;
+        if (existente != null) {
+            idConversa = existente.getId();
+        } else {
+            Long idPessoa = form.getIdPessoa();
+            if (idPessoa.equals(u.getId())) throw new EntradaInvalidaException("Escolha outra pessoa para conversar.");
+            LugiaPessoaDto pessoa = repository.pessoas(u.getId()).stream().filter(p -> p.getId().equals(idPessoa)).findFirst()
+                    .orElseThrow(() -> new EntradaInvalidaException("Pessoa indisponível para conversar."));
+            String texto = form.getTexto() == null ? "" : form.getTexto();
+            idConversa = repository.criarConversaComPessoa(u.getId(), pessoa.getNome() + " · " + tituloInicial(texto, partes), idPessoa);
+        }
+        LugiaMensagemDto mensagem = new LugiaMensagemDto(LugiaMensagemDto.PESSOA, null, partes, null);
+        mensagem.setIdAutor(u.getId());
+        repository.adicionarMensagem(idConversa, mensagem, null, null, null);
+        repository.marcarLida(idConversa, u.getId());
+        saida.abrir();
+        saida.conversa(idConversa);
+        saida.fim("pessoa");
     }
 
     private LugiaConversaDto conversaDoUsuario(UsuarioAutenticado u, Long idConversa) {

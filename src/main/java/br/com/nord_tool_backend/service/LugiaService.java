@@ -3,6 +3,7 @@ package br.com.nord_tool_backend.service;
 import br.com.nord_tool_backend.dto.LugiaConversaDto;
 import br.com.nord_tool_backend.dto.LugiaMensagemDto;
 import br.com.nord_tool_backend.dto.LugiaModelosDto;
+import br.com.nord_tool_backend.dto.LugiaPessoaDto;
 import br.com.nord_tool_backend.form.LugiaChatForm;
 import br.com.nord_tool_backend.form.LugiaTituloForm;
 import br.com.nord_tool_backend.service.lugia.LugiaSaida;
@@ -15,6 +16,9 @@ public interface LugiaService {
     LugiaModelosDto modelos();
 
     List<LugiaConversaDto> conversas();
+
+    /** v5: pessoas com quem dá para conversar dentro do chat (sem IA). */
+    List<LugiaPessoaDto> pessoas();
 
     /** Mensagens para a tela (anexos sem o conteúdo). */
     List<LugiaMensagemDto> mensagens(Long idConversa);
