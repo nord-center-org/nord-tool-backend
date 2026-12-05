@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.repository.impl;
 
+import br.com.nord_tool_backend.dto.LugiaAssistenteDto;
 import br.com.nord_tool_backend.dto.LugiaConversaDto;
 import br.com.nord_tool_backend.dto.LugiaMensagemDto;
 import br.com.nord_tool_backend.dto.LugiaPessoaDto;
@@ -46,6 +47,9 @@ public class LugiaRepositoryImpl implements LugiaRepository {
     private final String qCriarComPessoa;
     private final String qLida;
     private final String qPessoas;
+    private final String qAssistentes;
+    private final String qLigarAssistente;
+    private final String qUsuarioApto;
 
     public LugiaRepositoryImpl(NamedParameterJdbcTemplate jdbc, JdbcExecutor executor, SqlQueries queries, ObjectMapper json) {
         this.jdbc = jdbc;
@@ -64,6 +68,9 @@ public class LugiaRepositoryImpl implements LugiaRepository {
         this.qCriarComPessoa = queries.get("SPI.LUGIA.CONVERSA.PESSOA");
         this.qLida = queries.get("SPU.LUGIA.CONVERSA.LIDA");
         this.qPessoas = queries.get("SPS.LUGIA.PESSOAS");
+        this.qAssistentes = queries.get("SPS.LUGIA.ASSISTENTES");
+        this.qLigarAssistente = queries.get("SPU.LUGIA.ASSISTENTE.USUARIO");
+        this.qUsuarioApto = queries.get("SPS.LUGIA.USUARIO.APTO");
     }
 
     @Override
@@ -87,9 +94,10 @@ public class LugiaRepositoryImpl implements LugiaRepository {
     }
 
     @Override
-    public Long criarConversaComPessoa(Long idUsuario, String titulo, Long idPessoa) {
+    public Long criarConversaComPessoa(Long idUsuario, String titulo, Long idPessoa, String assistente) {
         return executor.executar("Erro ao criar conversa com pessoa", () -> jdbc.queryForObject(qCriarComPessoa,
-                new MapSqlParameterSource("idUsuario", idUsuario).addValue("titulo", titulo).addValue("idPessoa", idPessoa), Long.class));
+                new MapSqlParameterSource("idUsuario", idUsuario).addValue("titulo", titulo).addValue("idPessoa", idPessoa)
+                        .addValue("assistente", assistente, Types.VARCHAR), Long.class));
     }
 
     @Override
@@ -103,6 +111,26 @@ public class LugiaRepositoryImpl implements LugiaRepository {
     public List<LugiaPessoaDto> pessoas(Long idUsuario) {
         return executor.executar("Erro ao listar pessoas para conversar", () -> jdbc.query(qPessoas,
                 new MapSqlParameterSource("idUsuario", idUsuario), BeanPropertyRowMapper.newInstance(LugiaPessoaDto.class)));
+    }
+
+    @Override
+    public List<LugiaAssistenteDto> assistentes() {
+        return executor.executar("Erro ao listar assistentes da Lugia", () -> jdbc.query(qAssistentes,
+                new MapSqlParameterSource(), BeanPropertyRowMapper.newInstance(LugiaAssistenteDto.class)));
+    }
+
+    @Override
+    public boolean ligarAssistente(String codigo, Long idUsuario) {
+        return executor.executar("Erro ao ligar assistente da Lugia", () -> jdbc.update(qLigarAssistente,
+                new MapSqlParameterSource("codigo", codigo).addValue("idUsuario", idUsuario, Types.BIGINT)) > 0);
+    }
+
+    @Override
+    public boolean usuarioApto(Long idUsuario) {
+        return executor.executar("Erro ao conferir usuário", () -> {
+            Long n = jdbc.queryForObject(qUsuarioApto, new MapSqlParameterSource("idUsuario", idUsuario), Long.class);
+            return n != null && n > 0;
+        });
     }
 
     @Override
@@ -134,6 +162,7 @@ public class LugiaRepositoryImpl implements LugiaRepository {
                     m.setNmAutor(rs.getString("nmAutor"));
                     java.sql.Timestamp criada = rs.getTimestamp("criadaEm");
                     m.setCriadaEm(criada == null ? null : criada.toLocalDateTime());
+                    m.setAssistente(rs.getString("assistente"));
                     return m;
                 }));
     }
@@ -149,7 +178,8 @@ public class LugiaRepositoryImpl implements LugiaRepository {
                     .addValue("nativo", m.getNativo(), Types.VARCHAR)
                     .addValue("tokensEntrada", tokensEntrada, Types.INTEGER)
                     .addValue("tokensSaida", tokensSaida, Types.INTEGER)
-                    .addValue("idAutor", m.getIdAutor(), Types.BIGINT));
+                    .addValue("idAutor", m.getIdAutor(), Types.BIGINT)
+                    .addValue("assistente", m.getAssistente(), Types.VARCHAR));
             jdbc.update(qTocar, new MapSqlParameterSource("id", idConversa));
         });
     }

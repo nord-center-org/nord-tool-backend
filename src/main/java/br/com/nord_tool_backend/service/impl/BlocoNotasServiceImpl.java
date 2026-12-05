@@ -10,6 +10,10 @@ import br.com.nord_tool_backend.form.BlocoCadernoForm;
 import br.com.nord_tool_backend.form.BlocoConteudoForm;
 import br.com.nord_tool_backend.form.BlocoPaginaForm;
 import br.com.nord_tool_backend.repository.BlocoNotasRepository;
+import br.com.nord_tool_backend.repository.CompartilhamentoRepository;
+import br.com.nord_tool_backend.exception.AcessoNegadoException;
+import br.com.nord_tool_backend.service.compartilhamento.NivelArquivo;
+import br.com.nord_tool_backend.service.compartilhamento.RecursoCompartilhado;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.Acao;
@@ -29,11 +33,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Bloco de notas: cada pessoa só vê e altera os próprios cadernos (qualquer usuário logado). O desenho de cada página
+ * Bloco de notas: cada pessoa vê e altera os próprios cadernos e os que foram compartilhados com ela (compartilhamento
+ * v1: VER abre e exporta; EDITAR muda o conteúdo; renomear, excluir e compartilhar são só do dono). Sem acesso, 404. O desenho de cada página
  * é o JSON do editor; o servidor confere só que é um objeto com a lista "itens" e o tamanho.
  */
 @Service
@@ -54,6 +60,7 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
     private final AutorizacaoService autorizacao;
     private final ArmazenamentoService armazenamento;
     private final ObjectMapper mapper;
+    private final CompartilhamentoRepository compartilhamentos;
 
     // ---------- cadernos ----------
 
@@ -65,8 +72,15 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<BlocoCadernoDto> cadernosCompartilhados() {
+        return repository.cadernosCompartilhados(eu().getId());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public BlocoCadernoDto abrir(Long id) {
-        return comPaginas(caderno(id, eu()), eu());
+        Acesso a = acesso(id, eu(), NivelArquivo.VER);
+        return comPaginas(a.caderno(), a.dono());
     }
 
     @Override
@@ -78,7 +92,7 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
         }
         Long id = repository.inserirCaderno(u.getId(), form.getNmTitulo().trim(), cor(form.getCdCor()));
         repository.inserirPagina(id, 1, fundo(form.getCdFundo()), LARGURA_A4, ALTURA_A4, null, VAZIO);
-        return comPaginas(caderno(id, u), u);
+        return comPaginas(comDono(caderno(id, u.getId())), u.getId());
     }
 
     @Override
@@ -86,19 +100,21 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
     public BlocoCadernoDto alterar(Long id, BlocoCadernoForm form) {
         UsuarioAutenticado u = euEditando();
         if (form.getNrVersao() == null) throw new EntradaInvalidaException("Informe a versão (nrVersao)");
-        caderno(id, u);
+        acesso(id, u, NivelArquivo.DONO);
         if (repository.alterarCaderno(id, u.getId(), form.getNmTitulo().trim(), cor(form.getCdCor()), form.getNrVersao()) == 0) {
             throw new ConflitoException("O caderno mudou em outro aparelho. Recarregue e tente de novo.");
         }
-        return caderno(id, u);
+        return comDono(caderno(id, u.getId()));
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void excluir(Long id) {
         UsuarioAutenticado u = euEditando();
-        caderno(id, u);
+        acesso(id, u, NivelArquivo.DONO);
         List<Long> arquivos = repository.arquivosDoCaderno(id);
+        // RN-09: excluir o arquivo apaga os compartilhamentos.
+        compartilhamentos.removerDoRecurso(RecursoCompartilhado.CADERNO.name(), id);
         repository.excluirCaderno(id, u.getId());
         arquivos.forEach(armazenamento::apagar);
     }
@@ -108,22 +124,21 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
     @Override
     @Transactional(readOnly = true)
     public BlocoPaginaDto pagina(Long id) {
-        UsuarioAutenticado u = eu();
-        BlocoPaginaDto p = paginaDoDono(id, u);
-        p.setConteudo(ler(repository.conteudo(id, u.getId()).orElse(VAZIO)));
+        Long dono = acessoDaPagina(id, eu(), NivelArquivo.VER).dono();
+        BlocoPaginaDto p = paginaDoDono(id, dono);
+        p.setConteudo(ler(repository.conteudo(id, dono).orElse(VAZIO)));
         return p;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public BlocoPaginaDto novaPagina(Long idCaderno, BlocoPaginaForm form) {
-        UsuarioAutenticado u = euEditando();
-        caderno(idCaderno, u);
-        List<BlocoPaginaDto> paginas = cabeNaoMais(idCaderno, u);
+        Long dono = acesso(idCaderno, euEditando(), NivelArquivo.EDITAR).dono();
+        List<BlocoPaginaDto> paginas = cabeNaoMais(idCaderno, dono);
         int ordem = posicao(form.getNrPosicao(), paginas.size());
         Long id;
         if (form.getIdCopiarDe() != null) {
-            BlocoPaginaDto origem = paginaDoDono(form.getIdCopiarDe(), u);
+            BlocoPaginaDto origem = paginaDoDono(form.getIdCopiarDe(), dono);
             if (!idCaderno.equals(origem.getIdCaderno())) throw new EntradaInvalidaException("A página copiada é de outro caderno");
             // O fundo de PDF é copiado: apagar uma das páginas não pode tirar o fundo da outra.
             Long arquivo = null;
@@ -132,7 +147,7 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
                 arquivo = armazenamento.salvar(c.getNome(), c.getContentType(), c.getBytes());
             }
             id = repository.inserirPagina(idCaderno, ordem, origem.getCdFundo(), origem.getNrLargura(), origem.getNrAltura(), arquivo,
-                    repository.conteudo(origem.getId(), u.getId()).orElse(VAZIO));
+                    repository.conteudo(origem.getId(), dono).orElse(VAZIO));
             if (origem.getIdPdf() != null) repository.ligarPdf(id, origem.getIdPdf(), origem.getNrPaginaPdf());
             int giro = origem.getNrRotacao() == null ? 0 : origem.getNrRotacao();
             if (giro != 0) repository.girarPagina(id, giro, origem.getNrLargura(), origem.getNrAltura());
@@ -142,7 +157,7 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
             id = repository.inserirPagina(idCaderno, ordem, fundo(form.getCdFundo()), largura, altura, null, VAZIO);
         }
         repository.tocarCaderno(idCaderno);
-        return paginaDoDono(id, u);
+        return paginaDoDono(id, dono);
     }
 
     @Override
@@ -154,27 +169,26 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public BlocoPaginaDto paginaDePdf(Long idCaderno, Integer posicao, int largura, int altura, String nome, byte[] bytes, Long idPdf, Integer nrPagina) {
-        UsuarioAutenticado u = euEditando();
+        Long dono = acesso(idCaderno, euEditando(), NivelArquivo.EDITAR).dono();
         if (idPdf != null) {
-            repository.arquivoDoPdf(idPdf, u.getId(), idCaderno).orElseThrow(() -> new EntradaInvalidaException("O PDF não é deste caderno"));
+            repository.arquivoDoPdf(idPdf, dono, idCaderno).orElseThrow(() -> new EntradaInvalidaException("O PDF não é deste caderno"));
             if (nrPagina == null || nrPagina < 1) throw new EntradaInvalidaException("Informe a página do PDF");
         }
-        caderno(idCaderno, u);
         if (largura < 100 || largura > 4000 || altura < 100 || altura > 4000) throw new EntradaInvalidaException("Tamanho de página inválido");
-        List<BlocoPaginaDto> paginas = cabeNaoMais(idCaderno, u);
+        List<BlocoPaginaDto> paginas = cabeNaoMais(idCaderno, dono);
         String tipo = ArquivoValidador.validarImagem(nome, bytes);
         Long arquivo = armazenamento.salvar(nome, tipo, bytes);
         Long id = repository.inserirPagina(idCaderno, posicao(posicao, paginas.size()), PDF, largura, altura, arquivo, VAZIO);
         if (idPdf != null) repository.ligarPdf(id, idPdf, nrPagina);
         repository.tocarCaderno(idCaderno);
-        return paginaDoDono(id, u);
+        return paginaDoDono(id, dono);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public BlocoPaginaDto salvar(Long idPagina, BlocoConteudoForm form) {
-        UsuarioAutenticado u = euEditando();
-        BlocoPaginaDto p = paginaDoDono(idPagina, u);
+        Long dono = acessoDaPagina(idPagina, euEditando(), NivelArquivo.EDITAR).dono();
+        BlocoPaginaDto p = paginaDoDono(idPagina, dono);
         JsonNode c = form.getConteudo();
         if (c == null || !c.isObject() || !c.path("itens").isArray()) throw new EntradaInvalidaException("Conteúdo da página inválido");
         String texto;
@@ -192,36 +206,36 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
         if (repository.salvarConteudo(idPagina, texto, fundo, form.getNrVersao()) == 0) throw new ConflitoException(MSG_CONFLITO);
         girarSePreciso(p, form.getNrRotacao());
         repository.tocarCaderno(p.getIdCaderno());
-        return paginaDoDono(idPagina, u);
+        return paginaDoDono(idPagina, dono);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public BlocoCadernoDto reordenar(Long idCaderno, List<Long> ids) {
-        UsuarioAutenticado u = euEditando();
-        BlocoCadernoDto c = caderno(idCaderno, u);
-        Set<Long> atuais = repository.paginas(idCaderno, u.getId()).stream().map(BlocoPaginaDto::getId).collect(Collectors.toSet());
+        Acesso a = acesso(idCaderno, euEditando(), NivelArquivo.EDITAR);
+        BlocoCadernoDto c = a.caderno();
+        Set<Long> atuais = repository.paginas(idCaderno, a.dono()).stream().map(BlocoPaginaDto::getId).collect(Collectors.toSet());
         if (ids.size() != atuais.size() || !new HashSet<>(ids).equals(atuais)) {
             throw new EntradaInvalidaException("A lista deve ter todas as páginas do caderno, uma vez cada");
         }
         repository.reordenar(idCaderno, ids);
         repository.tocarCaderno(idCaderno);
-        return comPaginas(c, u);
+        return comPaginas(c, a.dono());
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public BlocoCadernoDto excluirPagina(Long idPagina) {
-        UsuarioAutenticado u = euEditando();
-        BlocoPaginaDto p = paginaDoDono(idPagina, u);
-        List<BlocoPaginaDto> paginas = repository.paginas(p.getIdCaderno(), u.getId());
+        Acesso a = acessoDaPagina(idPagina, euEditando(), NivelArquivo.EDITAR);
+        BlocoPaginaDto p = paginaDoDono(idPagina, a.dono());
+        List<BlocoPaginaDto> paginas = repository.paginas(p.getIdCaderno(), a.dono());
         if (paginas.size() <= 1) throw new NegocioException("O caderno precisa de pelo menos uma página");
         repository.excluirPagina(idPagina);
         // Renumera as que ficaram (1, 2, 3…) para as posições baterem com a tela.
         repository.reordenar(p.getIdCaderno(), paginas.stream().map(BlocoPaginaDto::getId).filter(id -> !id.equals(idPagina)).collect(Collectors.toList()));
         if (p.getIdArquivoFundo() != null) armazenamento.apagar(p.getIdArquivoFundo());
         repository.tocarCaderno(p.getIdCaderno());
-        return comPaginas(caderno(p.getIdCaderno(), u), u);
+        return comPaginas(a.caderno(), a.dono());
     }
 
     // ---------- v2: documento de texto ----------
@@ -235,19 +249,18 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
     @Override
     @Transactional(readOnly = true)
     public br.com.nord_tool_backend.dto.BlocoDocumentoDto documento(Long idCaderno) {
-        UsuarioAutenticado u = eu();
-        return repository.documento(idCaderno, u.getId()).orElseThrow(() -> new NaoEncontradoException("Caderno não encontrado"));
+        Long dono = acesso(idCaderno, eu(), NivelArquivo.VER).dono();
+        return repository.documento(idCaderno, dono).orElseThrow(() -> new NaoEncontradoException("Caderno não encontrado"));
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public br.com.nord_tool_backend.dto.BlocoDocumentoDto salvarDocumento(Long idCaderno, br.com.nord_tool_backend.form.BlocoDocumentoForm form) {
-        UsuarioAutenticado u = euEditando();
-        caderno(idCaderno, u);
+        Long dono = acesso(idCaderno, euEditando(), NivelArquivo.EDITAR).dono();
         String html = form.getHtml();
         if (html.length() > MAX_DOCUMENTO) throw new NegocioException("O documento ficou grande demais (até 2 MB de texto).");
         if (PERIGOSO.matcher(html).find()) throw new EntradaInvalidaException("O documento tem conteúdo que não é permitido");
-        if (repository.salvarDocumento(idCaderno, u.getId(), html, form.getNrVersao()) == 0) {
+        if (repository.salvarDocumento(idCaderno, dono, html, form.getNrVersao()) == 0) {
             throw new ConflitoException("O documento mudou em outro aparelho. Recarregue para ver a versão mais nova.");
         }
         return documento(idCaderno);
@@ -258,8 +271,7 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long enviarPdf(Long idCaderno, String nome, byte[] bytes) {
-        UsuarioAutenticado u = euEditando();
-        caderno(idCaderno, u);
+        acesso(idCaderno, euEditando(), NivelArquivo.EDITAR);
         String tipo = ArquivoValidador.validarPdf(nome, bytes);
         return repository.inserirPdf(idCaderno, armazenamento.salvar(nome, tipo, bytes));
     }
@@ -267,7 +279,11 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
     @Override
     @Transactional(readOnly = true)
     public ArquivoDownload baixarPdf(Long idPdf) {
-        Long arquivo = repository.arquivoDoPdf(idPdf, eu().getId(), null).orElseThrow(() -> new NaoEncontradoException("PDF não encontrado"));
+        UsuarioAutenticado u = eu();
+        Long dono = repository.arquivoDoPdf(idPdf, u.getId(), null).isPresent() ? u.getId()
+                : repository.cadernoDoPdf(idPdf).map(c -> acessoOuNada(c, u)).orElse(null);
+        Long arquivo = (dono == null ? Optional.<Long>empty() : repository.arquivoDoPdf(idPdf, dono, null))
+                .orElseThrow(() -> new NaoEncontradoException("PDF não encontrado"));
         return new ArquivoDownload(armazenamento.abrir(arquivo), arquivo);
     }
 
@@ -276,8 +292,7 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long imagem(Long idCaderno, String nome, byte[] bytes) {
-        UsuarioAutenticado u = euEditando();
-        caderno(idCaderno, u);
+        acesso(idCaderno, euEditando(), NivelArquivo.EDITAR);
         String tipo = ArquivoValidador.validarImagem(nome, bytes);
         return repository.inserirImagem(idCaderno, armazenamento.salvar(nome, tipo, bytes));
     }
@@ -285,14 +300,18 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
     @Override
     @Transactional(readOnly = true)
     public ArquivoDownload baixarImagem(Long idImagem) {
-        Long arquivo = repository.arquivoDaImagem(idImagem, eu().getId()).orElseThrow(() -> new NaoEncontradoException("Imagem não encontrada"));
+        UsuarioAutenticado u = eu();
+        Long dono = repository.arquivoDaImagem(idImagem, u.getId()).isPresent() ? u.getId()
+                : repository.cadernoDaImagem(idImagem).map(c -> acessoOuNada(c, u)).orElse(null);
+        Long arquivo = (dono == null ? Optional.<Long>empty() : repository.arquivoDaImagem(idImagem, dono))
+                .orElseThrow(() -> new NaoEncontradoException("Imagem não encontrada"));
         return new ArquivoDownload(armazenamento.abrir(arquivo), arquivo);
     }
 
     @Override
     @Transactional(readOnly = true)
     public ArquivoDownload baixarFundo(Long idPagina) {
-        BlocoPaginaDto p = paginaDoDono(idPagina, eu());
+        BlocoPaginaDto p = paginaDoDono(idPagina, acessoDaPagina(idPagina, eu(), NivelArquivo.VER).dono());
         if (p.getIdArquivoFundo() == null) throw new NaoEncontradoException("A página não tem fundo de PDF");
         return new ArquivoDownload(armazenamento.abrir(p.getIdArquivoFundo()), p.getIdArquivoFundo());
     }
@@ -319,21 +338,87 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
         return autorizacao.exigir(Modulo.BLOCO_NOTAS, Acao.ESCRITA);
     }
 
-    private BlocoCadernoDto caderno(Long id, UsuarioAutenticado u) {
-        return repository.caderno(id, u.getId()).orElseThrow(() -> new NaoEncontradoException("Caderno não encontrado"));
+    /** Caderno acessível, o dono (as consultas filtram por ele) e o nível de quem está pedindo. */
+    static final class Acesso {
+        private final BlocoCadernoDto caderno;
+        private final Long dono;
+        private final NivelArquivo nivel;
+
+        Acesso(BlocoCadernoDto caderno, Long dono, NivelArquivo nivel) {
+            this.caderno = caderno;
+            this.dono = dono;
+            this.nivel = nivel;
+        }
+
+        BlocoCadernoDto caderno() { return caderno; }
+
+        Long dono() { return dono; }
+
+        NivelArquivo nivel() { return nivel; }
     }
 
-    private BlocoPaginaDto paginaDoDono(Long id, UsuarioAutenticado u) {
-        return repository.pagina(id, u.getId()).orElseThrow(() -> new NaoEncontradoException("Página não encontrada"));
+    static final String MSG_SO_VER = "Você pode ver este caderno, mas não editar. Peça para o dono liberar a edição.";
+    static final String MSG_SO_DONO = "Só o dono do caderno pode renomear, excluir ou compartilhar";
+
+    /**
+     * Dono: o caminho de sempre (o caderno é achado pelo dono). Outra pessoa: precisa de compartilhamento com o nível
+     * exigido; sem acesso nenhum, 404 (não revela que o caderno existe); com acesso menor, 403.
+     */
+    private Acesso acesso(Long idCaderno, UsuarioAutenticado u, NivelArquivo exigido) {
+        Optional<BlocoCadernoDto> meu = repository.caderno(idCaderno, u.getId());
+        if (meu.isPresent()) return new Acesso(comDono(meu.get()), u.getId(), NivelArquivo.DONO);
+        Long dono = repository.donoDoCaderno(idCaderno).orElseThrow(() -> new NaoEncontradoException("Caderno não encontrado"));
+        NivelArquivo nivel = compartilhamentos.nivel(RecursoCompartilhado.CADERNO.name(), idCaderno, u.getId())
+                .map(NivelArquivo::compartilhavel).orElseThrow(() -> new NaoEncontradoException("Caderno não encontrado"));
+        if (!nivel.atende(exigido)) throw new AcessoNegadoException(exigido == NivelArquivo.DONO ? MSG_SO_DONO : MSG_SO_VER);
+        BlocoCadernoDto c = caderno(idCaderno, dono);
+        c.setFlProprio(false);
+        c.setCdNivel(nivel.name());
+        c.setNmDono(compartilhamentos.nomeDoUsuario(dono).orElse(null));
+        return new Acesso(c, dono, nivel);
     }
 
-    private BlocoCadernoDto comPaginas(BlocoCadernoDto c, UsuarioAutenticado u) {
-        c.setPaginas(repository.paginas(c.getId(), u.getId()));
+    private Acesso acessoDaPagina(Long idPagina, UsuarioAutenticado u, NivelArquivo exigido) {
+        Optional<BlocoPaginaDto> minha = repository.pagina(idPagina, u.getId());
+        Long idCaderno = minha.map(BlocoPaginaDto::getIdCaderno)
+                .orElseGet(() -> repository.cadernoDaPagina(idPagina).orElseThrow(() -> new NaoEncontradoException("Página não encontrada")));
+        try {
+            return acesso(idCaderno, u, exigido);
+        } catch (NaoEncontradoException e) {
+            throw new NaoEncontradoException("Página não encontrada");
+        }
+    }
+
+    /** Dono do caderno se a pessoa pode ver; senão nulo (imagens e PDFs respondem 404). */
+    private Long acessoOuNada(Long idCaderno, UsuarioAutenticado u) {
+        try {
+            return acesso(idCaderno, u, NivelArquivo.VER).dono();
+        } catch (NaoEncontradoException | AcessoNegadoException e) {
+            return null;
+        }
+    }
+
+    private static BlocoCadernoDto comDono(BlocoCadernoDto c) {
+        c.setFlProprio(true);
+        c.setCdNivel(NivelArquivo.DONO.name());
         return c;
     }
 
-    private List<BlocoPaginaDto> cabeNaoMais(Long idCaderno, UsuarioAutenticado u) {
-        List<BlocoPaginaDto> paginas = repository.paginas(idCaderno, u.getId());
+    private BlocoCadernoDto caderno(Long id, Long dono) {
+        return repository.caderno(id, dono).orElseThrow(() -> new NaoEncontradoException("Caderno não encontrado"));
+    }
+
+    private BlocoPaginaDto paginaDoDono(Long id, Long dono) {
+        return repository.pagina(id, dono).orElseThrow(() -> new NaoEncontradoException("Página não encontrada"));
+    }
+
+    private BlocoCadernoDto comPaginas(BlocoCadernoDto c, Long dono) {
+        c.setPaginas(repository.paginas(c.getId(), dono));
+        return c;
+    }
+
+    private List<BlocoPaginaDto> cabeNaoMais(Long idCaderno, Long dono) {
+        List<BlocoPaginaDto> paginas = repository.paginas(idCaderno, dono);
         if (paginas.size() >= MAX_PAGINAS) throw new NegocioException("O caderno chegou ao limite de " + MAX_PAGINAS + " páginas. Comece outro caderno.");
         return paginas;
     }
