@@ -67,6 +67,8 @@ public enum Modulo {
     FVS,
     /** Diário de obra: LEITURA vê os dias e baixa PDF/vídeo; ESCRITA registra fotos e fecha o dia; ADMIN reabre e apaga dias de outros. */
     DIARIO_OBRA,
+    /** Central da Equipe: LEITURA vê o escritório simulado e as fichas. */
+    CENTRAL_EQUIPE,
     ADMINISTRACAO;
 
     public static final String CURINGA = "*";
