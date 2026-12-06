@@ -60,6 +60,16 @@ public class GameBibliotecaRepositoryImpl implements GameBibliotecaRepository {
                 params, (rs, linha) -> ler(rs)));
     }
 
+    @Override public Optional<byte[]> capa(UUID id) {
+        return executor.executar(CONTEXTO, () -> jdbc.query(queries.get("SPS.GAME.BIBLIOTECA.CAPA"),
+                new MapSqlParameterSource(ID, id), (rs, row) -> rs.getBytes("bin_capa")).stream().findFirst());
+    }
+
+    @Override public Optional<GameCartuchoDto> trocarCapa(UUID id, byte[] bytes) {
+        return executor.executar(CONTEXTO, () -> jdbc.query(queries.get("SPU.GAME.BIBLIOTECA.CAPA"),
+                new MapSqlParameterSource(ID, id).addValue("capa", bytes), (rs, row) -> ler(rs)).stream().findFirst());
+    }
+
     @Override public boolean remover(UUID id) {
         return executor.executar(CONTEXTO, () -> jdbc.update(queries.get("SPD.GAME.BIBLIOTECA.REMOVER"),
                 new MapSqlParameterSource(ID, id)) > 0);
@@ -67,6 +77,6 @@ public class GameBibliotecaRepositoryImpl implements GameBibliotecaRepository {
 
     private static GameCartuchoDto ler(ResultSet rs) throws SQLException {
         return new GameCartuchoDto(rs.getObject("id_cartucho", UUID.class), rs.getString("nm_arquivo"),
-                rs.getInt("nr_bytes"), rs.getString("cd_sha256"), rs.getTimestamp("dh_criacao").toInstant());
+                rs.getInt("nr_bytes"), rs.getString("cd_sha256"), rs.getTimestamp("dh_criacao").toInstant(), rs.getInt("nr_revisao_capa"));
     }
 }

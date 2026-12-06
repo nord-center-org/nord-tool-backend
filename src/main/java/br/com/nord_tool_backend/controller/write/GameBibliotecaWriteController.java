@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -41,5 +42,15 @@ public class GameBibliotecaWriteController implements BaseResponse {
     public ResponseEntity<ApiResponseBody<Void>> remover(@PathVariable UUID id) {
         service.remover(id);
         return noContent();
+    }
+    @PutMapping(path = "/{id}/capa", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponseBody<GameCartuchoDto>> trocarCapa(
+            @PathVariable UUID id, @RequestParam("imagem") MultipartFile imagem) {
+        if (imagem.isEmpty() || imagem.getSize() > GameBibliotecaService.TAMANHO_MAXIMO_CAPA)
+            throw new EntradaInvalidaException("Envie uma capa de até 256 KiB.");
+        try {
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                    .body(ok(service.trocarCapa(id, imagem.getBytes())).getBody());
+        } catch (IOException e) { throw new EntradaInvalidaException("Não foi possível ler a capa.", e); }
     }
 }

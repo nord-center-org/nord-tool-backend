@@ -11,4 +11,5 @@ public class GameCartuchoDto {
     int bytes;
     String sha256;
     Instant criadoEm;
+    int revisaoCapa;
 }

@@ -36,4 +36,11 @@ public class GameBibliotecaReadController implements BaseResponse {
                 .header("X-Content-Type-Options", "nosniff").body(bytes);
     }
 
+    @GetMapping("/{id}/capa")
+    public ResponseEntity<byte[]> capa(@PathVariable UUID id) {
+        byte[] bytes = service.capa(id);
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG)
+                .contentLength(bytes.length).cacheControl(CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff").body(bytes);
+    }
 }

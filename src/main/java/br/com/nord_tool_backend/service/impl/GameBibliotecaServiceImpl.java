@@ -11,6 +11,13 @@ import br.com.nord_tool_backend.service.GameBibliotecaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.MemoryCacheImageInputStream;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.List;
@@ -67,6 +74,46 @@ public class GameBibliotecaServiceImpl implements GameBibliotecaService {
         autorizacao.exigir(Modulo.GAMES, Acao.ADMIN);
         if (!repository.remover(id)) {
             throw new NaoEncontradoException(NAO_ENCONTRADO);
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public byte[] capa(UUID id) {
+        autorizacao.exigir(Modulo.GAMES, Acao.LEITURA);
+        return repository.capa(id).orElseThrow(() -> new NaoEncontradoException("Capa não encontrada."));
+    }
+
+    @Override
+    @Transactional
+    public GameCartuchoDto trocarCapa(UUID id, byte[] bytes) {
+        autorizacao.exigir(Modulo.GAMES, Acao.ADMIN);
+        byte[] capa = normalizarCapa(bytes);
+        return repository.trocarCapa(id, capa).orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADO));
+    }
+
+    private static byte[] normalizarCapa(byte[] bytes) {
+        if (bytes == null || bytes.length < 3 || bytes.length > TAMANHO_MAXIMO_CAPA
+                || bytes[0] != (byte) 0xff || bytes[1] != (byte) 0xd8 || bytes[2] != (byte) 0xff) {
+            throw new EntradaInvalidaException("A capa deve ser JPG, de até 256 KiB.");
+        }
+        ImageReader leitor = ImageIO.getImageReadersByFormatName("JPEG").next();
+        try (MemoryCacheImageInputStream entrada = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes));
+             ByteArrayOutputStream saida = new ByteArrayOutputStream()) {
+            leitor.setInput(entrada, true, true);
+            int largura = leitor.getWidth(0), altura = leitor.getHeight(0);
+            if (largura < 1 || altura < 1 || largura > 512 || altura > 512) {
+                throw new EntradaInvalidaException("A capa deve ter até 512 × 512 pixels.");
+            }
+            BufferedImage imagem = leitor.read(0);
+            if (!ImageIO.write(imagem, "JPEG", saida) || saida.size() > TAMANHO_MAXIMO_CAPA) {
+                throw new EntradaInvalidaException("Não foi possível preparar a capa.");
+            }
+            return saida.toByteArray();
+        } catch (IOException | IllegalArgumentException e) {
+            throw new EntradaInvalidaException("A capa não é um JPG válido.", e);
+        } finally {
+            leitor.dispose();
         }
     }
 

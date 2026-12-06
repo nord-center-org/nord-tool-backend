@@ -12,6 +12,10 @@ import br.com.nord_tool_backend.service.AutorizacaoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import javax.imageio.ImageIO;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +33,7 @@ class GameBibliotecaServiceImplTest {
     private final GameBibliotecaRepository repositorio = mock(GameBibliotecaRepository.class);
     private final AutorizacaoService autorizacao = mock(AutorizacaoService.class);
     private final GameBibliotecaServiceImpl servico = new GameBibliotecaServiceImpl(repositorio, autorizacao);
-    private final GameCartuchoDto item = new GameCartuchoDto(id, "teste.sfc", 32768, "x", Instant.EPOCH);
+    private final GameCartuchoDto item = new GameCartuchoDto(id, "teste.sfc", 32768, "x", Instant.EPOCH, 0);
 
     private static UsuarioAutenticado usuario(Long dono) {
         return new UsuarioAutenticado(dono, "fixture@example.invalid", "USUARIO", Map.of(), 1, Instant.EPOCH);
@@ -116,6 +120,44 @@ class GameBibliotecaServiceImplTest {
             assertThrows(EntradaInvalidaException.class, () -> servico.salvar("jogo.sfc", bin, true));
         }
         verify(repositorio, never()).inserir(anyLong(), anyString(), any(), anyString());
+    }
+
+    @Test
+    void capaCompartilhadaSoAdminAlteraELeituraTemAcesso() throws IOException {
+        byte[] jpg = criarJpg(170, 220);
+        GameCartuchoDto atualizado = new GameCartuchoDto(id, "teste.sfc", 32768, "x", Instant.EPOCH, 1);
+        when(repositorio.trocarCapa(eq(id), any(byte[].class))).thenReturn(Optional.of(atualizado));
+        when(repositorio.capa(id)).thenReturn(Optional.of(jpg));
+        assertEquals(atualizado, servico.trocarCapa(id, jpg));
+        assertArrayEquals(jpg, servico.capa(id));
+        when(autorizacao.exigir(Modulo.GAMES, Acao.ADMIN)).thenThrow(new AcessoNegadoException("Sem acesso."));
+        assertThrows(AcessoNegadoException.class, () -> servico.trocarCapa(id, jpg));
+        when(autorizacao.exigir(Modulo.GAMES, Acao.LEITURA)).thenThrow(new AcessoNegadoException("Sem acesso."));
+        assertThrows(AcessoNegadoException.class, () -> servico.capa(id));
+        verify(repositorio).trocarCapa(eq(id), any(byte[].class));
+        verify(repositorio).capa(id);
+    }
+
+    @Test
+    void rejeitaCapaInvalidaOuComDimensoesExcessivas() throws IOException {
+        for (byte[] invalida : new byte[][] {null, {1, 2, 3}, {(byte) 0xff, (byte) 0xd8, (byte) 0xff}, criarJpg(513, 16)}) {
+            assertThrows(EntradaInvalidaException.class, () -> servico.trocarCapa(id, invalida));
+        }
+        verifyNoInteractions(repositorio);
+    }
+
+    @Test
+    void capaOuJogoAusentesNaoSaoInventados() throws IOException {
+        byte[] jpg = criarJpg(3, 3);
+        assertThrows(NaoEncontradoException.class, () -> servico.capa(id));
+        assertThrows(NaoEncontradoException.class, () -> servico.trocarCapa(id, jpg));
+    }
+
+    private static byte[] criarJpg(int largura, int altura) throws IOException {
+        BufferedImage imagem = new BufferedImage(largura, altura, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(imagem, "JPEG", out);
+        return out.toByteArray();
     }
 
     private static byte[] cartucho(int prefixo) {
