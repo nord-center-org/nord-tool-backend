@@ -8,14 +8,17 @@ import br.com.nord_tool_backend.dto.LugiaModelosDto;
 import br.com.nord_tool_backend.dto.LugiaAssistenteDto;
 import br.com.nord_tool_backend.dto.LugiaPessoaDto;
 import br.com.nord_tool_backend.service.LugiaService;
+import br.com.nord_tool_backend.service.LugiaTempoRealService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 
@@ -26,6 +29,17 @@ import java.util.List;
 public class LugiaReadController implements BaseResponse {
 
     private final LugiaService service;
+    private final LugiaTempoRealService tempoReal;
+
+    @Operation(summary = "v8: avisos na hora (SSE) das conversas com pessoa; o evento traz só o id da conversa")
+    @GetMapping(value = "/eventos", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public ResponseEntity<SseEmitter> eventos() {
+        // Sem cache e sem buffer no proxy (Railway/nginx): o aviso tem que sair na hora.
+        return ResponseEntity.ok()
+                .header("Cache-Control", "no-cache")
+                .header("X-Accel-Buffering", "no")
+                .body(tempoReal.inscrever());
+    }
 
     @Operation(summary = "Modelos disponíveis, nível do usuário e se o modo executar está liberado")
     @GetMapping("/modelos")

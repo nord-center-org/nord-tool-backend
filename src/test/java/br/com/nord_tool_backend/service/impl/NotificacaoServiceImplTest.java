@@ -248,6 +248,35 @@ class NotificacaoServiceImplTest {
     }
 
     @Test
+    void mensagemNoChatDaLugiaAvisaQuemRecebe() {
+        when(repository.preferencias(any())).thenAnswer(i -> ((Collection<Long>) i.getArgument(0)).stream().map(id -> {
+            NotificacaoPreferenciaDto p = new NotificacaoPreferenciaDto();
+            p.setIdUsuario(id);
+            return p;
+        }).collect(Collectors.toList()));
+        ArgumentCaptor<String> conteudo = ArgumentCaptor.forClass(String.class);
+        NotificacaoServiceImpl s = servicoLogado();
+        s.lugiaMensagem(9L, 40L, "Rodolfo", "  Bom dia  ", nick);
+        verify(enviador).enviar(any(), conteudo.capture());
+        assertTrue(conteudo.getValue().contains("/lugia?conversa=40") && conteudo.getValue().contains("Rodolfo no chat da Lugia")
+                && conteudo.getValue().contains("Bom dia"));
+    }
+
+    @Test
+    void mensagemSemTextoNoChatDaLugiaFalaDoAnexo() {
+        when(repository.preferencias(any())).thenAnswer(i -> ((Collection<Long>) i.getArgument(0)).stream().map(id -> {
+            NotificacaoPreferenciaDto p = new NotificacaoPreferenciaDto();
+            p.setIdUsuario(id);
+            return p;
+        }).collect(Collectors.toList()));
+        when(repository.nomeDoUsuario(anyLong())).thenReturn("Nicolas Souza");
+        ArgumentCaptor<String> conteudo = ArgumentCaptor.forClass(String.class);
+        servicoLogado().lugiaMensagem(9L, 41L, " ", null, nick);
+        verify(enviador).enviar(any(), conteudo.capture());
+        assertTrue(conteudo.getValue().contains("Nicolas no chat da Lugia") && conteudo.getValue().contains("Enviou um anexo."));
+    }
+
+    @Test
     void falhaAoAvisarNaoChegaEmQuemChamou() {
         when(repository.demanda(anyLong())).thenThrow(new IllegalStateException("banco fora"));
         NotificacaoServiceImpl s = servicoLogado();
