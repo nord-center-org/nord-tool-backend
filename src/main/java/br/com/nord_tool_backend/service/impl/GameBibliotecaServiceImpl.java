@@ -21,43 +21,42 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class GameBibliotecaServiceImpl implements GameBibliotecaService {
-    private static final long COTA_CONTA = 64L * 1024 * 1024;
-    private static final long COTA_AMBIENTE = 256L * 1024 * 1024;
-    private static final String NAO_ENCONTRADO = "Jogo não encontrado na sua conta.";
+    private static final long COTA_CATALOGO = 64L * 1024 * 1024;
+    private static final String NAO_ENCONTRADO = "Jogo não encontrado no catálogo.";
     private final GameBibliotecaRepository repository;
     private final AutorizacaoService autorizacao;
 
     @Override
     @Transactional(readOnly = true)
     public List<GameCartuchoDto> listar() {
-        Long dono = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
-        return repository.listar(dono);
+        autorizacao.exigir(Modulo.GAMES, Acao.LEITURA);
+        return repository.listar();
     }
 
     @Override
     @Transactional(readOnly = true)
     public byte[] abrir(UUID id) {
-        Long dono = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
-        return repository.abrir(dono, id).orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADO));
+        autorizacao.exigir(Modulo.GAMES, Acao.LEITURA);
+        return repository.abrir(id).orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADO));
     }
 
     @Override
     @Transactional
-    public GameCartuchoDto salvar(String arquivo, byte[] bytes) {
-        Long dono = autorizacao.exigir(Modulo.GAMES, Acao.ESCRITA).getId();
+    public GameCartuchoDto salvar(String arquivo, byte[] bytes, boolean distribuicaoConfirmada) {
+        Long dono = autorizacao.exigir(Modulo.GAMES, Acao.ADMIN).getId();
+        if (!distribuicaoConfirmada) {
+            throw new EntradaInvalidaException("Confirme a autorização para disponibilizar o jogo a todos os usuários.");
+        }
         String nome = validar(arquivo, bytes);
         String hash = hash(bytes);
         repository.serializarEscritas();
-        Optional<GameCartuchoDto> duplicado = repository.buscarPorHash(dono, hash);
+        Optional<GameCartuchoDto> duplicado = repository.buscarPorHash(hash);
         if (duplicado.isPresent()) {
             return duplicado.get();
         }
-        long[] conta = repository.usoConta(dono);
-        if (conta[0] >= 20 || conta[1] + bytes.length > COTA_CONTA) {
-            throw new EntradaInvalidaException("Sua biblioteca na conta chegou ao limite de 20 jogos ou 64 MiB.");
-        }
-        if (repository.usoAmbiente() + bytes.length > COTA_AMBIENTE) {
-            throw new EntradaInvalidaException("A biblioteca na conta está sem espaço. A cópia do aparelho não mudou.");
+        long[] catalogo = repository.usoCatalogo();
+        if (catalogo[0] >= 20 || catalogo[1] + bytes.length > COTA_CATALOGO) {
+            throw new EntradaInvalidaException("O catálogo chegou ao limite de 20 jogos ou 64 MiB.");
         }
         return repository.inserir(dono, nome, bytes, hash);
     }
@@ -65,8 +64,8 @@ public class GameBibliotecaServiceImpl implements GameBibliotecaService {
     @Override
     @Transactional
     public void remover(UUID id) {
-        Long dono = autorizacao.exigir(Modulo.GAMES, Acao.ESCRITA).getId();
-        if (!repository.remover(dono, id)) {
+        autorizacao.exigir(Modulo.GAMES, Acao.ADMIN);
+        if (!repository.remover(id)) {
             throw new NaoEncontradoException(NAO_ENCONTRADO);
         }
     }

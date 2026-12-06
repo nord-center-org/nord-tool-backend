@@ -6,12 +6,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface GameBibliotecaRepository {
-    List<GameCartuchoDto> listar(Long dono);
-    Optional<byte[]> abrir(Long dono, UUID id);
+    List<GameCartuchoDto> listar();
+    Optional<byte[]> abrir(UUID id);
     void serializarEscritas();
-    Optional<GameCartuchoDto> buscarPorHash(Long dono, String hash);
-    long[] usoConta(Long dono);
-    long usoAmbiente();
+    Optional<GameCartuchoDto> buscarPorHash(String hash);
+    long[] usoCatalogo();
     GameCartuchoDto inserir(Long dono, String nome, byte[] bytes, String hash);
-    boolean remover(Long dono, UUID id);
+    boolean remover(UUID id);
 }

@@ -18,7 +18,7 @@ import java.util.UUID;
 @Repository
 @RequiredArgsConstructor
 public class GameBibliotecaRepositoryImpl implements GameBibliotecaRepository {
-    private static final String CONTEXTO = "Erro ao acessar a biblioteca privada de jogos";
+    private static final String CONTEXTO = "Erro ao acessar a catálogo de jogos";
     private static final String ID = "id";
     private static final String HASH = "hash";
     private final NamedParameterJdbcTemplate jdbc;
@@ -27,14 +27,14 @@ public class GameBibliotecaRepositoryImpl implements GameBibliotecaRepository {
 
     private static MapSqlParameterSource dono(Long dono) { return new MapSqlParameterSource("dono", dono); }
 
-    @Override public List<GameCartuchoDto> listar(Long dono) {
+    @Override public List<GameCartuchoDto> listar() {
         return executor.executar(CONTEXTO, () -> jdbc.query(queries.get("SPS.GAME.BIBLIOTECA.LISTAR"),
-                dono(dono), (rs, linha) -> ler(rs)));
+                new MapSqlParameterSource(), (rs, linha) -> ler(rs)));
     }
 
-    @Override public Optional<byte[]> abrir(Long dono, UUID id) {
+    @Override public Optional<byte[]> abrir(UUID id) {
         return executor.executar(CONTEXTO, () -> jdbc.query(queries.get("SPS.GAME.BIBLIOTECA.ABRIR"),
-                dono(dono).addValue(ID, id), (rs, row) -> rs.getBytes("bin_cartucho")).stream().findFirst());
+                new MapSqlParameterSource(ID, id), (rs, row) -> rs.getBytes("bin_cartucho")).stream().findFirst());
     }
 
     @Override public void serializarEscritas() {
@@ -42,20 +42,15 @@ public class GameBibliotecaRepositoryImpl implements GameBibliotecaRepository {
                 (rs, row) -> Boolean.TRUE));
     }
 
-    @Override public Optional<GameCartuchoDto> buscarPorHash(Long dono, String hash) {
+    @Override public Optional<GameCartuchoDto> buscarPorHash(String hash) {
         return executor.executar(CONTEXTO, () -> jdbc.query(queries.get("SPS.GAME.BIBLIOTECA.HASH"),
-                dono(dono).addValue(HASH, hash), (rs, linha) -> ler(rs)).stream().findFirst());
+                new MapSqlParameterSource(HASH, hash), (rs, linha) -> ler(rs)).stream().findFirst());
     }
 
-    @Override public long[] usoConta(Long dono) {
+    @Override public long[] usoCatalogo() {
         return executor.executar(CONTEXTO, () -> Objects.requireNonNull(jdbc.queryForObject(
-                queries.get("SPS.GAME.BIBLIOTECA.USO_CONTA"), dono(dono),
+                queries.get("SPS.GAME.BIBLIOTECA.USO_CATALOGO"), new MapSqlParameterSource(),
                 (rs, row) -> new long[] { rs.getLong(1), rs.getLong(2) })));
-    }
-
-    @Override public long usoAmbiente() {
-        return executor.executar(CONTEXTO, () -> Objects.requireNonNull(jdbc.queryForObject(
-                queries.get("SPS.GAME.BIBLIOTECA.USO_AMBIENTE"), new MapSqlParameterSource(), Long.class)));
     }
 
     @Override public GameCartuchoDto inserir(Long dono, String nome, byte[] bytes, String hash) {
@@ -65,9 +60,9 @@ public class GameBibliotecaRepositoryImpl implements GameBibliotecaRepository {
                 params, (rs, linha) -> ler(rs)));
     }
 
-    @Override public boolean remover(Long dono, UUID id) {
+    @Override public boolean remover(UUID id) {
         return executor.executar(CONTEXTO, () -> jdbc.update(queries.get("SPD.GAME.BIBLIOTECA.REMOVER"),
-                dono(dono).addValue(ID, id)) > 0);
+                new MapSqlParameterSource(ID, id)) > 0);
     }
 
     private static GameCartuchoDto ler(ResultSet rs) throws SQLException {

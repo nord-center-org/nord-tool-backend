@@ -26,12 +26,14 @@ public class GameBibliotecaWriteController implements BaseResponse {
     private final GameBibliotecaService service;
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponseBody<GameCartuchoDto>> enviar(@RequestParam("arquivo") MultipartFile arquivo) {
+    public ResponseEntity<ApiResponseBody<GameCartuchoDto>> enviar(
+            @RequestParam("arquivo") MultipartFile arquivo,
+            @RequestParam(defaultValue = "false") boolean distribuicaoConfirmada) {
         if (arquivo.getSize() > GameBibliotecaService.TAMANHO_MAXIMO)
             throw new EntradaInvalidaException("Cartucho maior que 8 MiB.");
         try {
             return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                    .body(ok(service.salvar(arquivo.getOriginalFilename(), arquivo.getBytes())).getBody());
+                    .body(ok(service.salvar(arquivo.getOriginalFilename(), arquivo.getBytes(), distribuicaoConfirmada)).getBody());
         } catch (IOException e) { throw new EntradaInvalidaException("Não foi possível ler o cartucho.", e); }
     }
 
