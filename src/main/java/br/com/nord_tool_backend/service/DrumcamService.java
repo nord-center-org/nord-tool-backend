@@ -1,7 +1,11 @@
 package br.com.nord_tool_backend.service;
 
+import br.com.nord_tool_backend.dto.DrumcamAcessoCameraDto;
 import br.com.nord_tool_backend.dto.DrumcamBilheteDto;
+import br.com.nord_tool_backend.dto.DrumcamPreviaCameraDto;
 import br.com.nord_tool_backend.websocket.CanalSala;
+
+import java.util.List;
 
 /**
  * Relé do Drumcam pela internet: o celular-câmera e o painel de controle (Repertório → Drumcam) se conectam no mesmo
@@ -20,6 +24,14 @@ public interface DrumcamService {
 
     void desconectar(CanalSala canal);
 
-    /** Descarta os bilhetes vencidos. */
+    List<DrumcamAcessoCameraDto> listarAcessos();
+
+    DrumcamAcessoCameraDto liberarCamera(String camera, String email, Integer minutos);
+
+    DrumcamPreviaCameraDto previaCompartilhada(String id);
+
+    void revogarAcessoCamera(String id);
+
+    /** Descarta os bilhetes e convites vencidos. */
     void limpar();
 }

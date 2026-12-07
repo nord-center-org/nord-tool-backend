@@ -242,6 +242,25 @@ class AuthServiceImplTest {
     }
 
     @Test
+    void refreshSemInatividadeConfirmaSoAdministracaoAtualEMantemLimites() {
+        Instant inicio = AGORA.minus(Duration.ofHours(2));
+        when(autorizacao.exigirAutenticado()).thenReturn(sessao(2, inicio));
+        when(repository.buscarPorId(1L)).thenReturn(Optional.of(usuario(true, null, 2)));
+
+        LoginResponseDto ligado = service.refresh(true);
+        assertTrue(ligado.isSemInatividade());
+        assertEquals(AGORA.plus(Duration.ofMinutes(15)).toString(), ligado.getExpiraEm());
+        assertEquals(inicio.plus(Duration.ofHours(12)).toString(), ligado.getSessaoExpiraEm());
+        assertFalse(service.refresh(false).isSemInatividade());
+
+        when(repository.listarPermissoesUsuario(1L)).thenReturn(List.of(new PerfilPermissao("ADMINISTRACAO", "LEITURA")));
+        assertFalse(service.refresh(true).isSemInatividade());
+
+        when(repository.buscarPorId(1L)).thenReturn(Optional.of(usuario(true, null, 3)));
+        assertThrows(NaoAutenticadoException.class, () -> service.refresh(true));
+    }
+
+    @Test
     void refreshRecusaVersaoAntigaLimiteAbsolutoEUsuarioInativo() {
         when(autorizacao.exigirAutenticado()).thenReturn(sessao(1, AGORA.minusSeconds(60)));
         when(repository.buscarPorId(1L)).thenReturn(Optional.of(usuario(true, null, 2)));
