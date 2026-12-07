@@ -1,7 +1,13 @@
 package br.com.nord_tool_backend.service.impl;
 
+import br.com.nord_tool_backend.domain.Usuario;
+import br.com.nord_tool_backend.dto.DrumcamAcessoCameraDto;
 import br.com.nord_tool_backend.dto.DrumcamBilheteDto;
+import br.com.nord_tool_backend.dto.DrumcamPreviaCameraDto;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
+import br.com.nord_tool_backend.exception.NaoEncontradoException;
+import br.com.nord_tool_backend.repository.UsuarioRepository;
+import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.service.AutorizacaoService;
@@ -32,6 +38,8 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Relé do Drumcam pela internet. O celular-câmera (app NordTool em modo câmera) e o painel de controle (Repertório →
@@ -65,6 +73,13 @@ public class DrumcamServiceImpl implements DrumcamService {
     static final Duration VALIDADE_RETOMADA = Duration.ofHours(24);
     static final String PREFIXO_RETOMADA = "r1.";
     private static final SecureRandom ALEATORIO_CHAVE = new SecureRandom();
+    private static final Set<Integer> DURACOES_CAMERA = Set.of(15, 30, 60, 120, 480);
+    private static final int MAX_ACESSOS_POR_DONO = 24;
+    private static final int MAX_ACESSOS = 2_000;
+    private static final int MAX_JPEG = 160_000;
+    private static final long INTERVALO_QUADRO_MS = 400L;
+    private static final Duration PRAZO_QUADRO = Duration.ofSeconds(3);
+    private static final Duration PRAZO_PEDIDO = Duration.ofSeconds(4);
     private static final String TIPO = "t";
     private static final String ID = "id";
 
@@ -88,6 +103,10 @@ public class DrumcamServiceImpl implements DrumcamService {
         private final String papel;
         private String nome;
         private String tipo = "app";
+        private boolean suportaPrevia;
+        private Instant pedidoAte = Instant.MIN;
+        private Instant quadroEm = Instant.EPOCH;
+        private String jpeg;
         private long janela;
         private int mensagens;
 
@@ -99,23 +118,44 @@ public class DrumcamServiceImpl implements DrumcamService {
         }
     }
 
+    private static final class Acesso {
+        private final String id = UUID.randomUUID().toString();
+        private final String camera;
+        private final Long dono;
+        private final Long destinatario;
+        private final String destinatarioNome;
+        private final Instant expiraEm;
+
+        private Acesso(Conexao conexao, UsuarioAutenticado autor, Usuario destino, Instant expiraEm) {
+            this.camera = conexao.canal.id();
+            this.dono = autor.getId();
+            this.destinatario = destino.getId();
+            this.destinatarioNome = destino.getNmNome();
+            this.expiraEm = expiraEm;
+        }
+    }
+
     private final AutorizacaoService autorizacao;
+    private final UsuarioRepository usuarios;
     private final ObjectMapper mapper;
     private final Clock clock;
     private final SecureRandom aleatorio;
     private final Map<String, Bilhete> bilhetes = new HashMap<>();
     private final Map<String, Conexao> conexoes = new HashMap<>();
+    private final Map<String, Acesso> acessos = new HashMap<>();
     private final byte[] chaveRetomada;
 
     @Autowired
-    public DrumcamServiceImpl(AutorizacaoService autorizacao, ObjectMapper mapper, Clock clock,
+    public DrumcamServiceImpl(AutorizacaoService autorizacao, UsuarioRepository usuarios, ObjectMapper mapper, Clock clock,
                               @Value("${nord-tool.security.jwt-keys:}") String jwtKeys,
                               @Value("${nord-tool.security.jwt-secret:}") String jwtSecret) {
-        this(autorizacao, mapper, clock, new SecureRandom(), chave(jwtKeys, jwtSecret));
+        this(autorizacao, usuarios, mapper, clock, new SecureRandom(), chave(jwtKeys, jwtSecret));
     }
 
-    DrumcamServiceImpl(AutorizacaoService autorizacao, ObjectMapper mapper, Clock clock, SecureRandom aleatorio, byte[] chaveRetomada) {
+    DrumcamServiceImpl(AutorizacaoService autorizacao, UsuarioRepository usuarios, ObjectMapper mapper, Clock clock,
+                        SecureRandom aleatorio, byte[] chaveRetomada) {
         this.autorizacao = autorizacao;
+        this.usuarios = usuarios;
         this.mapper = mapper;
         this.clock = clock;
         this.aleatorio = aleatorio;
@@ -249,6 +289,7 @@ public class DrumcamServiceImpl implements DrumcamService {
         else if (CAMERA.equals(c.papel) && "resp".equals(tipo)) repassarResposta(c, (ObjectNode) m);
         else if ("sinal".equals(tipo) && mensagem.length() <= MAX_SINAL) repassarSinal(c, (ObjectNode) m);
         else if (CAMERA.equals(c.papel) && "info".equals(tipo)) atualizarInfo(c, m);
+        else if (CAMERA.equals(c.papel) && "previa-camera".equals(tipo)) receberQuadro(c, m);
         // "ping" e o resto: só mantêm a conexão viva.
     }
 
@@ -305,13 +346,21 @@ public class DrumcamServiceImpl implements DrumcamService {
         if (m.hasNonNull("nome")) camera.nome = nomeLimpo(m.path("nome").asText(""));
         String tipo = m.path("tipo").asText("");
         if ("app".equals(tipo) || "aovivo".equals(tipo)) camera.tipo = tipo;
+        camera.suportaPrevia = "aovivo".equals(camera.tipo) && m.path("previaTemporaria").asBoolean(false);
+        if (!camera.suportaPrevia) {
+            acessos.values().removeIf(a -> a.camera.equals(camera.canal.id()));
+            pararPrevia(camera);
+        }
         avisarCameras(camera.idUsuario);
     }
 
     @Override
     public synchronized void desconectar(CanalSala canal) {
         Conexao c = conexoes.remove(canal.id());
-        if (c != null && CAMERA.equals(c.papel)) avisarCameras(c.idUsuario);
+        if (c != null && CAMERA.equals(c.papel)) {
+            acessos.values().removeIf(a -> a.camera.equals(canal.id()));
+            avisarCameras(c.idUsuario);
+        }
     }
 
     @Override
@@ -319,6 +368,10 @@ public class DrumcamServiceImpl implements DrumcamService {
     public synchronized void limpar() {
         Instant agora = clock.instant();
         bilhetes.values().removeIf(b -> agora.isAfter(b.expiraEm));
+        acessos.values().removeIf(a -> !agora.isBefore(a.expiraEm));
+        for (Conexao c : conexoes.values()) if (c.suportaPrevia && !Instant.MIN.equals(c.pedidoAte) && !agora.isBefore(c.pedidoAte)) {
+            pararPrevia(c);
+        }
     }
 
     private void avisarCameras(Long idUsuario) {
@@ -334,8 +387,108 @@ public class DrumcamServiceImpl implements DrumcamService {
         List<Conexao> minhas = new ArrayList<>();
         for (Conexao c : conexoes.values()) if (c.idUsuario.equals(idUsuario) && CAMERA.equals(c.papel)) minhas.add(c);
         minhas.sort((a, b) -> a.nome.compareToIgnoreCase(b.nome));
-        for (Conexao c : minhas) lista.addObject().put(ID, c.canal.id()).put("nome", c.nome).put("tipo", c.tipo);
+        for (Conexao c : minhas) lista.addObject().put(ID, c.canal.id()).put("nome", c.nome).put("tipo", c.tipo)
+            .put("previaTemporaria", c.suportaPrevia);
         return msg;
+    }
+
+    @Override
+    public synchronized List<DrumcamAcessoCameraDto> listarAcessos() {
+        Long eu = autorizacao.exigir(Modulo.REPERTORIO, Acao.LEITURA).getId();
+        limpar();
+        List<DrumcamAcessoCameraDto> lista = new ArrayList<>();
+        for (Acesso acesso : acessos.values()) {
+            if (eu.equals(acesso.dono) || eu.equals(acesso.destinatario)) {
+                lista.add(dtoAcesso(acesso, eu.equals(acesso.dono)));
+            }
+        }
+        lista.sort((a, b) -> a.getExpiraEm().compareTo(b.getExpiraEm()));
+        return lista;
+    }
+
+    @Override
+    public synchronized DrumcamAcessoCameraDto liberarCamera(String idCamera, String email, Integer minutos) {
+        UsuarioAutenticado eu = autorizacao.exigir(Modulo.REPERTORIO, Acao.ESCRITA);
+        if (minutos == null || !DURACOES_CAMERA.contains(minutos) || email == null || email.isBlank() || email.length() > 254) {
+            throw new EntradaInvalidaException("Informe uma conta e um prazo permitido.");
+        }
+        Conexao camera = conexoes.get(idCamera);
+        if (camera == null || !eu.getId().equals(camera.idUsuario) || !camera.suportaPrevia) {
+            throw new NaoEncontradoException("Câmera indisponível para compartilhar.");
+        }
+        limpar();
+        long totalDoDono = acessos.values().stream().filter(a -> a.dono.equals(eu.getId())).count();
+        if (totalDoDono >= MAX_ACESSOS_POR_DONO || acessos.size() >= MAX_ACESSOS) {
+            throw new EntradaInvalidaException("Limite de acessos temporários ativos.");
+        }
+        Usuario destino = usuarios.buscarPorEmail(email.strip()).filter(u -> Boolean.TRUE.equals(u.getInAtivo()))
+            .filter(u -> !eu.getId().equals(u.getId()))
+            .orElseThrow(() -> new NaoEncontradoException("Conta indisponível para compartilhar."));
+        acessos.values().removeIf(a -> a.camera.equals(idCamera) && a.destinatario.equals(destino.getId()));
+        Acesso acesso = new Acesso(camera, eu, destino, clock.instant().plus(Duration.ofMinutes(minutos)));
+        acessos.put(acesso.id, acesso);
+        return dtoAcesso(acesso, true);
+    }
+
+    @Override
+    public synchronized DrumcamPreviaCameraDto previaCompartilhada(String id) {
+        Long eu = autorizacao.exigir(Modulo.REPERTORIO, Acao.LEITURA).getId();
+        Instant agora = clock.instant();
+        Acesso acesso = acessos.get(id);
+        if (acesso == null || !acesso.destinatario.equals(eu) || !agora.isBefore(acesso.expiraEm)) {
+            throw new NaoEncontradoException("Acesso à câmera indisponível.");
+        }
+        Conexao camera = conexoes.get(acesso.camera);
+        if (camera == null || !camera.suportaPrevia) throw new NaoEncontradoException("Acesso à câmera indisponível.");
+        Instant prazo = agora.plus(PRAZO_PEDIDO);
+        if (prazo.isAfter(acesso.expiraEm)) prazo = acesso.expiraEm;
+        if (!agora.isBefore(camera.pedidoAte)) {
+            camera.jpeg = null;
+            camera.canal.enviar(mapper.createObjectNode().put(TIPO, "pedido-previa-camera").put("ativo", true).toString());
+        }
+        if (prazo.isAfter(camera.pedidoAte)) camera.pedidoAte = prazo;
+        String jpeg = agora.isBefore(camera.quadroEm.plus(PRAZO_QUADRO)) ? camera.jpeg : null;
+        return new DrumcamPreviaCameraDto(jpeg == null ? "" : jpeg);
+    }
+
+    @Override
+    public synchronized void revogarAcessoCamera(String id) {
+        Long eu = autorizacao.exigir(Modulo.REPERTORIO, Acao.ESCRITA).getId();
+        Acesso acesso = acessos.get(id);
+        if (acesso == null || !acesso.dono.equals(eu)) throw new NaoEncontradoException("Acesso à câmera indisponível.");
+        acessos.remove(id);
+        if (acessos.values().stream().noneMatch(a -> a.camera.equals(acesso.camera))) {
+            Conexao camera = conexoes.get(acesso.camera);
+            if (camera != null) pararPrevia(camera);
+        }
+    }
+
+    private DrumcamAcessoCameraDto dtoAcesso(Acesso acesso, boolean enviado) {
+        Conexao camera = conexoes.get(acesso.camera);
+        return new DrumcamAcessoCameraDto(acesso.id, acesso.camera, camera.nome,
+            enviado ? acesso.destinatarioNome : "", acesso.expiraEm, enviado);
+    }
+
+    /** Quadro descartável. O servidor limita a taxa e só mantém a última imagem, durante um pedido autenticado. */
+    private void receberQuadro(Conexao camera, JsonNode m) {
+        if (!camera.suportaPrevia) return;
+        Instant agora = clock.instant();
+        if (!agora.isBefore(camera.pedidoAte)) {
+            pararPrevia(camera);
+            return;
+        }
+        if (agora.isBefore(camera.quadroEm.plusMillis(INTERVALO_QUADRO_MS))) return;
+        String jpeg = m.path("jpeg").asText("");
+        if (!jpeg.startsWith("/9j/") || jpeg.length() > MAX_JPEG || !jpeg.matches("[A-Za-z0-9+/]+={0,2}")) return;
+        camera.jpeg = jpeg;
+        camera.quadroEm = agora;
+    }
+
+    private void pararPrevia(Conexao camera) {
+        if (Instant.MIN.equals(camera.pedidoAte)) return;
+        camera.pedidoAte = Instant.MIN;
+        camera.jpeg = null;
+        camera.canal.enviar(mapper.createObjectNode().put(TIPO, "pedido-previa-camera").put("ativo", false).toString());
     }
 
     private boolean dentroDoLimite(Conexao c) {

@@ -14,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -97,8 +98,8 @@ public class AuthWriteController implements BaseResponse {
 
     @PostMapping("/refresh")
     @Operation(summary = "Renova o token (versão de sessão e limite absoluto desde o login)")
-    public ResponseEntity<ApiResponseBody<LoginResponseDto>> refresh() {
-        return ok(authService.refresh());
+    public ResponseEntity<ApiResponseBody<LoginResponseDto>> refresh(@RequestParam(defaultValue = "false") boolean semInatividade) {
+        return ok(authService.refresh(semInatividade));
     }
 
     @PostMapping("/alterar-senha")

@@ -11,7 +11,10 @@ public interface AuthService {
     LoginResponseDto login(LoginForm form, String ip);
 
     /** Renova o token do usuário atual, respeitando versão da sessão e limite absoluto desde o login. */
-    LoginResponseDto refresh();
+    default LoginResponseDto refresh() { return refresh(false); }
+
+    /** A solicitação de renovação sem atividade é avaliada com as permissões atuais do usuário. */
+    LoginResponseDto refresh(boolean semInatividade);
 
     UsuarioDto me();
 

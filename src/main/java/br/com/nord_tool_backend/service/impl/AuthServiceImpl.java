@@ -184,7 +184,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional(readOnly = true)
-    public LoginResponseDto refresh() {
+    public LoginResponseDto refresh(boolean semInatividade) {
         UsuarioAutenticado atual = autorizacao.exigirAutenticado();
         Usuario usuario = buscarAtivo(atual.getId());
         Instant agora = clock.instant();
@@ -192,7 +192,11 @@ public class AuthServiceImpl implements AuthService {
                 || agora.isAfter(atual.getInicioSessao().plus(jwtService.getDuracaoMaximaSessao()))) {
             throw new NaoAutenticadoException(MSG_SESSAO_ENCERRADA);
         }
-        return responder(usuario, agora, atual.getInicioSessao());
+        Map<Modulo, Acao> permissoes = permissoes(usuario);
+        LoginResponseDto resposta = responder(usuario, agora, atual.getInicioSessao(), permissoes);
+        resposta.setSemInatividade(semInatividade && permissoes
+                .getOrDefault(Modulo.ADMINISTRACAO, Acao.NENHUM).atende(Acao.ADMIN));
+        return resposta;
     }
 
     @Override
@@ -303,7 +307,10 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private LoginResponseDto responder(Usuario usuario, Instant agora, Instant inicioSessao) {
-        Map<Modulo, Acao> permissoes = permissoes(usuario);
+        return responder(usuario, agora, inicioSessao, permissoes(usuario));
+    }
+
+    private LoginResponseDto responder(Usuario usuario, Instant agora, Instant inicioSessao, Map<Modulo, Acao> permissoes) {
         UsuarioAutenticado principal = new UsuarioAutenticado(usuario.getId(), usuario.getNmEmail(), usuario.getCdPerfil(),
                 permissoes, SessaoServiceImpl.versao(usuario), inicioSessao);
         TokenEmitido emitido = jwtService.emitir(principal, agora);
