@@ -10,6 +10,9 @@ public interface BlocoArquivoService {
 
     List<BlocoArquivoDto> listar();
 
+    /** Compartilhamento v2: os compartilhados comigo. */
+    List<BlocoArquivoDto> listarCompartilhados();
+
     BlocoArquivoDto abrir(Long id);
 
     BlocoArquivoDto criar(BlocoArquivoForm form);

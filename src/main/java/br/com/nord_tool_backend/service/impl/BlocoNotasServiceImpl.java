@@ -12,6 +12,7 @@ import br.com.nord_tool_backend.form.BlocoPaginaForm;
 import br.com.nord_tool_backend.repository.BlocoNotasRepository;
 import br.com.nord_tool_backend.repository.CompartilhamentoRepository;
 import br.com.nord_tool_backend.exception.AcessoNegadoException;
+import br.com.nord_tool_backend.service.BlocoVersaoGuardaService;
 import br.com.nord_tool_backend.service.compartilhamento.NivelArquivo;
 import br.com.nord_tool_backend.service.compartilhamento.RecursoCompartilhado;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
@@ -61,6 +62,7 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
     private final ArmazenamentoService armazenamento;
     private final ObjectMapper mapper;
     private final CompartilhamentoRepository compartilhamentos;
+    private final BlocoVersaoGuardaService versoes;
 
     // ---------- cadernos ----------
 
@@ -115,6 +117,7 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
         List<Long> arquivos = repository.arquivosDoCaderno(id);
         // RN-09: excluir o arquivo apaga os compartilhamentos.
         compartilhamentos.removerDoRecurso(RecursoCompartilhado.CADERNO.name(), id);
+        versoes.apagar(BlocoVersaoGuardaService.DOCUMENTO_CADERNO, id);
         repository.excluirCaderno(id, u.getId());
         arquivos.forEach(armazenamento::apagar);
     }
@@ -242,9 +245,29 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
 
     static final int MAX_DOCUMENTO = 2_000_000;
     /** Defesa a mais (o app já limpa o HTML): nada que execute código entra no documento. */
-    static final java.util.regex.Pattern PERIGOSO = java.util.regex.Pattern.compile(
-            "<\\s*(script|iframe|object|embed|link|meta|style|form|input|svg|math)\\b|\\son[a-z]+\\s*=|javascript:|data:text/html",
-            java.util.regex.Pattern.CASE_INSENSITIVE);
+    /** Tags que nunca entram no documento. */
+    static final java.util.regex.Pattern TAG_PROIBIDA = java.util.regex.Pattern.compile(
+            "<\\s*/?\\s*(script|iframe|object|embed|link|meta|style|form|input|svg|math)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+    /** Uma tag inteira, com os atributos entre aspas (um "&gt;" dentro das aspas não fecha a tag). */
+    static final java.util.regex.Pattern TAG = java.util.regex.Pattern.compile("<[a-zA-Z!/][^>\"']*(?:(?:\"[^\"]*\"|'[^']*')[^>\"']*)*>?");
+    /** Dentro de uma tag: evento (onclick=) ou endereço que roda código. */
+    static final java.util.regex.Pattern ATRIBUTO_PERIGOSO = java.util.regex.Pattern.compile(
+            "[\\s\"'/]on[a-z]+\\s*=|javascript:|vbscript:|data:text/html", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Conteúdo perigoso no HTML do documento. Eventos, {@code javascript:} e {@code data:text/html} só contam dentro de
+     * uma tag: no texto (que o navegador já escapa) são palavras comuns, como "modo online = sim", e recusar o
+     * salvamento por elas deixava o texto só na tela (compartilhamento v2).
+     */
+    static boolean perigoso(String html) {
+        if (html == null || html.isEmpty()) return false;
+        if (TAG_PROIBIDA.matcher(html).find()) return true;
+        java.util.regex.Matcher tags = TAG.matcher(html);
+        while (tags.find()) {
+            if (ATRIBUTO_PERIGOSO.matcher(tags.group()).find()) return true;
+        }
+        return false;
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -256,10 +279,15 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public br.com.nord_tool_backend.dto.BlocoDocumentoDto salvarDocumento(Long idCaderno, br.com.nord_tool_backend.form.BlocoDocumentoForm form) {
-        Long dono = acesso(idCaderno, euEditando(), NivelArquivo.EDITAR).dono();
+        UsuarioAutenticado u = euEditando();
+        Long dono = acesso(idCaderno, u, NivelArquivo.EDITAR).dono();
         String html = form.getHtml();
         if (html.length() > MAX_DOCUMENTO) throw new NegocioException("O documento ficou grande demais (até 2 MB de texto).");
-        if (PERIGOSO.matcher(html).find()) throw new EntradaInvalidaException("O documento tem conteúdo que não é permitido");
+        if (perigoso(html)) throw new EntradaInvalidaException("O documento tem conteúdo que não é permitido");
+        // Compartilhamento v2: guarda o texto que vai ser substituído (nada se perde quando alguém salva por cima).
+        repository.documento(idCaderno, dono).filter(atual -> java.util.Objects.equals(atual.getNrVersao(), form.getNrVersao()))
+                .ifPresent(atual -> versoes.antesDeSalvar(BlocoVersaoGuardaService.DOCUMENTO_CADERNO, idCaderno, atual.getNrVersao(),
+                        atual.getHtml(), html, u, VERSOES_DOCUMENTO));
         if (repository.salvarDocumento(idCaderno, dono, html, form.getNrVersao()) == 0) {
             throw new ConflitoException("O documento mudou em outro aparelho. Recarregue para ver a versão mais nova.");
         }
@@ -356,6 +384,9 @@ public class BlocoNotasServiceImpl implements BlocoNotasService {
 
         NivelArquivo nivel() { return nivel; }
     }
+
+    /** Compartilhamento v2: versões anteriores do documento guardadas por caderno. */
+    static final int VERSOES_DOCUMENTO = 40;
 
     static final String MSG_SO_VER = "Você pode ver este caderno, mas não editar. Peça para o dono liberar a edição.";
     static final String MSG_SO_DONO = "Só o dono do caderno pode renomear, excluir ou compartilhar";

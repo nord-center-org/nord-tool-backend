@@ -29,7 +29,7 @@ public class BlocoArquivoRepositoryImpl implements BlocoArquivoRepository {
         this.jdbc = jdbc;
         this.executor = executor;
         this.queries = queries;
-        for (String chave : new String[]{"SPS.BLOCO.ARQUIVOS", "SPS.BLOCO.ARQUIVO", "SPI.BLOCO.ARQUIVO", "SPU.BLOCO.ARQUIVO", "SPD.BLOCO.ARQUIVO"}) {
+        for (String chave : new String[]{"SPS.BLOCO.ARQUIVOS", "SPS.BLOCO.ARQUIVO", "SPI.BLOCO.ARQUIVO", "SPU.BLOCO.ARQUIVO", "SPD.BLOCO.ARQUIVO", "SPS.BLOCO.ARQUIVOS.COMIGO", "SPS.BLOCO.ARQUIVO.DONO"}) {
             queries.get(chave);
         }
     }
@@ -38,6 +38,18 @@ public class BlocoArquivoRepositoryImpl implements BlocoArquivoRepository {
     public List<BlocoArquivoDto> listar(Long idUsuario) {
         return executor.executar("Erro ao listar planilhas e documentos", () ->
                 jdbc.query(queries.get("SPS.BLOCO.ARQUIVOS"), new MapSqlParameterSource("idUsuario", idUsuario), LINHA));
+    }
+
+    @Override
+    public List<BlocoArquivoDto> listarCompartilhados(Long idUsuario) {
+        return executor.executar("Erro ao listar os arquivos compartilhados", () ->
+                jdbc.query(queries.get("SPS.BLOCO.ARQUIVOS.COMIGO"), new MapSqlParameterSource("idUsuario", idUsuario), LINHA));
+    }
+
+    @Override
+    public Optional<Long> dono(Long id) {
+        return executor.executar("Erro ao abrir o arquivo", () ->
+                jdbc.queryForList(queries.get("SPS.BLOCO.ARQUIVO.DONO"), new MapSqlParameterSource("id", id), Long.class).stream().findFirst());
     }
 
     @Override

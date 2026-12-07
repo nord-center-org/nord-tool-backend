@@ -49,6 +49,7 @@ class BlocoNotasServiceImplTest {
     private BlocoNotasServiceImpl service;
     private AutorizacaoService autorizacao;
     private br.com.nord_tool_backend.repository.CompartilhamentoRepository compartilhamentos;
+    private br.com.nord_tool_backend.service.BlocoVersaoGuardaService versoes;
     private final ObjectMapper mapper = new ObjectMapper();
 
     @BeforeEach
@@ -59,7 +60,8 @@ class BlocoNotasServiceImplTest {
         when(autorizacao.exigir(org.mockito.ArgumentMatchers.any(br.com.nord_tool_backend.security.Modulo.class), org.mockito.ArgumentMatchers.any(br.com.nord_tool_backend.security.Acao.class))).thenReturn(new UsuarioAutenticado(EU, "eu@obra.com", "USUARIO",
                 Collections.emptyMap(), 0, java.time.Instant.now()));
         compartilhamentos = mock(br.com.nord_tool_backend.repository.CompartilhamentoRepository.class);
-        service = new BlocoNotasServiceImpl(repository, autorizacao, armazenamento, mapper, compartilhamentos);
+        versoes = mock(br.com.nord_tool_backend.service.BlocoVersaoGuardaService.class);
+        service = new BlocoNotasServiceImpl(repository, autorizacao, armazenamento, mapper, compartilhamentos, versoes);
         when(repository.caderno(1L, EU)).thenReturn(Optional.of(caderno(1L)));
     }
 
@@ -383,6 +385,16 @@ class BlocoNotasServiceImplTest {
         when(repository.salvarDocumento(1L, EU, f.getHtml(), 2)).thenReturn(1);
         service.salvarDocumento(1L, f);
         verify(repository).salvarDocumento(1L, EU, f.getHtml(), 2);
+        // Compartilhamento v2: o texto que estava salvo é guardado antes de ser substituído.
+        verify(versoes).antesDeSalvar(org.mockito.ArgumentMatchers.eq("DOCUMENTO_CADERNO"), org.mockito.ArgumentMatchers.eq(1L),
+                org.mockito.ArgumentMatchers.eq(2), org.mockito.ArgumentMatchers.eq("<p>Oi</p>"), org.mockito.ArgumentMatchers.eq(f.getHtml()),
+                any(), org.mockito.ArgumentMatchers.eq(BlocoNotasServiceImpl.VERSOES_DOCUMENTO));
+        f.setNrVersao(1);
+        when(repository.salvarDocumento(1L, EU, f.getHtml(), 1)).thenReturn(0);
+        assertThrows(ConflitoException.class, () -> service.salvarDocumento(1L, f));
+        // Versão velha: não guarda nada (o salvamento nem acontece).
+        verify(versoes, org.mockito.Mockito.times(1)).antesDeSalvar(any(), any(), anyInt(), any(), any(), any(), anyInt());
+        f.setNrVersao(2);
         when(repository.salvarDocumento(1L, EU, f.getHtml(), 2)).thenReturn(0);
         assertThrows(ConflitoException.class, () -> service.salvarDocumento(1L, f));
     }
@@ -391,7 +403,8 @@ class BlocoNotasServiceImplTest {
     void documentoRecusaCodigoETamanho() {
         br.com.nord_tool_backend.form.BlocoDocumentoForm f = new br.com.nord_tool_backend.form.BlocoDocumentoForm();
         f.setNrVersao(1);
-        for (String ruim : new String[]{"<script>alert(1)</script>", "<img src=x onerror=alert(1)>", "<a href=\"javascript:x\">a</a>", "<IFRAME src=x>", "<svg/onload=1>"}) {
+        for (String ruim : new String[]{"<script>alert(1)</script>", "<img src=x onerror=alert(1)>", "<a href=\"javascript:x\">a</a>", "<IFRAME src=x>", "<svg/onload=1>",
+                "<p title=\"a>b\" onclick=\"x\">a</p>", "<img src=\"x\"onerror=\"y\">", "</script>", "<a href='vbscript:x'>a</a>"}) {
             f.setHtml(ruim);
             assertThrows(EntradaInvalidaException.class, () -> service.salvarDocumento(1L, f), ruim);
         }
@@ -400,6 +413,22 @@ class BlocoNotasServiceImplTest {
         f.setHtml(grande.toString());
         assertThrows(NegocioException.class, () -> service.salvarDocumento(1L, f));
         verify(repository, never()).salvarDocumento(any(), any(), any(), anyInt());
+    }
+
+    @Test
+    void documentoAceitaTextoComumQuePareciaCodigo() {
+        br.com.nord_tool_backend.form.BlocoDocumentoForm f = new br.com.nord_tool_backend.form.BlocoDocumentoForm();
+        f.setNrVersao(1);
+        f.setHtml("<p>VIS-GPT-07: modo online = sempre; onde = obra; o link javascript: não roda; data:text/html é só texto</p>");
+        when(repository.salvarDocumento(1L, EU, f.getHtml(), 1)).thenReturn(1);
+        br.com.nord_tool_backend.dto.BlocoDocumentoDto antigo = new br.com.nord_tool_backend.dto.BlocoDocumentoDto();
+        antigo.setHtml("<p>antes</p>");
+        antigo.setNrVersao(1);
+        when(repository.documento(1L, EU)).thenReturn(Optional.of(antigo));
+        service.salvarDocumento(1L, f);
+        verify(repository).salvarDocumento(1L, EU, f.getHtml(), 1);
+        assertEquals(false, BlocoNotasServiceImpl.perigoso(null));
+        assertEquals(false, BlocoNotasServiceImpl.perigoso(""));
     }
 
     // ---------- v2: PDF original ----------
@@ -555,6 +584,7 @@ class BlocoNotasServiceImplTest {
         when(repository.arquivosDoCaderno(1L)).thenReturn(Collections.emptyList());
         service.excluir(1L);
         verify(compartilhamentos).removerDoRecurso("CADERNO", 1L);
+        verify(versoes).apagar("DOCUMENTO_CADERNO", 1L);
         verify(repository).excluirCaderno(1L, EU);
     }
 

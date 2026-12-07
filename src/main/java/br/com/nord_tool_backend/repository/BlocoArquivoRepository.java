@@ -10,6 +10,12 @@ public interface BlocoArquivoRepository {
 
     List<BlocoArquivoDto> listar(Long idUsuario);
 
+    /** Compartilhamento v2: os de outras pessoas compartilhados com quem pede (sem o conteúdo). */
+    List<BlocoArquivoDto> listarCompartilhados(Long idUsuario);
+
+    /** Compartilhamento v2: o dono, para conferir o acesso de outra pessoa. */
+    Optional<Long> dono(Long id);
+
     /** Com o conteúdo. */
     Optional<BlocoArquivoDto> buscar(Long id, Long idUsuario);
 

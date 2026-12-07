@@ -43,6 +43,7 @@ class CompartilhamentoServiceImplTest {
 
     private CompartilhamentoRepository repository;
     private BlocoNotasRepository cadernos;
+    private br.com.nord_tool_backend.repository.BlocoArquivoRepository arquivos;
     private CronogramaSemanalRepository pessoas;
     private CronogramaEquipeRepository equipes;
     private AutorizacaoService autorizacao;
@@ -55,7 +56,8 @@ class CompartilhamentoServiceImplTest {
         pessoas = mock(CronogramaSemanalRepository.class);
         equipes = mock(CronogramaEquipeRepository.class);
         autorizacao = mock(AutorizacaoService.class);
-        service = new CompartilhamentoServiceImpl(repository, cadernos, pessoas, equipes, autorizacao);
+        arquivos = mock(br.com.nord_tool_backend.repository.BlocoArquivoRepository.class);
+        service = new CompartilhamentoServiceImpl(repository, cadernos, arquivos, pessoas, equipes, autorizacao);
         when(cadernos.donoDoCaderno(CADERNO)).thenReturn(Optional.of(DONO));
         when(repository.nomeDoUsuario(DONO)).thenReturn(Optional.of("Bento Vilar"));
         when(repository.listar("CADERNO", CADERNO)).thenReturn(Collections.emptyList());
@@ -192,5 +194,23 @@ class CompartilhamentoServiceImplTest {
     void cadernoQueNaoExisteEhNaoEncontrado() {
         when(cadernos.donoDoCaderno(99L)).thenReturn(Optional.empty());
         assertThrows(NaoEncontradoException.class, () -> service.acessos("CADERNO", 99L));
+    }
+
+    // ---------- v2: planilhas e documentos ----------
+
+    @Test
+    void donoCompartilhaUmDocumentoDoBloco() {
+        when(arquivos.dono(40L)).thenReturn(Optional.of(DONO));
+        when(repository.nomeDoAlvo("USUARIO", OUTRO)).thenReturn(Optional.of("Nicolas"));
+        when(repository.nivelDoAlvo("ARQUIVO_BLOCO", 40L, "USUARIO", OUTRO)).thenReturn(Optional.empty());
+        service.definir("arquivo_bloco", 40L, form("USUARIO", OUTRO, "EDITAR"));
+        verify(repository).definir("ARQUIVO_BLOCO", 40L, "USUARIO", OUTRO, "EDITAR", DONO);
+        verify(repository).registrarHistorico("ARQUIVO_BLOCO", 40L, "USUARIO", OUTRO, "Nicolas", null, "EDITAR", DONO);
+    }
+
+    @Test
+    void documentoQueNaoExisteEhNaoEncontrado() {
+        when(arquivos.dono(41L)).thenReturn(Optional.empty());
+        assertThrows(NaoEncontradoException.class, () -> service.acessos("ARQUIVO_BLOCO", 41L));
     }
 }
