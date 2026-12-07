@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -23,10 +24,10 @@ public class BlocoArquivoReadController implements BaseResponse {
 
     private final BlocoArquivoService service;
 
-    @Operation(summary = "Minhas planilhas e documentos (sem o conteúdo)")
+    @Operation(summary = "Minhas planilhas e documentos (sem o conteúdo); escopo=comigo lista os compartilhados comigo")
     @GetMapping
-    public ResponseEntity<ApiResponseBody<List<BlocoArquivoDto>>> listar() {
-        return ok(service.listar());
+    public ResponseEntity<ApiResponseBody<List<BlocoArquivoDto>>> listar(@RequestParam(value = "escopo", required = false) String escopo) {
+        return ok("comigo".equalsIgnoreCase(escopo) ? service.listarCompartilhados() : service.listar());
     }
 
     @Operation(summary = "Planilha ou documento com o conteúdo")

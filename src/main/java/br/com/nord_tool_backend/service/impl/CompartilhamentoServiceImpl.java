@@ -8,6 +8,7 @@ import br.com.nord_tool_backend.exception.AcessoNegadoException;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.exception.NaoEncontradoException;
 import br.com.nord_tool_backend.form.ArquivoCompartilhamentoForm;
+import br.com.nord_tool_backend.repository.BlocoArquivoRepository;
 import br.com.nord_tool_backend.repository.BlocoNotasRepository;
 import br.com.nord_tool_backend.repository.CompartilhamentoRepository;
 import br.com.nord_tool_backend.repository.CronogramaEquipeRepository;
@@ -40,6 +41,7 @@ public class CompartilhamentoServiceImpl implements CompartilhamentoService {
 
     private final CompartilhamentoRepository repository;
     private final BlocoNotasRepository cadernos;
+    private final BlocoArquivoRepository arquivos;
     private final CronogramaSemanalRepository pessoas;
     private final CronogramaEquipeRepository equipes;
     private final AutorizacaoService autorizacao;
@@ -130,7 +132,7 @@ public class CompartilhamentoServiceImpl implements CompartilhamentoService {
         if (r == RecursoCompartilhado.CADERNO) {
             return cadernos.donoDoCaderno(id).orElseThrow(() -> new NaoEncontradoException(MSG_NAO_ENCONTRADO));
         }
-        throw new NaoEncontradoException(MSG_NAO_ENCONTRADO);
+        return arquivos.dono(id).orElseThrow(() -> new NaoEncontradoException(MSG_NAO_ENCONTRADO));
     }
 
     private Optional<NivelArquivo> nivel(RecursoCompartilhado r, Long id, Long dono, UsuarioAutenticado u) {

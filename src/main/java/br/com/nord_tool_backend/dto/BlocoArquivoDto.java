@@ -20,6 +20,11 @@ public class BlocoArquivoDto {
     /** Acadêmico (FUNC-17): matéria a que pertence (só na lista). */
     private Long idMateria;
     private String nmMateria;
+    /** Compartilhamento v2: true quando é de quem pede; senão, de quem é e o nível (VER ou EDITAR). */
+    private Boolean flProprio;
+    private String nmDono;
+    /** DONO, EDITAR ou VER. */
+    private String cdNivel;
     /** JSON das abas (planilha) ou HTML (documento); só com o arquivo aberto. */
     private String conteudo;
 }
