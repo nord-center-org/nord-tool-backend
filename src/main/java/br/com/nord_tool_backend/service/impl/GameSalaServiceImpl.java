@@ -260,7 +260,8 @@ public class GameSalaServiceImpl implements GameSalaService {
     private GameSalaDto entrarPorTipo(String codigo, boolean ehSnes) {
         Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
         Sala sala = sala(codigo);
-        if ((sala.snes != null) != ehSnes) throw new NaoEncontradoException("Sala não encontrada para esse modo.");
+        boolean salaSnes = sala.snes != null;
+        if (salaSnes != ehSnes) throw new NaoEncontradoException("Sala não encontrada para esse modo.");
         Integer minha = sala.vagas.entrySet().stream().filter(e -> eu.equals(e.getValue().idUsuario)).map(Map.Entry::getKey).findFirst().orElse(null);
         if (ehSnes && minha != null && minha > 0 && minha < VAGAS_SNES && sala.snes.emPartida()) {
             throw new ConflitoException("Você já está jogando nesta sala em outro aparelho.");
