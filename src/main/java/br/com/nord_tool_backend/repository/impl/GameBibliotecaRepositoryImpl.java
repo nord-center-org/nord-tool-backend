@@ -70,6 +70,11 @@ public class GameBibliotecaRepositoryImpl implements GameBibliotecaRepository {
                 new MapSqlParameterSource(ID, id).addValue("capa", bytes), (rs, row) -> ler(rs)).stream().findFirst());
     }
 
+    @Override public Optional<GameCartuchoDto> renomear(UUID id, String titulo) {
+        return executor.executar(CONTEXTO, () -> jdbc.query(queries.get("SPU.GAME.BIBLIOTECA.NOME"),
+                new MapSqlParameterSource(ID, id).addValue("titulo", titulo), (rs, row) -> ler(rs)).stream().findFirst());
+    }
+
     @Override public boolean remover(UUID id) {
         return executor.executar(CONTEXTO, () -> jdbc.update(queries.get("SPD.GAME.BIBLIOTECA.REMOVER"),
                 new MapSqlParameterSource(ID, id)) > 0);

@@ -15,4 +15,6 @@ public interface GameBibliotecaRepository {
     Optional<byte[]> capa(UUID id);
     Optional<GameCartuchoDto> trocarCapa(UUID id, byte[] bytes);
     boolean remover(UUID id);
+
+    Optional<GameCartuchoDto> renomear(UUID id, String titulo);
 }
