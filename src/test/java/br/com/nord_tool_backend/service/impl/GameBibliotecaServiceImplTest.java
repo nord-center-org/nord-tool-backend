@@ -75,6 +75,20 @@ class GameBibliotecaServiceImplTest {
     }
 
     @Test
+    void somenteAdminRenomeiaSemAlterarConteudo() {
+        GameCartuchoDto atualizado = new GameCartuchoDto(id, "Aventura Dourada.sfc", 32768, "x", Instant.EPOCH, 0);
+        when(repositorio.renomear(id, "Aventura Dourada")).thenReturn(Optional.of(atualizado));
+        assertEquals(atualizado, servico.renomear(id, " Aventura Dourada.smc "));
+        verify(repositorio).renomear(id, "Aventura Dourada");
+        assertThrows(EntradaInvalidaException.class, () -> servico.renomear(id, "../jogo"));
+        assertThrows(EntradaInvalidaException.class, () -> servico.renomear(id, " "));
+        assertThrows(NaoEncontradoException.class, () -> servico.renomear(UUID.randomUUID(), "Outro"));
+        when(autorizacao.exigir(Modulo.GAMES, Acao.ADMIN)).thenThrow(new AcessoNegadoException("Sem acesso."));
+        assertThrows(AcessoNegadoException.class, () -> servico.renomear(id, "Negado"));
+        verify(repositorio, never()).renomear(id, "Negado");
+    }
+
+    @Test
     void exigeConfirmacaoAntesDaPublicacao() {
         assertThrows(EntradaInvalidaException.class, () -> servico.salvar("jogo.sfc", cartucho(0), false));
         verifyNoInteractions(repositorio);

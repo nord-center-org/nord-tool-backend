@@ -60,6 +60,11 @@ public class GameBibliotecaRepositoryImpl implements GameBibliotecaRepository {
                 params, (rs, linha) -> ler(rs)));
     }
 
+    @Override public Optional<String> hashDoCartucho(UUID id) {
+        return executor.executar(CONTEXTO, () -> jdbc.query(queries.get("SPS.GAME.BIBLIOTECA.HASH_ID"),
+                new MapSqlParameterSource(ID, id), (rs, row) -> rs.getString("cd_sha256")).stream().findFirst());
+    }
+
     @Override public Optional<byte[]> capa(UUID id) {
         return executor.executar(CONTEXTO, () -> jdbc.query(queries.get("SPS.GAME.BIBLIOTECA.CAPA"),
                 new MapSqlParameterSource(ID, id), (rs, row) -> rs.getBytes("bin_capa")).stream().findFirst());
@@ -68,6 +73,11 @@ public class GameBibliotecaRepositoryImpl implements GameBibliotecaRepository {
     @Override public Optional<GameCartuchoDto> trocarCapa(UUID id, byte[] bytes) {
         return executor.executar(CONTEXTO, () -> jdbc.query(queries.get("SPU.GAME.BIBLIOTECA.CAPA"),
                 new MapSqlParameterSource(ID, id).addValue("capa", bytes), (rs, row) -> ler(rs)).stream().findFirst());
+    }
+
+    @Override public Optional<GameCartuchoDto> renomear(UUID id, String titulo) {
+        return executor.executar(CONTEXTO, () -> jdbc.query(queries.get("SPU.GAME.BIBLIOTECA.NOME"),
+                new MapSqlParameterSource(ID, id).addValue("titulo", titulo), (rs, row) -> ler(rs)).stream().findFirst());
     }
 
     @Override public boolean remover(UUID id) {

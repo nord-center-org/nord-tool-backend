@@ -13,4 +13,6 @@ public interface GameBibliotecaService {
     byte[] capa(UUID id);
     GameCartuchoDto trocarCapa(UUID id, byte[] bytes);
     void remover(UUID id);
+
+    GameCartuchoDto renomear(UUID id, String nome);
 }

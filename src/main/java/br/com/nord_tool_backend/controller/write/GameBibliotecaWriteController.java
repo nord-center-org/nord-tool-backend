@@ -5,6 +5,10 @@ import br.com.nord_tool_backend.controller.response.BaseResponse;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.service.GameBibliotecaService;
 import br.com.nord_tool_backend.dto.GameCartuchoDto;
+import br.com.nord_tool_backend.form.GameNomeCatalogoForm;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import javax.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -36,6 +40,12 @@ public class GameBibliotecaWriteController implements BaseResponse {
             return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                     .body(ok(service.salvar(arquivo.getOriginalFilename(), arquivo.getBytes(), distribuicaoConfirmada)).getBody());
         } catch (IOException e) { throw new EntradaInvalidaException("Não foi possível ler o cartucho.", e); }
+    }
+
+    @PatchMapping("/{id}/nome")
+    public ResponseEntity<ApiResponseBody<GameCartuchoDto>> renomear(@PathVariable UUID id,
+                                                                    @Valid @RequestBody GameNomeCatalogoForm form) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.renomear(id, form.getNome())).getBody());
     }
 
     @DeleteMapping("/{id}")

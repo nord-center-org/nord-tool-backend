@@ -1,10 +1,9 @@
 package br.com.nord_tool_backend.dto;
 
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-@Data @AllArgsConstructor @NoArgsConstructor
+@Data @NoArgsConstructor
 public class LoginResponseDto {
     private String token;
     /** Instante de expiração do token (ISO-8601, UTC). */
@@ -14,4 +13,14 @@ public class LoginResponseDto {
     /** Fim absoluto da sessão (ISO-8601, UTC): depois disso só com novo login. */
     private String sessaoExpiraEm;
     private UsuarioDto usuario;
+    /** Preferência da aba, confirmada somente para o administrador atual. */
+    private boolean semInatividade;
+
+    public LoginResponseDto(String token, String expiraEm, long inatividadeMinutos, String sessaoExpiraEm, UsuarioDto usuario) {
+        this.token = token;
+        this.expiraEm = expiraEm;
+        this.inatividadeMinutos = inatividadeMinutos;
+        this.sessaoExpiraEm = sessaoExpiraEm;
+        this.usuario = usuario;
+    }
 }

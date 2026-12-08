@@ -92,6 +92,19 @@ public class GameBibliotecaServiceImpl implements GameBibliotecaService {
         return repository.trocarCapa(id, capa).orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADO));
     }
 
+    @Override
+    @Transactional
+    public GameCartuchoDto renomear(UUID id, String nome) {
+        autorizacao.exigir(Modulo.GAMES, Acao.ADMIN);
+        final String titulo;
+        try {
+            titulo = GameTituloCatalogoValidador.validar(nome, "sfc|smc");
+        } catch (IllegalArgumentException e) {
+            throw new EntradaInvalidaException(e.getMessage());
+        }
+        return repository.renomear(id, titulo).orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADO));
+    }
+
     private static byte[] normalizarCapa(byte[] bytes) {
         if (bytes == null || bytes.length < 3 || bytes.length > TAMANHO_MAXIMO_CAPA
                 || bytes[0] != (byte) 0xff || bytes[1] != (byte) 0xd8 || bytes[2] != (byte) 0xff) {

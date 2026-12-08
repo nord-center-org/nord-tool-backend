@@ -1,7 +1,12 @@
 package br.com.nord_tool_backend.service.impl;
 
+import br.com.nord_tool_backend.domain.Usuario;
+import br.com.nord_tool_backend.dto.DrumcamAcessoCameraDto;
 import br.com.nord_tool_backend.dto.DrumcamBilheteDto;
+import br.com.nord_tool_backend.exception.AcessoNegadoException;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
+import br.com.nord_tool_backend.exception.NaoEncontradoException;
+import br.com.nord_tool_backend.repository.UsuarioRepository;
 import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
@@ -21,6 +26,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -86,14 +92,20 @@ class DrumcamServiceImplTest {
     private Relogio relogio;
     private DrumcamServiceImpl service;
     private long usuarioAtual = 1L;
+    private AutorizacaoService autorizacao;
+    private UsuarioRepository usuarios;
+    private static final String JPEG = "/9j/AA==";
 
     @BeforeEach
     void setUp() {
-        AutorizacaoService autorizacao = mock(AutorizacaoService.class);
+        autorizacao = mock(AutorizacaoService.class);
+        usuarios = mock(UsuarioRepository.class);
         when(autorizacao.exigir(Modulo.REPERTORIO, Acao.LEITURA)).thenAnswer(i -> new UsuarioAutenticado(usuarioAtual, "u@obra.com", "USUARIO",
             Collections.emptyMap(), 0, Instant.now()));
+        when(autorizacao.exigir(Modulo.REPERTORIO, Acao.ESCRITA)).thenAnswer(i -> new UsuarioAutenticado(usuarioAtual, "u@obra.com", "USUARIO",
+            Collections.emptyMap(), 0, Instant.now()));
         relogio = new Relogio();
-        service = new DrumcamServiceImpl(autorizacao, mapper, relogio, new SecureRandom(), DrumcamServiceImpl.chave("", "segredo-jwt-de-teste"));
+        service = new DrumcamServiceImpl(autorizacao, usuarios, mapper, relogio, new SecureRandom(), DrumcamServiceImpl.chave("", "segredo-jwt-de-teste"));
     }
 
     private Canal conectar(long usuario, String papel, String nome, String id) {
@@ -106,6 +118,108 @@ class DrumcamServiceImplTest {
 
     private JsonNode ultima(Canal c) throws Exception {
         return mapper.readTree(c.recebidas.get(c.recebidas.size() - 1));
+    }
+
+    private Canal cameraTemporaria() {
+        Canal camera = conectar(1L, "camera", "Palco", "cam1");
+        service.receber(camera, "{\"t\":\"info\",\"tipo\":\"aovivo\",\"previaTemporaria\":true}");
+        return camera;
+    }
+
+    private Usuario destinatario(long id, boolean ativo) {
+        Usuario usuario = new Usuario();
+        usuario.setId(id);
+        usuario.setInAtivo(ativo);
+        usuario.setNmNome("Músico");
+        return usuario;
+    }
+
+    private DrumcamAcessoCameraDto liberar() {
+        usuarioAtual = 1L;
+        when(usuarios.buscarPorEmail("musico@obra.com")).thenReturn(Optional.of(destinatario(2L, true)));
+        return service.liberarCamera("cam1", "musico@obra.com", 15);
+    }
+
+    @Test
+    void previaLimitadaACameraDestinatarioEPrazoSemAcessoAosControles() throws Exception {
+        Canal camera = cameraTemporaria();
+        DrumcamAcessoCameraDto convite = liberar();
+        assertTrue(convite.isEnviado());
+        assertEquals("Músico", convite.getConta());
+        assertEquals("Palco", convite.getNomeCamera());
+        assertEquals(relogio.instant().plusSeconds(900), convite.getExpiraEm());
+
+        Canal estranho = conectar(3L, "controle", "Painel", "c3");
+        assertEquals(0, ultima(estranho).path("lista").size());
+        assertTrue(service.listarAcessos().isEmpty());
+        assertThrows(NaoEncontradoException.class, () -> service.previaCompartilhada(convite.getId()));
+        assertThrows(NaoEncontradoException.class, () -> service.revogarAcessoCamera(convite.getId()));
+
+        Canal convidado = conectar(2L, "controle", "Painel", "c2");
+        assertEquals(0, ultima(convidado).path("lista").size());
+        DrumcamAcessoCameraDto recebido = service.listarAcessos().get(0);
+        assertFalse(recebido.isEnviado());
+        assertEquals("", recebido.getConta());
+        assertEquals("", service.previaCompartilhada(convite.getId()).getJpeg());
+        assertEquals("pedido-previa-camera", ultima(camera).path("t").asText());
+        assertTrue(ultima(camera).path("ativo").asBoolean());
+
+        int mensagens = camera.recebidas.size();
+        service.receber(convidado, "{\"t\":\"sinal\",\"camera\":\"cam1\",\"dados\":{\"tipo\":\"ver\"}}");
+        service.receber(convidado, "{\"t\":\"req\",\"camera\":\"cam1\",\"id\":\"1\",\"c\":\"/api/gravar\"}");
+        assertEquals(mensagens, camera.recebidas.size());
+        assertEquals(503, ultima(convidado).path("s").asInt());
+
+        service.receber(camera, "{\"t\":\"previa-camera\",\"jpeg\":\"/9j/<html>\"}");
+        assertEquals("", service.previaCompartilhada(convite.getId()).getJpeg());
+        service.receber(camera, "{\"t\":\"previa-camera\",\"jpeg\":\"" + JPEG + "\"}");
+        assertEquals(JPEG, service.previaCompartilhada(convite.getId()).getJpeg());
+
+        relogio.andar(Duration.ofMinutes(15));
+        assertThrows(NaoEncontradoException.class, () -> service.previaCompartilhada(convite.getId()));
+        assertTrue(service.listarAcessos().isEmpty());
+        assertFalse(ultima(camera).path("ativo").asBoolean());
+    }
+
+    @Test
+    void revokeBloqueiaNovosQuadrosMesmoAposIniciarEConviteNaoSobreviveARedesconexao() throws Exception {
+        Canal camera = cameraTemporaria();
+        DrumcamAcessoCameraDto convite = liberar();
+        usuarioAtual = 2L;
+        service.previaCompartilhada(convite.getId());
+        service.receber(camera, "{\"t\":\"previa-camera\",\"jpeg\":\"" + JPEG + "\"}");
+        usuarioAtual = 1L;
+        service.revogarAcessoCamera(convite.getId());
+        assertFalse(ultima(camera).path("ativo").asBoolean());
+        usuarioAtual = 2L;
+        service.receber(camera, "{\"t\":\"previa-camera\",\"jpeg\":\"" + JPEG + "\"}");
+        assertThrows(NaoEncontradoException.class, () -> service.previaCompartilhada(convite.getId()));
+
+        DrumcamAcessoCameraDto anterior = liberar();
+        DrumcamAcessoCameraDto novo = liberar();
+        assertNotEquals(anterior.getId(), novo.getId());
+        usuarioAtual = 2L;
+        assertThrows(NaoEncontradoException.class, () -> service.previaCompartilhada(anterior.getId()));
+        service.desconectar(camera);
+        cameraTemporaria();
+        usuarioAtual = 2L;
+        assertThrows(NaoEncontradoException.class, () -> service.previaCompartilhada(novo.getId()));
+    }
+
+    @Test
+    void exigeAcessoAoModuloDonoDaCameraContaAtivaEPrazoPermitido() {
+        cameraTemporaria();
+        assertThrows(EntradaInvalidaException.class, () -> service.liberarCamera("cam1", "musico@obra.com", 1));
+        assertThrows(EntradaInvalidaException.class, () -> service.liberarCamera("cam1", "", 15));
+        assertThrows(NaoEncontradoException.class, () -> service.liberarCamera("cam1", "desconhecido@obra.com", 15));
+        when(usuarios.buscarPorEmail("musico@obra.com")).thenReturn(Optional.of(destinatario(2L, false)));
+        assertThrows(NaoEncontradoException.class, () -> service.liberarCamera("cam1", "musico@obra.com", 15));
+        usuarioAtual = 3L;
+        assertThrows(NaoEncontradoException.class, () -> service.liberarCamera("cam1", "musico@obra.com", 15));
+        when(autorizacao.exigir(Modulo.REPERTORIO, Acao.ESCRITA)).thenThrow(new AcessoNegadoException("Sem acesso"));
+        assertThrows(AcessoNegadoException.class, this::liberar);
+        when(autorizacao.exigir(Modulo.REPERTORIO, Acao.LEITURA)).thenThrow(new AcessoNegadoException("Sem acesso"));
+        assertThrows(AcessoNegadoException.class, service::listarAcessos);
     }
 
     @Test

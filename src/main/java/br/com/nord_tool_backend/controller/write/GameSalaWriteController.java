@@ -3,11 +3,18 @@ package br.com.nord_tool_backend.controller.write;
 import br.com.nord_tool_backend.controller.response.ApiResponseBody;
 import br.com.nord_tool_backend.controller.response.BaseResponse;
 import br.com.nord_tool_backend.dto.GameSalaDto;
+import br.com.nord_tool_backend.dto.GameSalaSnesResumoDto;
+import java.util.List;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import br.com.nord_tool_backend.form.GameSalaForm;
 import br.com.nord_tool_backend.service.GameSalaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -35,5 +42,26 @@ public class GameSalaWriteController implements BaseResponse {
     @PostMapping("/{codigo}/entrar")
     public ResponseEntity<ApiResponseBody<GameSalaDto>> entrar(@PathVariable String codigo) {
         return ok(service.entrar(codigo));
+    }
+    @GetMapping("/snes")
+    public ResponseEntity<ApiResponseBody<List<GameSalaSnesResumoDto>>> salasSnes() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.salasSnes()).getBody());
+    }
+
+    @GetMapping("/snes/{codigo}/quadros")
+    public ResponseEntity<ApiResponseBody<ObjectNode>> quadrosSnes(@PathVariable String codigo,
+                                                                   @RequestParam(defaultValue = "0") int desde) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.quadrosSnes(codigo, desde)).getBody());
+    }
+
+    @DeleteMapping("/snes/{codigo}")
+    public ResponseEntity<ApiResponseBody<Void>> fecharSnes(@PathVariable String codigo) {
+        service.fecharSnes(codigo);
+        return noContent();
+    }
+
+    @PostMapping("/snes/{codigo}/entrar")
+    public ResponseEntity<ApiResponseBody<GameSalaDto>> entrarSnes(@PathVariable String codigo) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.entrarSnes(codigo)).getBody());
     }
 }
