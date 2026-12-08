@@ -2,10 +2,13 @@ package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.dto.AvatarDto;
 import br.com.nord_tool_backend.dto.GameSalaDto;
+import br.com.nord_tool_backend.dto.GameSalaSnesResumoDto;
+import br.com.nord_tool_backend.exception.AcessoNegadoException;
 import br.com.nord_tool_backend.exception.ConflitoException;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.exception.NaoEncontradoException;
 import br.com.nord_tool_backend.repository.AvatarRepository;
+import br.com.nord_tool_backend.repository.GameBibliotecaRepository;
 import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.service.AutorizacaoService;
@@ -18,6 +21,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -27,12 +31,15 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Salas do multiplayer dos Games: a tela grande hospeda (vaga 0) e roda o jogo; até 7 celulares entram pelo código
@@ -58,6 +65,10 @@ public class GameSalaServiceImpl implements GameSalaService {
     static final String ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     static final int TAMANHO_CODIGO = 4;
     private static final Pattern JOGO = Pattern.compile("^[a-z0-9-]{1,40}$");
+    private static final String PREFIXO_SNES = "sn-";
+    private static final int MAX_ESPECTADORES_SNES = 12;
+    private static final int VAGAS_SNES = GameSalaSnesProtocolo.VAGAS;
+    private static final int MAX_MENSAGEM_SNES = 1024;
     private static final Pattern CODIGO = Pattern.compile("^[A-Z0-9]{4}$");
     private static final String TIPO = "t";
     private static final String DADOS = "d";
@@ -68,6 +79,7 @@ public class GameSalaServiceImpl implements GameSalaService {
         private final String nome;
         private final String avatar;
         private CanalSala canal;
+        private Instant reservaAte;
         private long janela;
         private int mensagens;
 
@@ -84,11 +96,13 @@ public class GameSalaServiceImpl implements GameSalaService {
         private final Instant criadaEm;
         private final Map<Integer, Vaga> vagas = new TreeMap<>();
         private Instant ultimaAtividade;
+        private final GameSalaSnesProtocolo snes;
 
-        private Sala(String codigo, String jogo, Instant agora) {
+        private Sala(String codigo, String jogo, Instant agora, GameSalaSnesProtocolo snes) {
             this.codigo = codigo;
             this.jogo = jogo;
             this.criadaEm = agora;
+            this.snes = snes;
             this.ultimaAtividade = agora;
         }
 
@@ -127,30 +141,58 @@ public class GameSalaServiceImpl implements GameSalaService {
     private final ObjectMapper mapper;
     private final Clock clock;
     private final SecureRandom aleatorio;
+    private final GameBibliotecaRepository biblioteca;
+    private final boolean snesOnline;
 
     @Autowired
-    public GameSalaServiceImpl(AutorizacaoService autorizacao, AvatarRepository avatares, ObjectMapper mapper, Clock clock) {
-        this(autorizacao, avatares, mapper, clock, new SecureRandom());
+    public GameSalaServiceImpl(AutorizacaoService autorizacao, AvatarRepository avatares, ObjectMapper mapper, Clock clock,
+                               GameBibliotecaRepository biblioteca, @Value("${nord-tool.games.snes-online:true}") boolean snesOnline) {
+        this(autorizacao, avatares, mapper, clock, new SecureRandom(), biblioteca, snesOnline);
     }
 
-    GameSalaServiceImpl(AutorizacaoService autorizacao, AvatarRepository avatares, ObjectMapper mapper, Clock clock, SecureRandom aleatorio) {
+    GameSalaServiceImpl(AutorizacaoService autorizacao, AvatarRepository avatares, ObjectMapper mapper, Clock clock,
+                        SecureRandom aleatorio, GameBibliotecaRepository biblioteca, boolean snesOnline) {
         this.autorizacao = autorizacao;
         this.avatares = avatares;
         this.mapper = mapper;
         this.clock = clock;
         this.aleatorio = aleatorio;
+        this.biblioteca = biblioteca;
+        this.snesOnline = snesOnline;
+    }
+
+    private GameSalaSnesProtocolo jogoSnes(String jogo) {
+        if (!jogo.startsWith(PREFIXO_SNES)) return null;
+        if (!snesOnline) throw new EntradaInvalidaException("Partidas online de SNES estão indisponíveis.");
+        String texto = jogo.substring(PREFIXO_SNES.length());
+        UUID id;
+        try { id = UUID.fromString(texto); }
+        catch (IllegalArgumentException e) { throw new EntradaInvalidaException("Cartucho inválido.", e); }
+        if (!id.toString().equals(texto)) throw new EntradaInvalidaException("Cartucho inválido.");
+        return new GameSalaSnesProtocolo(biblioteca.hashDoCartucho(id)
+                .orElseThrow(() -> new NaoEncontradoException("Cartucho não publicado no catálogo.")));
     }
 
     @Override
     public synchronized GameSalaDto criar(String jogo) {
         Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
         if (jogo == null || !JOGO.matcher(jogo).matches()) throw new EntradaInvalidaException("Jogo inválido");
+        removerExpirados(clock.instant());
+        if (jogo.startsWith(PREFIXO_SNES)) {
+            for (Sala existente : salas.values()) {
+                if (existente.snes != null && eu.equals(existente.anfitriao().idUsuario)) {
+                    if (existente.jogo.equals(jogo)) return ingresso(existente, 0);
+                    throw new ConflitoException("Encerre sua outra sala de SNES antes de abrir uma nova.");
+                }
+            }
+        }
+        GameSalaSnesProtocolo snes = jogoSnes(jogo);
         // Uma sala hospedada por pessoa: abrir outra fecha a anterior.
         new ArrayList<>(salas.values()).stream()
-                .filter(s -> s.anfitriao() != null && eu.equals(s.anfitriao().idUsuario))
+                .filter(s -> s.snes == null && s.anfitriao() != null && eu.equals(s.anfitriao().idUsuario))
                 .forEach(s -> fecharSala(s, "Quem hospeda abriu outra sala"));
         if (salas.size() >= MAX_SALAS) throw new ConflitoException("Muitas salas abertas agora. Tente de novo em instantes.");
-        Sala sala = new Sala(novoCodigo(), jogo, clock.instant());
+        Sala sala = new Sala(novoCodigo(), jogo, clock.instant(), snes);
         sala.vagas.put(0, pessoa(eu));
         salas.put(sala.codigo, sala);
         return ingresso(sala, 0);
@@ -158,16 +200,82 @@ public class GameSalaServiceImpl implements GameSalaService {
 
     @Override
     public synchronized GameSalaDto entrar(String codigo) {
+        return entrarPorTipo(codigo, false);
+    }
+
+    @Override
+    public synchronized GameSalaDto entrarSnes(String codigo) {
+        return entrarPorTipo(codigo, true);
+    }
+
+    @Override
+    public synchronized List<GameSalaSnesResumoDto> salasSnes() {
+        autorizacao.exigir(Modulo.GAMES, Acao.LEITURA);
+        removerExpirados(clock.instant());
+        return salas.values().stream().filter(s -> s.snes != null)
+                .sorted(Comparator.comparing((Sala s) -> s.criadaEm).reversed().thenComparing(s -> s.codigo))
+                .map(this::resumirSnes).collect(Collectors.toList());
+    }
+
+    private GameSalaSnesResumoDto resumirSnes(Sala sala) {
+        List<String> nomes = new ArrayList<>();
+        int espectadores = 0;
+        for (Map.Entry<Integer, Vaga> entrada : sala.vagas.entrySet()) {
+            if (entrada.getValue().canal == null) continue;
+            if (entrada.getKey() < VAGAS_SNES) nomes.add(nomePublico(entrada.getValue()));
+            else espectadores++;
+        }
+        return new GameSalaSnesResumoDto(sala.codigo, sala.jogo, nomes.size(), espectadores,
+                sala.anfitriao().canal != null, sala.snes.emPartida(), nomePublico(sala.anfitriao()),
+                VAGAS_SNES, nomes);
+    }
+
+    private static String nomePublico(Vaga pessoa) {
+        String nome = pessoa.nome.strip();
+        if (nome.isEmpty() || nome.contains("@")) return "Jogador";
+        return nome.substring(0, Math.min(nome.length(), 80));
+    }
+
+    @Override
+    public synchronized ObjectNode quadrosSnes(String codigo, int desde) {
+        Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
+        if (desde < 0) throw new EntradaInvalidaException("Quadro inválido.");
+        Sala sala = sala(codigo);
+        if (sala.snes == null) throw new NaoEncontradoException("Sala de SNES não encontrada.");
+        boolean espectador = sala.vagas.entrySet().stream().anyMatch(v -> v.getKey() >= VAGAS_SNES
+                && v.getValue().canal != null && eu.equals(v.getValue().idUsuario));
+        if (!espectador) throw new AcessoNegadoException("Entre como espectador para receber os quadros.");
+        return sala.snes.replay(desde, mapper);
+    }
+
+    @Override
+    public synchronized void fecharSnes(String codigo) {
         Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
         Sala sala = sala(codigo);
+        if (sala.snes == null) throw new NaoEncontradoException("Sala de SNES não encontrada.");
+        if (!eu.equals(sala.anfitriao().idUsuario)) throw new AcessoNegadoException("Só quem hospeda pode encerrar a sala.");
+        fecharSala(sala, "Quem hospeda encerrou a partida de SNES.");
+    }
+
+    private GameSalaDto entrarPorTipo(String codigo, boolean ehSnes) {
+        Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
+        Sala sala = sala(codigo);
+        boolean salaSnes = sala.snes != null;
+        if (salaSnes != ehSnes) throw new NaoEncontradoException("Sala não encontrada para esse modo.");
         Integer minha = sala.vagas.entrySet().stream().filter(e -> eu.equals(e.getValue().idUsuario)).map(Map.Entry::getKey).findFirst().orElse(null);
+        if (ehSnes && minha != null && minha > 0 && minha < VAGAS_SNES && sala.snes.emPartida()) {
+            throw new ConflitoException("Você já está jogando nesta sala em outro aparelho.");
+        }
         if (minha == null) {
-            for (int v = 1; v < MAX_VAGAS && minha == null; v++) {
+            int limite = sala.snes == null ? MAX_VAGAS : VAGAS_SNES + MAX_ESPECTADORES_SNES;
+            int primeira = ehSnes && sala.snes.emPartida() ? VAGAS_SNES : 1;
+            for (int v = primeira; v < limite && minha == null; v++) {
                 if (!sala.vagas.containsKey(v)) minha = v;
             }
-            if (minha == null) throw new ConflitoException("Sala cheia: já tem " + MAX_VAGAS + " jogadores");
+            if (minha == null) throw new ConflitoException(sala.snes == null
+                    ? "Sala cheia: já tem " + limite + " jogadores" : "A sala atingiu o limite de espectadores.");
             sala.vagas.put(minha, pessoa(eu));
-            sala.ultimaAtividade = clock.instant();
+            if (!ehSnes) sala.ultimaAtividade = clock.instant();
             enviarJogadores(sala);
         }
         return ingresso(sala, minha);
@@ -178,21 +286,30 @@ public class GameSalaServiceImpl implements GameSalaService {
         Bilhete b = bilhete == null ? null : bilhetes.remove(bilhete);
         Sala sala = b == null ? null : salas.get(b.codigo);
         Vaga vaga = sala == null ? null : sala.vagas.get(b.vaga);
-        if (vaga == null || clock.instant().isAfter(b.expiraEm)) {
+        if (vaga == null || !clock.instant().isBefore(b.expiraEm) || sala.snes != null && expirouVazia(sala, clock.instant())) {
             canal.fechar("Bilhete inválido ou vencido");
             return;
         }
         if (vaga.canal != null) {
-            ligacoes.remove(vaga.canal.id());
-            vaga.canal.fechar("Conectado em outro aparelho");
+            CanalSala anterior = vaga.canal;
+            ligacoes.remove(anterior.id());
+            vaga.canal = null;
+            anterior.fechar("Conectado em outro aparelho");
+            if (sala.snes != null && b.vaga == 0) pausarSnes(sala);
+            else if (sala.snes != null && b.vaga < VAGAS_SNES) sala.snes.soltar(b.vaga);
         }
         vaga.canal = canal;
+        vaga.reservaAte = null;
         ligacoes.put(canal.id(), new Ligacao(sala.codigo, b.vaga));
         sala.ultimaAtividade = clock.instant();
         ObjectNode boasVindas = mapper.createObjectNode().put(TIPO, "sala").put("codigo", sala.codigo).put("jogo", sala.jogo)
-                .put(VAGA, b.vaga).put("anfitriao", b.vaga == 0);
+                .put(VAGA, b.vaga).put("anfitriao", b.vaga == 0)
+                .put("espectador", sala.snes != null && b.vaga >= VAGAS_SNES);
         boasVindas.set("jogadores", jogadores(sala));
         canal.enviar(boasVindas.toString());
+        if (sala.snes != null && b.vaga >= VAGAS_SNES && sala.snes.emPartida()) {
+            canal.enviar(sala.snes.inicio(mapper).toString());
+        }
         enviarJogadores(sala);
     }
 
@@ -203,11 +320,12 @@ public class GameSalaServiceImpl implements GameSalaService {
         Vaga vaga = sala == null ? null : sala.vagas.get(l.vaga);
         if (vaga == null || mensagem == null) return;
         boolean daTela = l.vaga == 0;
-        if (mensagem.length() > (daTela ? MAX_MENSAGEM_TELA : MAX_MENSAGEM)) {
+        int tamanhoMaximo = sala.snes == null ? (daTela ? MAX_MENSAGEM_TELA : MAX_MENSAGEM) : MAX_MENSAGEM_SNES;
+        if (mensagem.length() > tamanhoMaximo) {
             canal.enviar(erro("Mensagem grande demais"));
             return;
         }
-        if (!dentroDoLimite(vaga, daTela ? MAX_POR_SEGUNDO_TELA : MAX_POR_SEGUNDO)) return;
+        if (!dentroDoLimite(vaga, sala.snes == null && daTela ? MAX_POR_SEGUNDO_TELA : MAX_POR_SEGUNDO)) return;
         JsonNode no;
         try {
             no = mapper.readTree(mensagem);
@@ -223,11 +341,77 @@ public class GameSalaServiceImpl implements GameSalaService {
         String tipo = no.path(TIPO).asText("");
         if ("ping".equals(tipo)) {
             canal.enviar(mapper.createObjectNode().put(TIPO, "pong").toString());
+        } else if (sala.snes != null) {
+            doSnes(sala, l.vaga, tipo, no);
         } else if (l.vaga == 0) {
             doAnfitriao(sala, tipo, no);
         } else {
             doControle(sala, l.vaga, tipo, no);
         }
+    }
+
+    private void doSnes(Sala sala, int vaga, String tipo, JsonNode no) {
+        if ("sair".equals(tipo)) {
+            CanalSala canal = sala.vagas.get(vaga).canal;
+            desconectar(canal);
+            canal.fechar("Saiu da sala");
+            return;
+        }
+        if ("fechar".equals(tipo)) {
+            if (vaga == 0) fecharSala(sala, "Quem hospeda encerrou a partida de SNES.");
+            else enviarErro(sala.vagas.get(vaga), "Só quem hospeda pode encerrar a sala.");
+            return;
+        }
+        if (vaga >= VAGAS_SNES) return;
+        if ("snes-pronto".equals(tipo)) {
+            if (sala.snes.emPartida()) return;
+            if (!sala.snes.pronto(vaga, no)) {
+                enviarErro(sala.vagas.get(vaga), "Cartucho ou preparação inválidos.");
+                return;
+            }
+            enviarLobbySnes(sala);
+            return;
+        }
+        if ("snes-comecar".equals(tipo)) {
+            if (vaga != 0 || sala.snes.emPartida()) return;
+            int ativos = vagasSnesConectadas(sala);
+            if (!sala.snes.podeIniciar(ativos)) {
+                enviarErro(sala.anfitriao(), "Aguarde pelo menos outro jogador e a preparação dos controles.");
+                return;
+            }
+            if (!sala.snes.iniciar(ativos)) {
+                broadcast(sala, erro("Os jogadores estão com versões incompatíveis."));
+                return;
+            }
+            // Um convite ainda não consumido não pode reservar um jogador após o início.
+            for (int v = 1; v < VAGAS_SNES; v++) {
+                if ((ativos & (1 << v)) == 0) soltarVaga(sala, v);
+            }
+            enviarLobbySnes(sala);
+            broadcast(sala, sala.snes.inicio(mapper).toString());
+            return;
+        }
+        if ("snes-entrada".equals(tipo)) {
+            enviarSnes(sala, 0, sala.snes.entrada(vaga, no, mapper));
+        } else if ("snes-quadros".equals(tipo)) {
+            ObjectNode quadros = sala.snes.quadros(vaga, no.path(DADOS), mapper);
+            if (quadros == null && vaga == 0) {
+                enviarErro(sala.anfitriao(), "A sequência da partida ficou inconsistente.");
+                pausarSnes(sala);
+            } else if (quadros != null) {
+                String quadro = quadros.toString();
+                sala.vagas.forEach((v, participante) -> {
+                    if (v != 0 && participante.canal != null) participante.canal.enviar(quadro);
+                });
+            }
+        } else {
+            enviarErro(sala.vagas.get(vaga), "Mensagem inválida para uma partida SNES.");
+        }
+    }
+
+    private static void enviarSnes(Sala sala, int destino, ObjectNode no) {
+        Vaga v = sala.vagas.get(destino);
+        if (no != null && v != null && v.canal != null) v.canal.enviar(no.toString());
     }
 
     private void doAnfitriao(Sala sala, String tipo, JsonNode no) {
@@ -280,23 +464,56 @@ public class GameSalaServiceImpl implements GameSalaService {
         Sala sala = l == null ? null : salas.get(l.codigo);
         Vaga vaga = sala == null ? null : sala.vagas.get(l.vaga);
         if (vaga == null || vaga.canal != canal) return;
-        // A vaga fica guardada: quem cair volta para ela pelo mesmo código.
         vaga.canal = null;
         sala.ultimaAtividade = clock.instant();
+        if (sala.snes != null) {
+            if (l.vaga == 0) {
+                pausarSnes(sala);
+            } else {
+                soltarVaga(sala, l.vaga);
+                if (l.vaga < VAGAS_SNES) {
+                    sala.snes.soltar(l.vaga);
+                    if (sala.snes.emPartida()) enviarSnes(sala, 0,
+                            mapper.createObjectNode().put(TIPO, "snes-soltar").put(VAGA, l.vaga));
+                }
+            }
+        }
+        // No controle remoto e para o anfitrião SNES, a vaga fica guardada.
         enviarJogadores(sala);
+    }
+
+    private void pausarSnes(Sala sala) {
+        sala.snes.reiniciar();
+        broadcast(sala, mapper.createObjectNode().put(TIPO, "snes-pausa").put("geracao", sala.snes.geracao()).toString());
+    }
+
+    private void soltarVaga(Sala sala, int vaga) {
+        sala.vagas.remove(vaga);
+        bilhetes.values().removeIf(b -> b.codigo.equals(sala.codigo) && b.vaga == vaga);
     }
 
     @Override
     @Scheduled(fixedDelay = 60_000)
     public synchronized void limpar() {
-        Instant agora = clock.instant();
-        bilhetes.values().removeIf(b -> agora.isAfter(b.expiraEm));
+        removerExpirados(clock.instant());
+    }
+
+    private void removerExpirados(Instant agora) {
+        bilhetes.values().removeIf(b -> !agora.isBefore(b.expiraEm));
         for (Sala s : new ArrayList<>(salas.values())) {
-            boolean vazia = s.vagas.values().stream().noneMatch(v -> v.canal != null);
-            if (agora.isAfter(s.criadaEm.plus(SALA_MAXIMA)) || vazia && agora.isAfter(s.ultimaAtividade.plus(SALA_OCIOSA))) {
+            if (expirouVazia(s, agora)
+                    || s.snes == null && agora.isAfter(s.criadaEm.plus(SALA_MAXIMA))) {
                 fecharSala(s, "Sala encerrada por tempo");
+            } else if (s.snes != null) {
+                s.vagas.entrySet().removeIf(v -> v.getKey() != 0 && v.getValue().canal == null
+                        && (v.getValue().reservaAte == null || !agora.isBefore(v.getValue().reservaAte)));
             }
         }
+    }
+
+    private static boolean expirouVazia(Sala sala, Instant agora) {
+        return !agora.isBefore(sala.ultimaAtividade.plus(SALA_OCIOSA))
+                && sala.vagas.values().stream().noneMatch(v -> v.canal != null);
     }
 
     private void fecharSala(Sala sala, String motivo) {
@@ -327,6 +544,7 @@ public class GameSalaServiceImpl implements GameSalaService {
     private Sala sala(String codigo) {
         String c = codigo == null ? "" : codigo.trim().toUpperCase(Locale.ROOT);
         if (!CODIGO.matcher(c).matches()) throw new EntradaInvalidaException("Código da sala inválido");
+        removerExpirados(clock.instant());
         Sala sala = salas.get(c);
         if (sala == null) throw new NaoEncontradoException("Sala não encontrada. Confira o código na tela grande.");
         return sala;
@@ -339,22 +557,48 @@ public class GameSalaServiceImpl implements GameSalaService {
     }
 
     private GameSalaDto ingresso(Sala sala, int vaga) {
+        if (sala.snes != null) bilhetes.values().removeIf(b -> b.codigo.equals(sala.codigo) && b.vaga == vaga);
         String bilhete = novoBilhete();
-        bilhetes.put(bilhete, new Bilhete(sala.codigo, vaga, clock.instant().plus(VALIDADE_BILHETE)));
-        return new GameSalaDto(sala.codigo, sala.jogo, vaga, vaga == 0, bilhete);
+        Instant expira = clock.instant().plus(VALIDADE_BILHETE);
+        if (sala.snes != null) sala.vagas.get(vaga).reservaAte = expira;
+        bilhetes.put(bilhete, new Bilhete(sala.codigo, vaga, expira));
+        return new GameSalaDto(sala.codigo, sala.jogo, vaga, vaga == 0, bilhete, sala.snes != null && vaga >= VAGAS_SNES);
     }
 
     private ArrayNode jogadores(Sala sala) {
         ArrayNode lista = mapper.createArrayNode();
-        sala.vagas.forEach((v, vaga) -> lista.addObject().put(VAGA, v).put("idUsuario", vaga.idUsuario).put("nome", vaga.nome)
-                .put("avatar", vaga.avatar).put("conectado", vaga.canal != null));
+        sala.vagas.forEach((v, vaga) -> {
+            if (sala.snes == null || v < VAGAS_SNES) lista.addObject().put(VAGA, v)
+                    .put("idUsuario", vaga.idUsuario).put("nome", vaga.nome)
+                    .put("avatar", vaga.avatar).put("conectado", vaga.canal != null);
+        });
         return lista;
+    }
+
+    private static int vagasSnesConectadas(Sala sala) {
+        int ativos = 0;
+        for (Map.Entry<Integer, Vaga> entrada : sala.vagas.entrySet()) {
+            if (entrada.getKey() < VAGAS_SNES && entrada.getValue().canal != null) ativos |= 1 << entrada.getKey();
+        }
+        return ativos;
+    }
+
+    private void enviarLobbySnes(Sala sala) {
+        if (sala.snes == null) return;
+        enviarSnes(sala, 0, mapper.createObjectNode().put(TIPO, "snes-lobby")
+                .put("podeComecar", sala.snes.podeIniciar(vagasSnesConectadas(sala))));
     }
 
     private void enviarJogadores(Sala sala) {
         ObjectNode msg = mapper.createObjectNode().put(TIPO, "jogadores");
         msg.set("jogadores", jogadores(sala));
-        String texto = msg.toString();
+        if (sala.snes != null) msg.put("espectadores", sala.vagas.entrySet().stream()
+                .filter(e -> e.getKey() >= VAGAS_SNES && e.getValue().canal != null).count());
+        broadcast(sala, msg.toString());
+        enviarLobbySnes(sala);
+    }
+
+    private static void broadcast(Sala sala, String texto) {
         sala.vagas.values().forEach(v -> {
             if (v.canal != null) v.canal.enviar(texto);
         });

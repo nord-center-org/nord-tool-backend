@@ -12,6 +12,7 @@ public interface GameBibliotecaRepository {
     Optional<GameCartuchoDto> buscarPorHash(String hash);
     long[] usoCatalogo();
     GameCartuchoDto inserir(Long dono, String nome, byte[] bytes, String hash);
+    Optional<String> hashDoCartucho(UUID id);
     Optional<byte[]> capa(UUID id);
     Optional<GameCartuchoDto> trocarCapa(UUID id, byte[] bytes);
     boolean remover(UUID id);

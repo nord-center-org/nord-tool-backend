@@ -60,6 +60,11 @@ public class GameBibliotecaRepositoryImpl implements GameBibliotecaRepository {
                 params, (rs, linha) -> ler(rs)));
     }
 
+    @Override public Optional<String> hashDoCartucho(UUID id) {
+        return executor.executar(CONTEXTO, () -> jdbc.query(queries.get("SPS.GAME.BIBLIOTECA.HASH_ID"),
+                new MapSqlParameterSource(ID, id), (rs, row) -> rs.getString("cd_sha256")).stream().findFirst());
+    }
+
     @Override public Optional<byte[]> capa(UUID id) {
         return executor.executar(CONTEXTO, () -> jdbc.query(queries.get("SPS.GAME.BIBLIOTECA.CAPA"),
                 new MapSqlParameterSource(ID, id), (rs, row) -> rs.getBytes("bin_capa")).stream().findFirst());

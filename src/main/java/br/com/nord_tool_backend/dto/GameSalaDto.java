@@ -14,4 +14,5 @@ public class GameSalaDto {
     private int vaga;
     private boolean anfitriao;
     private String bilhete;
+    private boolean espectador;
 }

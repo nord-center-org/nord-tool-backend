@@ -1,0 +1,152 @@
+package br.com.nord_tool_backend.service.impl;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.util.Arrays;
+import java.util.regex.Pattern;
+
+/** Protocolo sem ROM, save ou identidade do jogador. A vaga vem sempre do bilhete. */
+final class GameSalaSnesProtocolo {
+    private static final Pattern HASH = Pattern.compile("^[0-9a-f]{64}$");
+    static final int VAGAS = 5;
+    private static final int MASCARA_MAX = 4095;
+    private static final int QUADROS_POR_LOTE = 8;
+    private static final int LIMITE_QUADROS = 1_300_000;
+    // Cinco minutos a 60 Hz. Só máscaras validadas, nunca ROM, vídeo nem estado de emulador.
+    private static final int LIMITE_REPLAY = 18_000;
+    private static final int PAGINA_REPLAY = 512;
+    private final String rom;
+    private final String[] motores = new String[VAGAS];
+    private final boolean[] pal = new boolean[VAGAS];
+    private int proximo;
+    private final int[] ultimasEntradas = new int[VAGAS];
+    private boolean iniciou;
+    private int geracao;
+    private long[] historico = new long[0];
+
+    GameSalaSnesProtocolo(String rom) {
+        this.rom = rom;
+        Arrays.fill(ultimasEntradas, -1);
+    }
+
+    void soltar(int vaga) {
+        motores[vaga] = null;
+        ultimasEntradas[vaga] = -1;
+    }
+
+    boolean pronto(int vaga, JsonNode no) {
+        String hash = no.path("motor").asText("");
+        if (iniciou || vaga < 0 || vaga >= VAGAS || !rom.equals(no.path("sha256").asText("")) || !HASH.matcher(hash).matches()
+                || !no.path("pal").isBoolean()) return false;
+        motores[vaga] = hash;
+        pal[vaga] = no.path("pal").booleanValue();
+        return true;
+    }
+
+    boolean emPartida() { return iniciou; }
+
+    void reiniciar() {
+        Arrays.fill(motores, null);
+        geracao++;
+        historico = new long[0];
+        proximo = 0;
+        Arrays.fill(ultimasEntradas, -1);
+        iniciou = false;
+    }
+
+    int geracao() { return geracao; }
+
+    ObjectNode inicio(ObjectMapper mapper) {
+        return mapper.createObjectNode().put("t", "snes-iniciar").put("geracao", geracao)
+                .put("motor", motores[0]).put("sha256", rom).put("pal", pal[0])
+                .put("replayDisponivel", proximo <= LIMITE_REPLAY);
+    }
+
+    ObjectNode replay(int desde, ObjectMapper mapper) {
+        boolean disponivel = iniciou && proximo <= LIMITE_REPLAY;
+        ObjectNode pagina = mapper.createObjectNode().put("geracao", geracao)
+                .put("disponivel", disponivel).put("ate", proximo);
+        ArrayNode quadros = pagina.putArray("quadros");
+        if (disponivel && desde < proximo) {
+            int fim = Math.min(proximo, desde + PAGINA_REPLAY);
+            for (int n = desde; n < fim; n++) {
+                long mascara = historico[n];
+                ArrayNode quadro = quadros.addArray().add(n);
+                for (int vaga = 0; vaga < VAGAS; vaga++) {
+                    quadro.add((int) ((mascara >>> (12 * vaga)) & MASCARA_MAX));
+                }
+            }
+        }
+        return pagina;
+    }
+
+    private void salvarHistorico(ArrayNode quadros, int fim) {
+        if (fim > LIMITE_REPLAY) {
+            if (historico.length != 0) historico = new long[0];
+            return;
+        }
+        if (historico.length < fim) {
+            historico = Arrays.copyOf(historico, Math.min(LIMITE_REPLAY, Math.max(fim, Math.max(64, historico.length * 2))));
+        }
+        for (JsonNode q : quadros) {
+            long mascara = 0;
+            for (int vaga = 0; vaga < VAGAS; vaga++) {
+                mascara |= ((long) q.get(vaga + 1).intValue()) << (12 * vaga);
+            }
+            historico[q.get(0).intValue()] = mascara;
+        }
+    }
+
+    boolean podeIniciar(int ativos) {
+        if (iniciou || (ativos & 1) == 0 || Integer.bitCount(ativos) < 2) return false;
+        for (int vaga = 0; vaga < VAGAS; vaga++) {
+            if ((ativos & (1 << vaga)) != 0 && motores[vaga] == null) return false;
+        }
+        return true;
+    }
+
+    boolean iniciar(int ativos) {
+        if (!podeIniciar(ativos)) return false;
+        for (int vaga = 1; vaga < VAGAS; vaga++) {
+            if ((ativos & (1 << vaga)) != 0 && (!motores[0].equals(motores[vaga]) || pal[0] != pal[vaga])) return false;
+        }
+        iniciou = true;
+        return true;
+    }
+
+    ObjectNode entrada(int vaga, JsonNode no, ObjectMapper mapper) {
+        if (!iniciou || vaga <= 0 || vaga >= VAGAS) return null;
+        int seq = inteiro(no.path("n"), LIMITE_QUADROS);
+        int mascara = inteiro(no.path("mask"), MASCARA_MAX);
+        if (seq <= ultimasEntradas[vaga] || mascara < 0) return null;
+        ultimasEntradas[vaga] = seq;
+        return mapper.createObjectNode().put("t", "snes-entrada").put("vaga", vaga).put("n", seq).put("mask", mascara);
+    }
+
+    ObjectNode quadros(int vaga, JsonNode no, ObjectMapper mapper) {
+        if (!iniciou || vaga != 0 || !no.isArray() || no.isEmpty() || no.size() > QUADROS_POR_LOTE) return null;
+        ArrayNode validados = mapper.createArrayNode();
+        int esperado = proximo;
+        for (JsonNode q : no) {
+            if (!q.isArray() || (q.size() != 3 && q.size() != VAGAS + 1)
+                    || inteiro(q.get(0), LIMITE_QUADROS) != esperado) return null;
+            ArrayNode quadro = validados.addArray().add(esperado++);
+            for (int i = 1; i <= VAGAS; i++) {
+                int mascara = i < q.size() ? inteiro(q.get(i), MASCARA_MAX) : 0;
+                if (mascara < 0) return null;
+                quadro.add(mascara);
+            }
+        }
+        salvarHistorico(validados, esperado);
+        proximo = esperado;
+        return mapper.createObjectNode().put("t", "snes-quadros").put("geracao", geracao).set("d", validados);
+    }
+
+    private static int inteiro(JsonNode no, int max) {
+        if (!no.isIntegralNumber() || !no.canConvertToInt()) return -1;
+        int n = no.intValue();
+        return n >= 0 && n <= max ? n : -1;
+    }
+}
