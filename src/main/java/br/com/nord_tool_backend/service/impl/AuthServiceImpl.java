@@ -48,6 +48,8 @@ public class AuthServiceImpl implements AuthService {
     static final String MSG_SESSAO_ENCERRADA = "Sessão encerrada. Faça login novamente.";
     static final String CD_CADASTRO_PENDENTE = "CADASTRO_PENDENTE";
     static final String MSG_CADASTRO_PENDENTE = "Seu cadastro está aguardando a aprovação do administrador da obra.";
+    static final String CD_EMAIL_NAO_CONFIRMADO = "EMAIL_NAO_CONFIRMADO";
+    static final String MSG_EMAIL_NAO_CONFIRMADO = "Confirme o seu e-mail para continuar entrando. Abra o link que enviamos ou peça um novo.";
     static final String CD_TROCAR_SENHA = "TROCAR_SENHA";
     static final String MSG_TROCAR_SENHA = "Sua senha foi redefinida pelo administrador. Crie a sua senha nova para entrar.";
     static final String CD_PROVISORIA_VENCIDA = "SENHA_PROVISORIA_VENCIDA";
@@ -167,6 +169,11 @@ public class AuthServiceImpl implements AuthService {
         // Só depois da senha certa: quem se cadastrou sabe que está aguardando a aprovação.
         if ("PENDENTE".equals(usuario.getCdSituacaoCadastro())) {
             throw new NegocioException(CD_CADASTRO_PENDENTE, MSG_CADASTRO_PENDENTE);
+        }
+        // Acessos v4: sem confirmar o e-mail, a conta entra só nos primeiros dias depois do cadastro.
+        if (usuario.getDhEmailConfirmado() == null && usuario.getDhCriacao() != null
+                && !usuario.getDhCriacao().plusDays(CadastroServiceImpl.DIAS_SEM_CONFIRMAR).isAfter(agora)) {
+            throw new NegocioException(CD_EMAIL_NAO_CONFIRMADO, MSG_EMAIL_NAO_CONFIRMADO);
         }
         return usuario;
     }

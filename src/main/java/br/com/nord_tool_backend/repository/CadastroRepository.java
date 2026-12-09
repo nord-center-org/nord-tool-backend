@@ -5,12 +5,18 @@ import br.com.nord_tool_backend.domain.Obra;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
-/** Cadastro pelo próprio usuário e tokens de redefinição de senha. */
+/** Cadastro pelo próprio usuário, confirmação de e-mail e tokens de redefinição de senha. */
 public interface CadastroRepository {
     Optional<Obra> buscarObraAtivaPorCodigo(String cdAcesso);
     boolean emailExiste(String email);
-    /** Cria o usuário PENDENTE no perfil USER, sem nenhum acesso. */
-    Long inserirPendente(String nome, String email, String hash, String celular, Long idObra);
+    /** Cria a conta já ativa, no perfil BASICO, com o e-mail por confirmar. */
+    Long inserirConta(String nome, String email, String hash, String celular, Long idObra);
+    void inserirConfirmacao(Long idUsuario, String hashToken, LocalDateTime expira);
+    Optional<TokenRedefinicao> buscarConfirmacao(String hashToken);
+    /** Marca o link de confirmação como usado; devolve false se outro pedido já usou. */
+    boolean usarConfirmacao(Long idToken);
+    void invalidarConfirmacoes(Long idUsuario);
+    void marcarEmailConfirmado(Long idUsuario);
     void inserirToken(Long idUsuario, String hashToken, LocalDateTime expira);
     Optional<TokenRedefinicao> buscarToken(String hashToken);
     /** Marca como usado; devolve false se outro pedido já usou (corrida). */

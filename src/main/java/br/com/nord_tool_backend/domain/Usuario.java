@@ -34,4 +34,7 @@ public class Usuario extends GlobalDomain {
     /** Senha resetada pelo admin: entra com a provisória e cria a nova no mesmo login. */
     private Boolean inTrocarSenha;
     private LocalDateTime dhSenhaProvisoriaAte;
+    /** Quando o e-mail foi confirmado pelo link (acessos v4); nulo = ainda não confirmado. */
+    private LocalDateTime dhEmailConfirmado;
+    private LocalDateTime dhCriacao;
 }
