@@ -427,9 +427,12 @@ public class GameSalaServiceImpl implements GameSalaService {
                 broadcast(sala, erro("Os jogadores estão com versões incompatíveis."));
                 return;
             }
-            // Um convite ainda não consumido não pode reservar um jogador após o início.
-            for (int v = 0; v < VAGAS_SNES; v++) {
-                if ((ativos & (1 << v)) == 0) soltarVaga(sala, v);
+            // A abertura direta pode acontecer enquanto um convidado abre o socket.
+            // Nesse modo o bilhete continua válido até o prazo normal da reserva.
+            if (!direto) {
+                for (int v = 0; v < VAGAS_SNES; v++) {
+                    if ((ativos & (1 << v)) == 0) soltarVaga(sala, v);
+                }
             }
             enviarLobbySnes(sala);
             ObjectNode inicio = sala.snes.inicio(mapper);

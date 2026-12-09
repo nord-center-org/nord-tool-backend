@@ -522,6 +522,19 @@ class GameSalaServiceImplTest {
     }
 
     @Test
+    void aberturaDiretaPreservaBilheteEnquantoConvidadoConecta() throws Exception {
+        Canal[] dupla = partidaSnes();
+        Canal host = dupla[0];
+        String codigo = como(3, service::salasSnes).get(0).getCodigo();
+        GameSalaDto reservado = como(3, () -> service.entrarSnes(codigo));
+        service.receber(host, pronto(MOTOR, false));
+        service.receber(host, "{\"t\":\"snes-comecar\",\"direto\":true}");
+        Canal retardatario = conectar(reservado, "reservado-antes-da-abertura");
+        assertTrue(retardatario.recebidas.stream().anyMatch(msg -> msg.contains("\"replay\":true")));
+        assertEquals(2, reservado.getVaga());
+    }
+
+    @Test
     void snesDuasVagasEntradaLimitadaQuadrosAutoritativosEDesconexao() throws Exception {
         Canal[] dupla = partidaSnes();
         Canal a = dupla[0], b = dupla[1];
