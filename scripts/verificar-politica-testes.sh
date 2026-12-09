@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 erros=0
 falha() { echo "::error::$1"; erros=$((erros + 1)); }
 
-GUARDAS="src/test/java/br/com/nord_tool_backend/guard/RotasProtegidasGuardTest.java src/test/java/br/com/nord_tool_backend/guard/ContratoSegurancaGuardTest.java"
+GUARDAS="src/test/java/br/com/nord_tool_backend/guard/RotasProtegidasGuardTest.java src/test/java/br/com/nord_tool_backend/guard/ContratoSegurancaGuardTest.java src/test/java/br/com/nord_tool_backend/guard/DadosPorDonoGuardTest.java"
 
 while IFS= read -r arquivo; do
   case "$arquivo" in
