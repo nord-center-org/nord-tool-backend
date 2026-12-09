@@ -2,6 +2,7 @@ package br.com.nord_tool_backend.repository.impl;
 
 import br.com.nord_tool_backend.dto.CasamentoArteDto;
 import br.com.nord_tool_backend.repository.CasamentoArteRepository;
+import br.com.nord_tool_backend.repository.jdbc.JdbcComDono;
 import br.com.nord_tool_backend.repository.jdbc.JdbcExecutor;
 import br.com.nord_tool_backend.repository.jdbc.SqlQueries;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
@@ -22,12 +23,14 @@ public class CasamentoArteRepositoryImpl implements CasamentoArteRepository {
     private static final String TITULO = "titulo";
     private static final String CATEGORIA = "categoria";
 
-    private final NamedParameterJdbcTemplate jdbc;
+    /** Toda query leva o :dono (casamento v2: dados por dono). */
+    private final JdbcComDono jdbc;
     private final JdbcExecutor executor;
     private final SqlQueries queries;
 
-    public CasamentoArteRepositoryImpl(NamedParameterJdbcTemplate jdbc, JdbcExecutor executor, SqlQueries queries) {
-        this.jdbc = jdbc;
+    public CasamentoArteRepositoryImpl(NamedParameterJdbcTemplate jdbc, br.com.nord_tool_backend.security.EscopoDono escopo,
+                                   JdbcExecutor executor, SqlQueries queries) {
+        this.jdbc = new JdbcComDono(jdbc, escopo);
         this.executor = executor;
         this.queries = queries;
         for (String q : new String[]{"SPS.CASAMENTO.ARTE.LISTAR", "SPS.CASAMENTO.ARTE.BUSCAR", "SPS.CASAMENTO.ARTE.CONTAR",

@@ -4,6 +4,7 @@ import br.com.nord_tool_backend.domain.FinanceiroAtivo;
 import br.com.nord_tool_backend.domain.FinanceiroOperacao;
 import br.com.nord_tool_backend.domain.FinanceiroProvento;
 import br.com.nord_tool_backend.repository.FinanceiroInvestimentoRepository;
+import br.com.nord_tool_backend.repository.jdbc.JdbcComDono;
 import br.com.nord_tool_backend.repository.jdbc.JdbcExecutor;
 import br.com.nord_tool_backend.repository.jdbc.SqlQueries;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
@@ -23,7 +24,8 @@ import java.util.Optional;
 @Repository
 public class FinanceiroInvestimentoRepositoryImpl implements FinanceiroInvestimentoRepository {
 
-    private final NamedParameterJdbcTemplate jdbc;
+    /** Toda query leva o :dono (financeiro v2: dados por dono). */
+    private final JdbcComDono jdbc;
     private final JdbcExecutor executor;
 
     private final String qAtivoListar;
@@ -45,8 +47,9 @@ public class FinanceiroInvestimentoRepositoryImpl implements FinanceiroInvestime
     private final String qProvImportado;
     private final String qProvDeletar;
 
-    public FinanceiroInvestimentoRepositoryImpl(NamedParameterJdbcTemplate jdbc, JdbcExecutor executor, SqlQueries queries) {
-        this.jdbc = jdbc;
+    public FinanceiroInvestimentoRepositoryImpl(NamedParameterJdbcTemplate jdbc, br.com.nord_tool_backend.security.EscopoDono escopo,
+            JdbcExecutor executor, SqlQueries queries) {
+        this.jdbc = new JdbcComDono(jdbc, escopo);
         this.executor = executor;
         this.qAtivoListar = queries.get("SPS.FININV.ATIVO.LISTAR");
         this.qAtivoBuscar = queries.get("SPS.FININV.ATIVO.BUSCAR");

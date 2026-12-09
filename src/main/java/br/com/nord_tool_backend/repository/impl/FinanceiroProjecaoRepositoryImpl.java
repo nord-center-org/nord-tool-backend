@@ -7,6 +7,7 @@ import br.com.nord_tool_backend.domain.FinanceiroMes;
 import br.com.nord_tool_backend.domain.FinanceiroRecorrencia;
 import br.com.nord_tool_backend.domain.FinanceiroSomaMes;
 import br.com.nord_tool_backend.repository.FinanceiroProjecaoRepository;
+import br.com.nord_tool_backend.repository.jdbc.JdbcComDono;
 import br.com.nord_tool_backend.repository.jdbc.JdbcExecutor;
 import br.com.nord_tool_backend.repository.jdbc.SqlQueries;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
@@ -25,7 +26,8 @@ import java.util.Optional;
 @Repository
 public class FinanceiroProjecaoRepositoryImpl implements FinanceiroProjecaoRepository {
 
-    private final NamedParameterJdbcTemplate jdbc;
+    /** Toda query leva o :dono (financeiro v2: dados por dono). */
+    private final JdbcComDono jdbc;
     private final JdbcExecutor executor;
 
     private final String qConfBuscar;
@@ -52,8 +54,9 @@ public class FinanceiroProjecaoRepositoryImpl implements FinanceiroProjecaoRepos
     private final String qRecInserir;
     private final String qRecAlterar;
 
-    public FinanceiroProjecaoRepositoryImpl(NamedParameterJdbcTemplate jdbc, JdbcExecutor executor, SqlQueries queries) {
-        this.jdbc = jdbc;
+    public FinanceiroProjecaoRepositoryImpl(NamedParameterJdbcTemplate jdbc, br.com.nord_tool_backend.security.EscopoDono escopo,
+            JdbcExecutor executor, SqlQueries queries) {
+        this.jdbc = new JdbcComDono(jdbc, escopo);
         this.executor = executor;
         this.qConfBuscar = queries.get("SPS.FINANCEIRO.CONFIGURACAO.BUSCAR");
         this.qConfGarantir = queries.get("SPI.FINANCEIRO.CONFIGURACAO.GARANTIR");
@@ -207,7 +210,7 @@ public class FinanceiroProjecaoRepositoryImpl implements FinanceiroProjecaoRepos
 
     @Override
     public Optional<FinanceiroRecorrencia> buscarRecorrencia(Long id) {
-        return executor.executar("Erro ao buscar a recorrência", () -> jdbc.query(qRecListar + " WHERE r.id_recorrencia = :id",
+        return executor.executar("Erro ao buscar a recorrência", () -> jdbc.query(qRecListar + " AND r.id_recorrencia = :id",
                 new MapSqlParameterSource("id", id), BeanPropertyRowMapper.newInstance(FinanceiroRecorrencia.class)).stream().findFirst());
     }
 
