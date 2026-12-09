@@ -324,6 +324,7 @@ public class GameSalaServiceImpl implements GameSalaService {
                 .put(VAGA, b.vaga).put("anfitriao", b.vaga == sala.vagaAnfitriao())
                 .put("espectador", sala.snes != null && b.vaga >= VAGAS_SNES);
         if (sala.snes == null) boasVindas.put("emPartida", sala.emPartidaNativa);
+        else boasVindas.put("snesEco", true);
         boasVindas.set("jogadores", jogadores(sala));
         canal.enviar(boasVindas.toString());
         if (sala.snes != null && b.vaga != sala.vagaAnfitriao() && sala.snes.emPartida()) {
@@ -418,15 +419,16 @@ public class GameSalaServiceImpl implements GameSalaService {
         }
         if ("snes-entrada".equals(tipo)) {
             enviarSnes(sala, sala.vagaAnfitriao(), sala.snes.entrada(vaga, no, mapper));
-        } else if ("snes-quadros".equals(tipo)) {
-            ObjectNode quadros = sala.snes.quadros(vaga, no.path(DADOS), mapper);
+        } else if ("snes-quadros".equals(tipo) || "snes-pulso".equals(tipo)) {
+            boolean pulso = "snes-pulso".equals(tipo);
+            ObjectNode quadros = pulso ? sala.snes.pulso(vaga, no, mapper) : sala.snes.quadros(vaga, no.path(DADOS), mapper);
             if (quadros == null && vaga == sala.vagaAnfitriao()) {
                 enviarErro(sala.anfitriao(), "A sequência da partida ficou inconsistente.");
                 pausarSnes(sala);
             } else if (quadros != null) {
                 String quadro = quadros.toString();
                 sala.vagas.forEach((v, participante) -> {
-                    if (v != sala.vagaAnfitriao() && participante.canal != null) participante.canal.enviar(quadro);
+                    if ((pulso || v != sala.vagaAnfitriao()) && participante.canal != null) participante.canal.enviar(quadro);
                 });
             }
         } else {

@@ -24,6 +24,8 @@ final class GameSalaSnesProtocolo {
     private int proximo;
     private int lider;
     private final int[] ultimasEntradas = new int[VAGAS];
+    private final int[] estadoControles = new int[VAGAS];
+    private boolean quadroDoServidor;
     private boolean iniciou;
     private int geracao;
     private long[] historico = new long[0];
@@ -37,6 +39,7 @@ final class GameSalaSnesProtocolo {
         motores[vaga] = null;
         sincronizados[vaga] = false;
         ultimasEntradas[vaga] = -1;
+        estadoControles[vaga] = 0;
     }
 
     boolean pronto(int vaga, JsonNode no) {
@@ -61,7 +64,10 @@ final class GameSalaSnesProtocolo {
 
     int proximo() { return proximo; }
 
-    void promover(int vaga) { lider = vaga; }
+    void promover(int vaga) {
+        lider = vaga;
+        quadroDoServidor = false;
+    }
 
     void reiniciar() {
         Arrays.fill(motores, null);
@@ -71,6 +77,8 @@ final class GameSalaSnesProtocolo {
         proximo = 0;
         Arrays.fill(ultimasEntradas, -1);
         iniciou = false;
+        quadroDoServidor = false;
+        Arrays.fill(estadoControles, 0);
     }
 
     int geracao() { return geracao; }
@@ -140,7 +148,29 @@ final class GameSalaSnesProtocolo {
         int mascara = inteiro(no.path("mask"), MASCARA_MAX);
         if (seq <= ultimasEntradas[vaga] || mascara < 0) return null;
         ultimasEntradas[vaga] = seq;
+        estadoControles[vaga] = mascara;
+        if (quadroDoServidor) return null;
         return mapper.createObjectNode().put("t", "snes-entrada").put("vaga", vaga).put("n", seq).put("mask", mascara);
+    }
+
+    /** O anfitriao marca o ritmo; o servidor aplica as entradas recebidas diretamente. */
+    ObjectNode pulso(int vaga, JsonNode no, ObjectMapper mapper) {
+        if (!iniciou || vaga != lider) return null;
+        int n = inteiro(no.path("n"), LIMITE_QUADROS);
+        int q = inteiro(no.path("q"), 4);
+        int mascara = inteiro(no.path("mask"), MASCARA_MAX);
+        if (n != proximo || q < 1 || mascara < 0 || n + q - 1 > LIMITE_QUADROS) return null;
+        estadoControles[lider] = mascara;
+        quadroDoServidor = true;
+        ArrayNode quadros = mapper.createArrayNode();
+        int fim = n + q;
+        for (int i = n; i < fim; i++) {
+            ArrayNode quadro = quadros.addArray().add(i);
+            for (int controle : estadoControles) quadro.add(controle);
+        }
+        salvarHistorico(quadros, fim);
+        proximo = fim;
+        return mapper.createObjectNode().put("t", "snes-quadros").put("geracao", geracao).set("d", quadros);
     }
 
     ObjectNode quadros(int vaga, JsonNode no, ObjectMapper mapper) {
@@ -157,6 +187,7 @@ final class GameSalaSnesProtocolo {
                 quadro.add(mascara);
             }
         }
+        quadroDoServidor = false;
         salvarHistorico(validados, esperado);
         proximo = esperado;
         return mapper.createObjectNode().put("t", "snes-quadros").put("geracao", geracao).set("d", validados);

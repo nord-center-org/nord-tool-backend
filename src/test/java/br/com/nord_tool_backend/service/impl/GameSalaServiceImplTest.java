@@ -434,6 +434,28 @@ class GameSalaServiceImplTest {
     }
 
     @Test
+    void pulsoSnesAplicaControleNoServidorEEntregaMesmoQuadroParaTodos() throws Exception {
+        Canal[] dupla = partidaSnes();
+        Canal host = dupla[0], convidado = dupla[1];
+        assertTrue(mapper.readTree(host.recebidas.get(0)).path("snesEco").asBoolean());
+        service.receber(host, pronto(MOTOR, false));
+        service.receber(convidado, pronto(MOTOR, false));
+        service.receber(host, COMECAR_SNES);
+        service.receber(convidado, "{\"t\":\"snes-pulso\",\"n\":0,\"q\":1,\"mask\":4095}");
+        assertEquals("snes-iniciar", ultima(host).path("t").asText());
+        service.receber(host, "{\"t\":\"snes-pulso\",\"n\":0,\"q\":1,\"mask\":0}");
+        int antes = host.recebidas.size();
+        service.receber(convidado, "{\"t\":\"snes-entrada\",\"n\":0,\"mask\":8,\"vaga\":0}");
+        assertEquals(antes, host.recebidas.size(), "O comando nao precisa ir ao anfitriao e voltar");
+        service.receber(host, "{\"t\":\"snes-pulso\",\"n\":1,\"q\":2,\"mask\":7}");
+        assertEquals("[[1,7,8,0,0,0],[2,7,8,0,0,0]]", ultima(host).path("d").toString());
+        assertEquals(ultima(host), ultima(convidado));
+        service.desconectar(convidado);
+        service.receber(host, "{\"t\":\"snes-pulso\",\"n\":3,\"q\":1,\"mask\":7}");
+        assertEquals("[[3,7,0,0,0,0]]", ultima(host).path("d").toString());
+    }
+
+    @Test
     void snesDuasVagasEntradaLimitadaQuadrosAutoritativosEDesconexao() throws Exception {
         Canal[] dupla = partidaSnes();
         Canal a = dupla[0], b = dupla[1];
