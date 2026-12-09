@@ -6,6 +6,7 @@ import br.com.nord_tool_backend.domain.CasamentoFornecedor;
 import br.com.nord_tool_backend.domain.CasamentoMarco;
 import br.com.nord_tool_backend.dto.CasamentoTotaisDto;
 import br.com.nord_tool_backend.repository.CasamentoRepository;
+import br.com.nord_tool_backend.repository.jdbc.JdbcComDono;
 import br.com.nord_tool_backend.repository.jdbc.JdbcExecutor;
 import br.com.nord_tool_backend.repository.jdbc.SqlQueries;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
@@ -25,7 +26,8 @@ import java.util.Optional;
 @Repository
 public class CasamentoRepositoryImpl implements CasamentoRepository {
 
-    private final NamedParameterJdbcTemplate jdbc;
+    /** Toda query leva o :dono (casamento v2: dados por dono). */
+    private final JdbcComDono jdbc;
     private final JdbcExecutor executor;
 
     private final String qConfigListar;
@@ -59,8 +61,9 @@ public class CasamentoRepositoryImpl implements CasamentoRepository {
 
     private final String qTotais;
 
-    public CasamentoRepositoryImpl(NamedParameterJdbcTemplate jdbc, JdbcExecutor executor, SqlQueries queries) {
-        this.jdbc = jdbc;
+    public CasamentoRepositoryImpl(NamedParameterJdbcTemplate jdbc, br.com.nord_tool_backend.security.EscopoDono escopo,
+                                   JdbcExecutor executor, SqlQueries queries) {
+        this.jdbc = new JdbcComDono(jdbc, escopo);
         this.executor = executor;
         this.qConfigListar = queries.get("SPS.CASAMENTO.CONFIGURACAO.LISTAR");
         this.qConfigSalvar = queries.get("SPI.CASAMENTO.CONFIGURACAO.SALVAR");

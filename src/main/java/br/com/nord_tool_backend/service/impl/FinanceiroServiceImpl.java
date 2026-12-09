@@ -65,9 +65,10 @@ public class FinanceiroServiceImpl implements FinanceiroService {
     // ---------- listagem e resumo ----------
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(rollbackFor = Exception.class)
     public FinanceiroListaDto listar(FinanceiroFiltro filtro) {
         autorizacao.exigir(Modulo.FINANCEIRO, Acao.LEITURA);
+        repository.garantirInicio();
         validarFiltro(filtro);
         List<FinanceiroLancamentoDto> lancamentos = repository.listarLancamentos(filtro).stream()
                 .map(FinanceiroLancamentoDto::de).collect(Collectors.toList());
@@ -186,9 +187,10 @@ public class FinanceiroServiceImpl implements FinanceiroService {
     // ---------- pessoas ----------
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(rollbackFor = Exception.class)
     public List<FinanceiroPessoaDto> listarPessoas() {
         autorizacao.exigir(Modulo.FINANCEIRO, Acao.LEITURA);
+        repository.garantirInicio();
         return repository.listarPessoas().stream().map(FinanceiroPessoaDto::de).collect(Collectors.toList());
     }
 
@@ -222,9 +224,10 @@ public class FinanceiroServiceImpl implements FinanceiroService {
     // ---------- categorias ----------
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(rollbackFor = Exception.class)
     public List<FinanceiroCategoriaDto> listarCategorias() {
         autorizacao.exigir(Modulo.FINANCEIRO, Acao.LEITURA);
+        repository.garantirInicio();
         return repository.listarCategorias().stream().map(FinanceiroCategoriaDto::de).collect(Collectors.toList());
     }
 

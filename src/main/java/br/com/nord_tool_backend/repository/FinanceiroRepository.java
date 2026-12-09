@@ -12,6 +12,9 @@ import java.util.Optional;
 public interface FinanceiroRepository {
 
     // pessoas
+    /** Conta Básica sem nada ainda: cria a pessoa dela e categorias genéricas. Para a equipe, não faz nada. */
+    void garantirInicio();
+
     List<FinanceiroPessoa> listarPessoas();
     Optional<FinanceiroPessoa> buscarPessoa(Long id);
     Long inserirPessoa(FinanceiroPessoa p);

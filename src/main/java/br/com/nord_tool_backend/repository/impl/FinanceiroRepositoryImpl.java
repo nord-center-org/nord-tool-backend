@@ -5,6 +5,7 @@ import br.com.nord_tool_backend.domain.FinanceiroFiltro;
 import br.com.nord_tool_backend.domain.FinanceiroLancamento;
 import br.com.nord_tool_backend.domain.FinanceiroPessoa;
 import br.com.nord_tool_backend.repository.FinanceiroRepository;
+import br.com.nord_tool_backend.repository.jdbc.JdbcComDono;
 import br.com.nord_tool_backend.repository.jdbc.JdbcExecutor;
 import br.com.nord_tool_backend.repository.jdbc.SqlQueries;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
@@ -24,9 +25,11 @@ public class FinanceiroRepositoryImpl implements FinanceiroRepository {
 
     private static final String ORDEM_LANCAMENTOS = " ORDER BY l.dt_lancamento DESC, l.id_lancamento DESC";
 
-    private final NamedParameterJdbcTemplate jdbc;
+    /** Toda query leva o :dono (financeiro v2: dados por dono). */
+    private final JdbcComDono jdbc;
     private final JdbcExecutor executor;
 
+    private final String qGarantirInicio;
     private final String qPessoaListar;
     private final String qPessoaBuscar;
     private final String qPessoaInserir;
@@ -47,9 +50,11 @@ public class FinanceiroRepositoryImpl implements FinanceiroRepository {
     private final String qLancDeletar;
     private final String qLancResumo;
 
-    public FinanceiroRepositoryImpl(NamedParameterJdbcTemplate jdbc, JdbcExecutor executor, SqlQueries queries) {
-        this.jdbc = jdbc;
+    public FinanceiroRepositoryImpl(NamedParameterJdbcTemplate jdbc, br.com.nord_tool_backend.security.EscopoDono escopo,
+            JdbcExecutor executor, SqlQueries queries) {
+        this.jdbc = new JdbcComDono(jdbc, escopo);
         this.executor = executor;
+        this.qGarantirInicio = queries.get("SPI.FINANCEIRO.DONO.GARANTIR_INICIO");
         this.qPessoaListar = queries.get("SPS.FINANCEIRO.PESSOA.LISTAR");
         this.qPessoaBuscar = queries.get("SPS.FINANCEIRO.PESSOA.BUSCAR");
         this.qPessoaInserir = queries.get("SPI.FINANCEIRO.PESSOA.INSERIR");
@@ -70,6 +75,11 @@ public class FinanceiroRepositoryImpl implements FinanceiroRepository {
     }
 
     // ---------- pessoas ----------
+
+    @Override
+    public void garantirInicio() {
+        executor.executar("Erro ao preparar o financeiro", () -> jdbc.update(qGarantirInicio, new MapSqlParameterSource()));
+    }
 
     @Override
     public List<FinanceiroPessoa> listarPessoas() {
