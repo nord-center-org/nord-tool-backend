@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -37,9 +38,14 @@ public class CentralEquipeReadController implements BaseResponse {
         return ok(service.modo());
     }
 
-    @Operation(summary = "v2: PRs e Actions dos repositórios da organização no GitHub (só leitura, ADMIN da Central)")
+    @Operation(summary = "PRs e Actions dos repositórios NordTool (ADMIN da Central)")
     @GetMapping("/entregas")
     public ResponseEntity<ApiResponseBody<CentralEntregasDto>> entregas() {
         return ok(entregas.entregas());
+    }
+
+    @GetMapping("/entregas/repos/{repo}/runs/{runId}/jobs")
+    public ResponseEntity<ApiResponseBody<List<CentralEntregasDto.Job>>> jobs(@PathVariable String repo, @PathVariable long runId) {
+        return ok(entregas.jobs(repo, runId));
     }
 }

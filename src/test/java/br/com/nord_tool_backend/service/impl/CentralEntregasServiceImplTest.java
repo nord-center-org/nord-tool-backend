@@ -2,9 +2,12 @@ package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.dto.CentralEntregasDto;
 import br.com.nord_tool_backend.exception.AcessoNegadoException;
+import br.com.nord_tool_backend.exception.ConflitoException;
+import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.service.AutorizacaoService;
+import br.com.nord_tool_backend.service.GithubOAuthService;
 import br.com.nord_tool_backend.service.github.GithubCliente;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -20,6 +23,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,6 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -43,9 +49,18 @@ import static org.mockito.Mockito.when;
 class CentralEntregasServiceImplTest {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Instant AGORA = Instant.parse("2026-12-05T13:00:00Z");
-    private static final String BASE = "/repos/org/app";
+    private static final String ORG = "nord-center-org";
+    private static final String REPO = "nord-tool-scripts-sql";
+    private static final String BASE = "/repos/" + ORG + "/" + REPO;
+    private static final String ABERTOS = "/pulls?state=open&sort=updated&direction=desc&per_page=20";
+    private static final String PR = BASE + "/pulls/7";
+    private static final String SHA = "aa".repeat(20);
+    private static final String CHECK = BASE + "/actions/runs?head_sha=" + SHA + "&event=pull_request&per_page=100";
+    private static final String OAUTH_TK = "ghu_sintetico";
+    private static final String JOBS = BASE + "/actions/runs/99/jobs?per_page=100";
 
     private final GithubCliente github = mock(GithubCliente.class);
+    private final GithubOAuthService oauth = mock(GithubOAuthService.class);
     private final AutorizacaoService autorizacao = mock(AutorizacaoService.class);
     private final AtomicReference<Instant> agora = new AtomicReference<>(AGORA);
     private final Clock relogio = new Clock() {
@@ -66,11 +81,9 @@ class CentralEntregasServiceImplTest {
 
     private void organizacaoComUmRepo() {
         when(github.configurado()).thenReturn(true);
-        when(github.organizacao()).thenReturn("org");
-        when(github.get("/orgs/org/repos?per_page=100&sort=pushed&direction=desc")).thenReturn(json("["
-                + "{'name':'velho','archived':true,'pushed_at':'2026-12-05T12:00:00Z'},"
-                + "{'name':'app','html_url':'https://github.com/org/app','pushed_at':'2026-12-05T11:00:00Z'}]"));
-        when(github.get(BASE + "/pulls?state=open&sort=updated&direction=desc&per_page=20")).thenReturn(json("["
+        when(github.organizacao()).thenReturn(ORG);
+        when(github.get(anyString())).thenReturn(json("{'workflow_runs':[]}"));
+        when(github.get(BASE + ABERTOS)).thenReturn(json("["
                 + "{'number':7,'title':'feat: x','user':{'login':'ana'},'head':{'ref':'feature-x','sha':'abc'},"
                 + "'html_url':'https://github.com/org/app/pull/7','draft':false,'updated_at':'2026-12-05T12:30:00Z'}]"));
         when(github.get(BASE + "/commits/abc/check-runs?per_page=100")).thenReturn(json(
@@ -107,9 +120,9 @@ class CentralEntregasServiceImplTest {
         CentralEntregasDto dto = service.entregas();
 
         assertTrue(dto.isConfigurado());
-        assertEquals(1, dto.getRepositorios().size(), "repositório arquivado fica de fora");
+        assertEquals(CentralEntregasServiceImpl.REPOSITORIOS, dto.getRepositorios().stream().map(CentralEntregasDto.Repositorio::getNome).collect(java.util.stream.Collectors.toList()));
         CentralEntregasDto.Repositorio app = dto.getRepositorios().get(0);
-        assertEquals("app", app.getNome());
+        assertEquals(REPO, app.getNome());
         assertEquals(1, app.getAbertos().size());
         assertEquals("FALHA", app.getAbertos().get(0).getCi());
         assertEquals("feature-x", app.getAbertos().get(0).getBranch());
@@ -128,10 +141,10 @@ class CentralEntregasServiceImplTest {
         service.entregas();
         agora.set(AGORA.plusSeconds(10));
         service.entregas();
-        verify(github, times(1)).get("/orgs/org/repos?per_page=100&sort=pushed&direction=desc");
+        verify(github, times(1)).get(BASE + ABERTOS);
         agora.set(AGORA.plusSeconds(21));
         service.entregas();
-        verify(github, times(2)).get("/orgs/org/repos?per_page=100&sort=pushed&direction=desc");
+        verify(github, times(2)).get(BASE + ABERTOS);
     }
 
     @Test
@@ -145,13 +158,13 @@ class CentralEntregasServiceImplTest {
     }
 
     @Test
-    void falhaGeralVaiParaATela() {
+    void falhaEmTodosRepositoriosAindaMantemAsQuatroEntradas() {
         when(github.configurado()).thenReturn(true);
         when(github.organizacao()).thenReturn("org");
         when(github.get(anyString())).thenThrow(new GithubCliente.GithubFalha("O token do GitHub é inválido ou expirou."));
         CentralEntregasDto dto = service.entregas();
-        assertEquals("O token do GitHub é inválido ou expirou.", dto.getErro());
-        assertTrue(dto.getRepositorios().isEmpty());
+        assertEquals(4, dto.getRepositorios().size());
+        assertTrue(dto.getRepositorios().stream().allMatch(r -> "O token do GitHub é inválido ou expirou.".equals(r.getErro())));
     }
 
     @Test
@@ -160,6 +173,160 @@ class CentralEntregasServiceImplTest {
         assertEquals("SUCESSO", CentralEntregasServiceImpl.resumoCi(json("[{'status':'completed','conclusion':'success'},{'status':'completed','conclusion':'skipped'}]")));
         assertEquals("RODANDO", CentralEntregasServiceImpl.resumoCi(json("[{'status':'completed','conclusion':'success'},{'status':'in_progress'}]")));
         assertEquals("FALHA", CentralEntregasServiceImpl.resumoCi(json("[{'status':'in_progress'},{'status':'completed','conclusion':'timed_out'}]")));
+    }
+
+    private CentralEntregasServiceImpl comMerge(long conta, boolean habilitado) {
+        when(oauth.conexaoAtual()).thenReturn(conta == 42
+                ? Optional.of(new GithubOAuthService.Conexao("dono", OAUTH_TK, "sessao")) : Optional.empty());
+        return new CentralEntregasServiceImpl(github, autorizacao, Duration.ofSeconds(20), relogio, oauth, habilitado);
+    }
+
+    private JsonNode prAtual(String sha) {
+        return json("{'state':'open','merged':false,'draft':false,'mergeable':true,'mergeable_state':'clean',"
+                + "'base':{'ref':'develop','sha':'" + "cc".repeat(20) + "','repo':{'full_name':'" + ORG + "/" + REPO + "'}},"
+                + "'head':{'sha':'" + sha + "','repo':{'full_name':'" + ORG + "/" + REPO + "'}}}");
+    }
+
+    private void configuraMerge(String atual, String conclusao) {
+        when(github.organizacao()).thenReturn(ORG);
+        when(github.oauthSuportado()).thenReturn(true);
+        when(github.getComUsuario(PR, OAUTH_TK)).thenReturn(prAtual(atual));
+        when(github.getComUsuario(CHECK, OAUTH_TK)).thenReturn(json("{'workflow_runs':[{'id':99,'path':'.github/workflows/pipeline.yml',"
+                + "'event':'pull_request','head_sha':'" + SHA + "','status':'completed','conclusion':'" + conclusao + "'}]}"));
+    }
+
+    @Test
+    void leituraContinuaDisponivelSemMergeEPermissaoNuncaVazaPeloCache() {
+        organizacaoComUmRepo();
+        when(github.oauthSuportado()).thenReturn(true);
+        when(github.getComUsuario(anyString(), eq(OAUTH_TK))).thenReturn(json("[]"));
+        CentralEntregasServiceImpl leitor = comMerge(42, true);
+        CentralEntregasDto dono = leitor.entregas();
+        when(oauth.conexaoAtual()).thenReturn(Optional.empty());
+        assertTrue(dono.isMergeHabilitado());
+        assertFalse(leitor.entregas().isMergeHabilitado());
+        when(github.configurado()).thenReturn(false);
+        assertTrue(dono.isConfigurado());
+        assertFalse(leitor.entregas().isConfigurado(), "dados do OAuth não saem da sessão");
+        when(github.configurado()).thenReturn(true);
+        assertTrue(service.entregas().isConfigurado());
+        assertFalse(service.entregas().isMergeHabilitado());
+    }
+
+    @Test
+    void mergeExigeContaHabilitadaMesmoParaOutroAdmin() {
+        configuraMerge(SHA, "success");
+        assertThrows(AcessoNegadoException.class, () -> comMerge(43, true).merge(REPO, 7, SHA));
+        assertThrows(AcessoNegadoException.class, () -> comMerge(42, false).merge(REPO, 7, SHA));
+        verify(github, never()).getComUsuario(anyString(), anyString());
+    }
+
+    @Test
+    void mergeRejeitaRepositorioForaDaListaENumeroInvalido() {
+        configuraMerge(SHA, "success");
+        CentralEntregasServiceImpl dono = comMerge(42, true);
+        assertThrows(EntradaInvalidaException.class, () -> dono.merge("../outro", 7, SHA));
+        assertThrows(EntradaInvalidaException.class, () -> dono.merge(REPO, 0, SHA));
+        assertThrows(EntradaInvalidaException.class, () -> dono.merge(REPO, 7, "abcdef"));
+        verify(github, never()).getComUsuario(anyString(), anyString());
+    }
+
+    @Test
+    void mergeNuncaAceitaRevisaoAntigaOuCiComFalha() {
+        configuraMerge("bb".repeat(20), "success");
+        CentralEntregasServiceImpl dono = comMerge(42, true);
+        assertThrows(ConflitoException.class, () -> dono.merge(REPO, 7, SHA));
+        verify(github, never()).getComUsuario(CHECK, OAUTH_TK);
+        configuraMerge(SHA, "failure");
+        assertThrows(ConflitoException.class, () -> dono.merge(REPO, 7, SHA));
+        verify(github, never()).merge(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void mergeRecusaRascunhoBranchAtrasadaEFork() {
+        configuraMerge(SHA, "success");
+        CentralEntregasServiceImpl dono = comMerge(42, true);
+        JsonNode pronto = prAtual(SHA);
+        for (String troca : new String[]{
+                pronto.toString().replace("\"draft\":false", "\"draft\":true"),
+                pronto.toString().replace("\"clean\"", "\"behind\""),
+                pronto.toString().replace("\"develop\"", "\"master\""),
+                pronto.toString().replace("\"head\":{\"sha\":\"" + SHA + "\",\"repo\":{\"full_name\":\"" + ORG,
+                        "\"head\":{\"sha\":\"" + SHA + "\",\"repo\":{\"full_name\":\"fork")}) {
+            when(github.getComUsuario(PR, OAUTH_TK)).thenReturn(json(troca));
+            assertThrows(ConflitoException.class, () -> dono.merge(REPO, 7, SHA));
+        }
+        verify(github, never()).getComUsuario(CHECK, OAUTH_TK);
+        verify(github, never()).merge(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void mergeNaoAceitaCiSemTodosOsJobsObrigatorios() {
+        configuraMerge(SHA, "success");
+        when(github.getComUsuario(JOBS, OAUTH_TK)).thenReturn(json("{'total_count':1,'jobs':[{'name':'Secret Scanning',"
+                + "'status':'completed','conclusion':'success'}]}"));
+        assertThrows(ConflitoException.class, () -> comMerge(42, true).merge(REPO, 7, SHA));
+        verify(github, never()).merge(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void mergeRevalidaPrValidaJobsEInvalidaFotoAoConfirmar() {
+        organizacaoComUmRepo();
+        when(github.getComUsuario(anyString(), eq(OAUTH_TK))).thenReturn(json("{'workflow_runs':[]}"));
+        configuraMerge(SHA, "success");
+        when(github.getComUsuario(JOBS, OAUTH_TK)).thenReturn(json("{'total_count':3,'jobs':["
+                + "{'name':'Validação SQL','status':'completed','conclusion':'success'},"
+                + "{'name':'Secret Scanning','status':'completed','conclusion':'success'},"
+                + "{'name':'CD','status':'completed','conclusion':'skipped'}]}"));
+        when(github.merge(PR, SHA, OAUTH_TK)).thenReturn(json("{'merged':true,'sha':'commit-do-merge'}"));
+        CentralEntregasServiceImpl dono = comMerge(42, true);
+        dono.entregas();
+        CentralEntregasDto.ResultadoMerge r = dono.merge(REPO, 7, SHA);
+        assertTrue(r.isMesclado());
+        assertEquals("commit-do-merge", r.getSha());
+        verify(github, times(2)).getComUsuario(PR, OAUTH_TK);
+        dono.entregas();
+        verify(github, times(2)).getComUsuario(BASE + ABERTOS, OAUTH_TK);
+    }
+
+    @Test
+    void consultaEtapasPermitidasComCacheCurtoSemExporLogs() {
+        when(github.configurado()).thenReturn(true);
+        when(github.organizacao()).thenReturn(ORG);
+        when(github.get(JOBS)).thenReturn(json("{'jobs':[{'id':5,'name':'CI','status':'in_progress','conclusion':null,"
+                + "'html_url':'javascript:invalido','steps':[{'name':'Build','status':'completed','conclusion':'success'}]}]}"));
+        CentralEntregasDto.Job job = service.jobs(REPO, 99).get(0);
+        assertEquals("Build", job.getEtapas().get(0).getNome());
+        assertEquals("success", job.getEtapas().get(0).getConclusao());
+        assertNull(job.getUrl());
+        assertNull(job.getConclusao());
+        agora.set(AGORA.plusSeconds(6));
+        service.jobs(REPO, 99);
+        verify(github, times(1)).get(JOBS);
+        agora.set(AGORA.plusSeconds(8));
+        service.jobs(REPO, 99);
+        verify(github, times(2)).get(JOBS);
+        assertThrows(EntradaInvalidaException.class, () -> service.jobs("terceiro", 99));
+    }
+
+    @Test
+    void clienteEnviaTokenSeparadoMetodoEShaConfirmadoSemReusarCredencialDeLeitura() {
+        RestTemplate http = new RestTemplate();
+        MockRestServiceServer servidor = MockRestServiceServer.bindTo(http).build();
+        GithubCliente cliente = new GithubCliente(http, "https://api.github.com", "leitura", ORG);
+        servidor.expect(requestTo("https://api.github.com" + PR)).andExpect(method(HttpMethod.GET))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer " + OAUTH_TK))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+        servidor.expect(requestTo("https://api.github.com" + PR + "/merge")).andExpect(method(HttpMethod.PUT))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer " + OAUTH_TK))
+                .andExpect(content().json("{\"sha\":\"" + SHA + "\",\"merge_method\":\"squash\"}"))
+                .andRespond(withSuccess("{\"merged\":true}", MediaType.APPLICATION_JSON));
+        assertTrue(cliente.oauthSuportado());
+        cliente.getComUsuario(PR, OAUTH_TK);
+        assertTrue(cliente.merge(PR, SHA, OAUTH_TK).path("merged").asBoolean());
+        servidor.verify();
+        assertThrows(GithubCliente.GithubFalha.class, () -> cliente.merge(PR, SHA, "leitura"));
+        assertFalse(new GithubCliente(http, "https://api.github.test", "leitura", ORG).oauthSuportado());
     }
 
     // ---------------------------------------------------------------- GithubCliente (ETag, erros, configuração)

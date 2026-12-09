@@ -42,6 +42,12 @@ que depende deles.** Migrações de dados do Lugia ficam em `MIGRACAO/` (manuais
 | `NORD_COTACAO_URL` `NORD_COTACAO_TTL_SEGUNDOS` `NORD_COTACAO_TIMEOUT_SEGUNDOS` | provedor de cotação, cache (evita estourar o limite gratuito) e timeout | `https://brapi.dev/api` · `60` · `5` |
 | `NORD_GITHUB_TOKEN` `NORD_GITHUB_ORG` | Central da Equipe v2 (Entregas): token fine-grained do GitHub **só de leitura** (Pull requests, Actions, Checks e Metadata, nos repositórios da organização) e o nome da organização. Sem os dois, a tela avisa que falta configurar. Nunca é exposto pela API | — |
 | `NORD_GITHUB_URL` `NORD_GITHUB_TTL_SEGUNDOS` `NORD_GITHUB_TIMEOUT_SEGUNDOS` | API do GitHub, quanto tempo a foto dos PRs e Actions fica guardada (dividida entre quem está vendo) e timeout | `https://api.github.com` · `20` · `8` |
+| `NORD_GITHUB_MERGE_HABILITADO` | Habilita o merge manual com a conta GitHub conectada. Ative somente depois de instalar e verificar as permissões da GitHub App. | `false` |
+| `NORD_GITHUB_MERGE_USUARIO_ID` | ID numérico da conta autorizada no NordTool; ela também tem de ter `CENTRAL_EQUIPE ADMIN` | `0` |
+| `NORD_GITHUB_OAUTH_CLIENT_ID` · `NORD_GITHUB_OAUTH_CLIENT_SECRET` | Cliente da GitHub App; o segredo fica só no backend | — |
+| `NORD_GITHUB_OAUTH_REDIRECT_URL` | Callback HTTPS do backend em `/api/v1/nord-tool/central-equipe/entregas/github/callback`, idêntico ao callback cadastrado no GitHub | — |
+| `NORD_GITHUB_OAUTH_RETURN_URL` | Endereço HTTPS do frontend em `/central-equipe` (sem query/fragmento) | — |
+| `NORD_GITHUB_OAUTH_LOGIN` | Login GitHub esperado da mesma conta proprietária, conferido antes de liberar a conexão | — |
 | `ANTHROPIC_API_KEY` `OPENAI_API_KEY` `GEMINI_API_KEY` | Lugia: chaves de Claude, ChatGPT e Gemini (cada provedor aparece com chave + modelo). A da Anthropic também liga o agente | — |
 | `GROQ_API_KEY` `OPENROUTER_API_KEY` `MISTRAL_API_KEY` `NVIDIA_API_KEY` | Lugia, provedores gratuitos (só texto, sem cartão): Groq (console.groq.com), OpenRouter (openrouter.ai/keys; `openrouter/free` escolhe um modelo gratuito), Mistral (console.mistral.ai, plano Experiment) e NVIDIA (build.nvidia.com). Mistral, NVIDIA e o Gemini gratuito podem usar os pedidos para treino | — |
 | `LUGIA_MODELOS_GROQ` `LUGIA_MODELOS_OPENROUTER` `LUGIA_MODELOS_MISTRAL` `LUGIA_MODELOS_NVIDIA` | modelos desses provedores, separados por vírgula | `openai/gpt-oss-120b,llama-3.1-8b-instant` · `openrouter/free` · `mistral-small-latest` · `meta/llama-3.3-70b-instruct` |
@@ -116,3 +122,15 @@ por fornecedor e 10 comprovantes por lançamento. A JVM usa 75% da memória do c
 
 ## **Outros plugins recomendados**
 SonarQube · Spring · Docker · Maven Helper
+
+### Merge manual na Central da Equipe
+
+A listagem de PRs e o acompanhamento do GitHub Actions podem usar a credencial compartilhada de leitura existente. Sem ela, o proprietário pode visualizar os quatro repositórios após entrar no GitHub com sua conta; os dados desse token não são compartilhados com outras sessões.
+
+Crie uma GitHub App organizacional e instale-a **somente** em `nord-tool-scripts-sql`, `nord-tool-backend`, `nord-tool-frontend` e `nord-center-infra-agent`. Para a conta conectada ler PRs e Actions e mesclar, configure permissões de repositório: Metadata leitura (obrigatória), Pull requests leitura, Actions leitura, Checks leitura e Contents escrita; a conta GitHub precisa ter, ela mesma, permissão no destino. Use o [fluxo oficial de autorização de usuário](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app). Não use token de administrador, credencial de merge compartilhada ou opção de contornar regras.
+
+O frontend inicia no botão **Conectar GitHub**, redireciona para o GitHub e confirma a autorização na mesma aba da sessão original do NordTool. O callback usa estado aleatório de uso único, PKCE S256 e retorno fixo; o código e as credenciais não chegam ao frontend. O GitHub devolve uma credencial de usuário com validade máxima de oito horas; o backend guarda apenas a credencial de acesso em memória, por sessão, nunca o refresh token. Reinício do backend, expiração, desconexão ou novo login no NordTool exigem reconexão. O fluxo requer uma única instância do backend nesta versão. Não capture query strings do callback em configurações de log/telemetria.
+
+ O merge integra **somente** branches do mesmo repositório para `develop`, após confirmação do SHA pelo operador autorizado. O backend reconsulta os pipelines obrigatórios e rejeita verificações ausentes, revisão obsoleta, PR aberto como rascunho ou estado que ainda não esteja limpo no GitHub. O GitHub também recebe o SHA esperado e aplica as regras de revisão e proteção configuradas. Configure e verifique essas regras no GitHub; a Central não as cria nem as ignora.
+
+O operador preserva a ordem de dependência das entregas encadeadas: Scripts → Backend → Frontend → Infra. A Central não presume que todo PR aberto em um repositório antecede qualquer PR dos demais. Uma só ação é realizada por confirmação; não há merge em lote ou automático.
