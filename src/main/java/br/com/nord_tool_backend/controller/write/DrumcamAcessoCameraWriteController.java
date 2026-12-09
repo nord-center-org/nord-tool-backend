@@ -26,7 +26,7 @@ public class DrumcamAcessoCameraWriteController implements BaseResponse {
     @PostMapping
     public ResponseEntity<ApiResponseBody<DrumcamAcessoCameraDto>> liberar(@Valid @RequestBody DrumcamAcessoCameraForm form) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(ok(service.liberarCamera(form.getCamera(), form.getEmail(), form.getMinutos())).getBody());
+                .body(ok(service.liberarCamera(form.getCamera(), form.getEmail(), form.getMinutos(), form.isTodos())).getBody());
     }
 
     @DeleteMapping("/{id}")

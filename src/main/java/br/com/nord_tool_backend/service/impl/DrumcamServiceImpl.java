@@ -38,6 +38,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -129,9 +130,17 @@ public class DrumcamServiceImpl implements DrumcamService {
         private Acesso(Conexao conexao, UsuarioAutenticado autor, Usuario destino, Instant expiraEm) {
             this.camera = conexao.canal.id();
             this.dono = autor.getId();
-            this.destinatario = destino.getId();
-            this.destinatarioNome = destino.getNmNome();
+            this.destinatario = destino == null ? null : destino.getId();
+            this.destinatarioNome = destino == null ? "" : destino.getNmNome();
             this.expiraEm = expiraEm;
+        }
+
+        private boolean todos() {
+            return destinatario == null;
+        }
+
+        private boolean permiteAssistir(Long usuario) {
+            return !dono.equals(usuario) && (todos() || destinatario.equals(usuario));
         }
     }
 
@@ -398,7 +407,7 @@ public class DrumcamServiceImpl implements DrumcamService {
         limpar();
         List<DrumcamAcessoCameraDto> lista = new ArrayList<>();
         for (Acesso acesso : acessos.values()) {
-            if (eu.equals(acesso.dono) || eu.equals(acesso.destinatario)) {
+            if (eu.equals(acesso.dono) || acesso.permiteAssistir(eu)) {
                 lista.add(dtoAcesso(acesso, eu.equals(acesso.dono)));
             }
         }
@@ -407,24 +416,28 @@ public class DrumcamServiceImpl implements DrumcamService {
     }
 
     @Override
-    public synchronized DrumcamAcessoCameraDto liberarCamera(String idCamera, String email, Integer minutos) {
+    public synchronized DrumcamAcessoCameraDto liberarCamera(String idCamera, String email, Integer minutos, boolean todos) {
         UsuarioAutenticado eu = autorizacao.exigir(Modulo.REPERTORIO, Acao.ESCRITA);
-        if (minutos == null || !DURACOES_CAMERA.contains(minutos) || email == null || email.isBlank() || email.length() > 254) {
-            throw new EntradaInvalidaException("Informe uma conta e um prazo permitido.");
+        boolean temEmail = email != null && !email.isBlank();
+        if (minutos == null || !DURACOES_CAMERA.contains(minutos) || todos == temEmail || (temEmail && email.length() > 254)) {
+            throw new EntradaInvalidaException("Escolha um público e um prazo permitido.");
         }
         Conexao camera = conexoes.get(idCamera);
         if (camera == null || !eu.getId().equals(camera.idUsuario) || !camera.suportaPrevia) {
             throw new NaoEncontradoException("Câmera indisponível para compartilhar.");
         }
         limpar();
-        long totalDoDono = acessos.values().stream().filter(a -> a.dono.equals(eu.getId())).count();
-        if (totalDoDono >= MAX_ACESSOS_POR_DONO || acessos.size() >= MAX_ACESSOS) {
-            throw new EntradaInvalidaException("Limite de acessos temporários ativos.");
-        }
-        Usuario destino = usuarios.buscarPorEmail(email.strip()).filter(u -> Boolean.TRUE.equals(u.getInAtivo()))
+        Usuario destino = todos ? null : usuarios.buscarPorEmail(email.strip()).filter(u -> Boolean.TRUE.equals(u.getInAtivo()))
             .filter(u -> !eu.getId().equals(u.getId()))
             .orElseThrow(() -> new NaoEncontradoException("Conta indisponível para compartilhar."));
-        acessos.values().removeIf(a -> a.camera.equals(idCamera) && a.destinatario.equals(destino.getId()));
+        Long destinatario = destino == null ? null : destino.getId();
+        boolean renovacao = acessos.values().stream().anyMatch(a -> a.camera.equals(idCamera)
+            && Objects.equals(a.destinatario, destinatario));
+        long totalDoDono = acessos.values().stream().filter(a -> a.dono.equals(eu.getId())).count();
+        if (!renovacao && (totalDoDono >= MAX_ACESSOS_POR_DONO || acessos.size() >= MAX_ACESSOS)) {
+            throw new EntradaInvalidaException("Limite de acessos temporários ativos.");
+        }
+        acessos.values().removeIf(a -> a.camera.equals(idCamera) && Objects.equals(a.destinatario, destinatario));
         Acesso acesso = new Acesso(camera, eu, destino, clock.instant().plus(Duration.ofMinutes(minutos)));
         acessos.put(acesso.id, acesso);
         return dtoAcesso(acesso, true);
@@ -435,7 +448,7 @@ public class DrumcamServiceImpl implements DrumcamService {
         Long eu = autorizacao.exigir(Modulo.REPERTORIO, Acao.LEITURA).getId();
         Instant agora = clock.instant();
         Acesso acesso = acessos.get(id);
-        if (acesso == null || !acesso.destinatario.equals(eu) || !agora.isBefore(acesso.expiraEm)) {
+        if (acesso == null || !acesso.permiteAssistir(eu) || !agora.isBefore(acesso.expiraEm)) {
             throw new NaoEncontradoException("Acesso à câmera indisponível.");
         }
         Conexao camera = conexoes.get(acesso.camera);
@@ -457,7 +470,7 @@ public class DrumcamServiceImpl implements DrumcamService {
         Acesso acesso = acessos.get(id);
         if (acesso == null || !acesso.dono.equals(eu)) throw new NaoEncontradoException("Acesso à câmera indisponível.");
         acessos.remove(id);
-        if (acessos.values().stream().noneMatch(a -> a.camera.equals(acesso.camera))) {
+        if (acessos.values().stream().noneMatch(a -> a.camera.equals(acesso.camera) && clock.instant().isBefore(a.expiraEm))) {
             Conexao camera = conexoes.get(acesso.camera);
             if (camera != null) pararPrevia(camera);
         }
@@ -466,7 +479,7 @@ public class DrumcamServiceImpl implements DrumcamService {
     private DrumcamAcessoCameraDto dtoAcesso(Acesso acesso, boolean enviado) {
         Conexao camera = conexoes.get(acesso.camera);
         return new DrumcamAcessoCameraDto(acesso.id, acesso.camera, camera.nome,
-            enviado ? acesso.destinatarioNome : "", acesso.expiraEm, enviado);
+            enviado ? acesso.destinatarioNome : "", acesso.expiraEm, enviado, acesso.todos());
     }
 
     /** Quadro descartável. O servidor limita a taxa e só mantém a última imagem, durante um pedido autenticado. */

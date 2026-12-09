@@ -13,4 +13,5 @@ public class DrumcamAcessoCameraDto {
     String conta;
     Instant expiraEm;
     boolean enviado;
+    boolean todos;
 }
