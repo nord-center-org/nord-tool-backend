@@ -431,7 +431,7 @@ class GameSalaServiceImplTest {
 
         assertThrows(ConflitoException.class, () -> como(1, () -> service.criar("sn-" + CARTUCHO, celular)));
         assertThrows(AcessoNegadoException.class, () -> como(1, () -> service.quadrosSnes(codigo, 0, celular)));
-        assertThrows(AcessoNegadoException.class, () -> como(1, () -> service.fecharSnes(codigo)));
+        assertThrows(AcessoNegadoException.class, () -> como(1, () -> { service.fecharSnes(codigo); return null; }));
         assertThrows(EntradaInvalidaException.class, () -> como(1, () -> service.entrarSnes(codigo, "invalido")));
         GameSalaDto ingressoCel = como(1, () -> service.entrarSnes(codigo, celular));
         assertTrue(ingressoPc.isAnfitriao());
@@ -442,7 +442,7 @@ class GameSalaServiceImplTest {
         assertTrue(convidado.recebidas.stream().anyMatch(msg -> msg.contains("\"replay\":true")));
         assertEquals("[[0,1,0,0,0,0]]", como(1, () -> service.quadrosSnes(codigo, 0, celular)).path("quadros").toString());
         assertThrows(AcessoNegadoException.class, () -> como(1, () -> service.quadrosSnes(codigo, 0, outro)));
-        assertThrows(AcessoNegadoException.class, () -> como(1, () -> service.fecharSnes(codigo, celular)));
+        assertThrows(AcessoNegadoException.class, () -> como(1, () -> { service.fecharSnes(codigo, celular); return null; }));
         assertThrows(AcessoNegadoException.class, () -> como(2, () -> service.quadrosSnes(codigo, 0, celular)));
 
         service.receber(convidado, pronto(MOTOR, false));
