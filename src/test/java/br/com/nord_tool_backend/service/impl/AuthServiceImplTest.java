@@ -355,6 +355,24 @@ class AuthServiceImplTest {
     }
 
     @Test
+    void emailNaoConfirmadoEntraNosPrimeirosDiasEDepoisPedeAConfirmacao() {
+        Usuario novo = usuario(true, null, 1);
+        novo.setDhCriacao(AGORA_LOCAL.minusDays(6));
+        when(repository.buscarPorEmail("admin@nord.com")).thenReturn(Optional.of(novo));
+        assertNotNull(service.login(form("admin@nord.com", SENHA), IP).getToken());
+
+        Usuario antigo = usuario(true, null, 1);
+        antigo.setDhCriacao(AGORA_LOCAL.minusDays(7));
+        when(repository.buscarPorEmail("admin@nord.com")).thenReturn(Optional.of(antigo));
+        br.com.nord_tool_backend.exception.NegocioException e = assertThrows(br.com.nord_tool_backend.exception.NegocioException.class,
+                () -> service.login(form("admin@nord.com", SENHA), IP));
+        assertEquals(AuthServiceImpl.CD_EMAIL_NAO_CONFIRMADO, e.getCdErro());
+
+        antigo.setDhEmailConfirmado(AGORA_LOCAL.minusDays(1));
+        assertNotNull(service.login(form("admin@nord.com", SENHA), IP).getToken());
+    }
+
+    @Test
     void loginComSenhaProvisoriaPedeASenhaNovaSemEntrar() {
         Usuario provisorio = comProvisoria("ABCDE23456", AGORA_LOCAL.plusHours(1));
         when(repository.buscarPorEmail("admin@nord.com")).thenReturn(Optional.of(provisorio));

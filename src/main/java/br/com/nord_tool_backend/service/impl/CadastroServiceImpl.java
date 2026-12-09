@@ -5,6 +5,7 @@ import br.com.nord_tool_backend.domain.Usuario;
 import br.com.nord_tool_backend.dto.MensagemDto;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.form.CadastroForm;
+import br.com.nord_tool_backend.form.ConfirmarEmailForm;
 import br.com.nord_tool_backend.form.EsqueciSenhaForm;
 import br.com.nord_tool_backend.form.RedefinirSenhaForm;
 import br.com.nord_tool_backend.repository.CadastroRepository;
@@ -30,8 +31,10 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Cadastro pelo próprio usuário (fica PENDENTE até o admin aprovar) e recuperação de senha por e-mail.
- * As respostas não revelam se um e-mail existe: cadastro repetido e pedido de senha respondem sempre o mesmo.
+ * Cadastro pelo próprio usuário, confirmação de e-mail e recuperação de senha por e-mail.
+ * Acessos v4: a conta nasce ativa no perfil BASICO (sem aprovação) e recebe um link para confirmar o e-mail; sem
+ * confirmar, o login vale por {@link #DIAS_SEM_CONFIRMAR} dias (a regra fica no AuthServiceImpl).
+ * As respostas não revelam se um e-mail existe: cadastro repetido e pedidos de link respondem sempre o mesmo.
  */
 @Slf4j
 @Service
@@ -42,7 +45,15 @@ public class CadastroServiceImpl implements CadastroService {
     static final int MAX_PEDIDOS_IP = 5;
     static final int MAX_PEDIDOS_EMAIL = 3;
     static final int MAX_REDEFINICOES_IP = 10;
-    static final String MSG_CADASTRO = "Cadastro enviado. Assim que o administrador da obra aprovar, você poderá entrar.";
+    static final int DIAS_VALIDADE_CONFIRMACAO = 7;
+    public static final int DIAS_SEM_CONFIRMAR = 7;
+    static final int MAX_CONFIRMACOES_IP = 20;
+    static final int MAX_REENVIOS_IP = 5;
+    static final int MAX_REENVIOS_EMAIL = 3;
+    static final String MSG_CADASTRO = "Conta criada. Você já pode entrar. Enviamos um link para confirmar o seu e-mail.";
+    static final String MSG_REENVIO = "Se o e-mail estiver cadastrado e ainda não confirmado, enviamos um novo link. Ele vale 7 dias.";
+    static final String MSG_CONFIRMADO = "E-mail confirmado. Tudo certo com a sua conta.";
+    static final String MSG_CONFIRMACAO_INVALIDA = "Este link é inválido ou expirou. Entre no NordTool e peça um novo link.";
     static final String MSG_ESQUECI = "Se o e-mail estiver cadastrado, enviamos um link para criar uma nova senha. Ele vale 30 minutos.";
     static final String MSG_REDEFINIDA = "Senha alterada. Entre com a nova senha.";
     static final String MSG_LINK_INVALIDO = "Este link é inválido ou expirou. Peça um novo em \"Esqueci a senha\".";
@@ -91,9 +102,56 @@ public class CadastroServiceImpl implements CadastroService {
         }
         String celular = form.getNrCelular() == null || form.getNrCelular().isBlank() ? null : form.getNrCelular().trim();
         Long idObra = obra == null ? null : obra.getId();
-        repository.inserirPendente(form.getNmNome().trim(), mail, passwordEncoder.encode(form.getSenha()), celular, idObra);
-        log.info("Novo cadastro pendente (obra {})", idObra == null ? "a definir" : idObra);
+        Long idUsuario = repository.inserirConta(form.getNmNome().trim(), mail, passwordEncoder.encode(form.getSenha()), celular, idObra);
+        log.info("Nova conta criada no perfil básico (obra solicitada {})", idObra == null ? "nenhuma" : idObra);
+        enviarConfirmacao(idUsuario, form.getNmNome().trim(), mail);
         return new MensagemDto(MSG_CADASTRO);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public MensagemDto confirmarEmail(ConfirmarEmailForm form, String ip) {
+        limite.registrar("confirmar-ip:" + ip, MAX_CONFIRMACOES_IP);
+        CadastroRepository.TokenRedefinicao t = repository.buscarConfirmacao(sha256(form.getToken().trim()))
+                .filter(x -> x.uso == null && x.expira.isAfter(LocalDateTime.now(clock)))
+                .orElseThrow(() -> new EntradaInvalidaException("LINK_INVALIDO", MSG_CONFIRMACAO_INVALIDA));
+        if (!repository.usarConfirmacao(t.id)) throw new EntradaInvalidaException("LINK_INVALIDO", MSG_CONFIRMACAO_INVALIDA);
+        repository.invalidarConfirmacoes(t.idUsuario);
+        repository.marcarEmailConfirmado(t.idUsuario);
+        return new MensagemDto(MSG_CONFIRMADO);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public MensagemDto reenviarConfirmacao(EsqueciSenhaForm form, String ip) {
+        String mail = form.getNmEmail().trim().toLowerCase(Locale.ROOT);
+        limite.registrar("reenvio-ip:" + ip, MAX_REENVIOS_IP);
+        limite.registrar("reenvio-email:" + mail, MAX_REENVIOS_EMAIL);
+        usuarioRepository.buscarPorEmail(mail)
+                .filter(u -> Boolean.TRUE.equals(u.getInAtivo()) && u.getDhEmailConfirmado() == null
+                        && !"RECUSADO".equals(u.getCdSituacaoCadastro()))
+                .ifPresent(u -> {
+                    repository.invalidarConfirmacoes(u.getId());
+                    enviarConfirmacao(u.getId(), u.getNmNome(), u.getNmEmail());
+                });
+        return new MensagemDto(MSG_REENVIO);
+    }
+
+    /** Gera o link de confirmação e manda por e-mail. Sem NORD_APP_URL não há link para mandar: só registra o aviso. */
+    private void enviarConfirmacao(Long idUsuario, String nome, String mail) {
+        if (urlApp.isEmpty()) {
+            log.warn("Link de confirmação não enviado: NORD_APP_URL não configurada");
+            return;
+        }
+        String token = gerarToken();
+        repository.inserirConfirmacao(idUsuario, sha256(token), LocalDateTime.now(clock).plusDays(DIAS_VALIDADE_CONFIRMACAO));
+        email.enviar(mail, "NordTool — confirme o seu e-mail",
+                "Olá, " + nome + ".\n\n"
+                        + "Sua conta no NordTool foi criada. Para confirmar que este e-mail é seu, abra o link abaixo "
+                        + "(vale " + DIAS_VALIDADE_CONFIRMACAO + " dias e só pode ser usado uma vez):\n\n"
+                        + urlApp + "/confirmar-email?token=" + token + "\n\n"
+                        + "Sem a confirmação, a conta continua entrando por " + DIAS_SEM_CONFIRMAR + " dias.\n"
+                        + "Se não foi você que criou a conta, ignore este e-mail.");
     }
 
     @Override

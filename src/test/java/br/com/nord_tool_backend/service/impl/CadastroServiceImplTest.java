@@ -5,6 +5,7 @@ import br.com.nord_tool_backend.domain.Usuario;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.exception.LimiteRequisicoesException;
 import br.com.nord_tool_backend.form.CadastroForm;
+import br.com.nord_tool_backend.form.ConfirmarEmailForm;
 import br.com.nord_tool_backend.form.EsqueciSenhaForm;
 import br.com.nord_tool_backend.form.RedefinirSenhaForm;
 import br.com.nord_tool_backend.repository.CadastroRepository;
@@ -89,24 +90,99 @@ class CadastroServiceImplTest {
     // ---------- cadastro ----------
 
     @Test
-    void cadastroCriaPendenteNaObraDoCodigo() {
+    void cadastroCriaContaAtivaEMandaLinkDeConfirmacao() {
         when(repository.buscarObraAtivaPorCodigo("nord2026")).thenReturn(Optional.of(obra()));
-        service.cadastrar(form(), "1.1.1.1");
-        verify(repository).inserirPendente("João Encarregado", "joao@obra.com", "HASH", null, 3L);
+        when(repository.inserirConta(any(), any(), any(), any(), any())).thenReturn(9L);
+        assertEquals(CadastroServiceImpl.MSG_CADASTRO, service.cadastrar(form(), "1.1.1.1").getTxMensagem());
+        verify(repository).inserirConta("João Encarregado", "joao@obra.com", "HASH", null, 3L);
         verify(limite).registrar("cadastro-ip:1.1.1.1", CadastroServiceImpl.MAX_CADASTROS_IP);
+        // O link vale 7 dias, só o hash do token vai para o banco e o e-mail leva o token aberto.
+        ArgumentCaptor<String> hash = ArgumentCaptor.forClass(String.class);
+        verify(repository).inserirConfirmacao(eq(9L), hash.capture(), eq(LocalDateTime.now(RELOGIO).plusDays(7)));
+        ArgumentCaptor<String> corpo = ArgumentCaptor.forClass(String.class);
+        verify(email).enviar(eq("joao@obra.com"), eq("NordTool — confirme o seu e-mail"), corpo.capture());
+        String token = corpo.getValue().replaceAll("(?s).*confirmar-email\\?token=(\\S+).*", "$1");
+        assertTrue(corpo.getValue().contains("https://app.nord/confirmar-email?token="));
+        assertEquals(CadastroServiceImpl.sha256(token), hash.getValue());
     }
 
     @Test
-    void cadastroSemCodigoDaObraFicaPendenteParaOAdminDefinir() {
+    void cadastroSemUrlDoAppCriaAContaSemMandarLink() {
+        CadastroServiceImpl semUrl = new CadastroServiceImpl(repository, usuarios, encoder, limite, email, sessao, RELOGIO, " ");
+        when(repository.buscarObraAtivaPorCodigo("nord2026")).thenReturn(Optional.of(obra()));
+        semUrl.cadastrar(form(), "ip");
+        verify(repository).inserirConta("João Encarregado", "joao@obra.com", "HASH", null, 3L);
+        verify(repository, never()).inserirConfirmacao(any(), any(), any());
+        verify(email, never()).enviar(any(), any(), any());
+    }
+
+    // ---------- confirmação de e-mail ----------
+
+    private static ConfirmarEmailForm confirmar(String token) {
+        ConfirmarEmailForm f = new ConfirmarEmailForm();
+        f.setToken(token);
+        return f;
+    }
+
+    @Test
+    void linkValidoConfirmaOEmailUmaVezSo() {
+        when(repository.buscarConfirmacao(CadastroServiceImpl.sha256("tok")))
+                .thenReturn(Optional.of(new CadastroRepository.TokenRedefinicao(5L, 9L, LocalDateTime.now(RELOGIO).plusDays(1), null)));
+        when(repository.usarConfirmacao(5L)).thenReturn(true);
+        assertEquals(CadastroServiceImpl.MSG_CONFIRMADO, service.confirmarEmail(confirmar(" tok "), "ip").getTxMensagem());
+        verify(repository).marcarEmailConfirmado(9L);
+        verify(repository).invalidarConfirmacoes(9L);
+        verify(limite).registrar("confirmar-ip:ip", CadastroServiceImpl.MAX_CONFIRMACOES_IP);
+    }
+
+    @Test
+    void linkVencidoUsadoOuDesconhecidoNaoConfirma() {
+        LocalDateTime agora = LocalDateTime.now(RELOGIO);
+        when(repository.buscarConfirmacao(CadastroServiceImpl.sha256("vencido")))
+                .thenReturn(Optional.of(new CadastroRepository.TokenRedefinicao(1L, 9L, agora.minusMinutes(1), null)));
+        when(repository.buscarConfirmacao(CadastroServiceImpl.sha256("usado")))
+                .thenReturn(Optional.of(new CadastroRepository.TokenRedefinicao(2L, 9L, agora.plusDays(1), agora)));
+        when(repository.buscarConfirmacao(CadastroServiceImpl.sha256("corrida")))
+                .thenReturn(Optional.of(new CadastroRepository.TokenRedefinicao(3L, 9L, agora.plusDays(1), null)));
+        for (String t : new String[]{"vencido", "usado", "nada", "corrida"}) {
+            assertThrows(EntradaInvalidaException.class, () -> service.confirmarEmail(confirmar(t), "ip"));
+        }
+        verify(repository, never()).marcarEmailConfirmado(anyLong());
+    }
+
+    @Test
+    void reenvioSoMandaParaContaAtivaNaoConfirmadaERespondeSempreIgual() {
+        EsqueciSenhaForm f = new EsqueciSenhaForm();
+        f.setNmEmail(" Joao@Obra.com ");
+        Usuario naoConfirmado = usuario(true, "APROVADO");
+        when(usuarios.buscarPorEmail("joao@obra.com")).thenReturn(Optional.of(naoConfirmado));
+        assertEquals(CadastroServiceImpl.MSG_REENVIO, service.reenviarConfirmacao(f, "ip").getTxMensagem());
+        verify(repository).invalidarConfirmacoes(9L);
+        verify(email).enviar(eq("joao@obra.com"), eq("NordTool — confirme o seu e-mail"), anyString());
+        verify(limite).registrar("reenvio-email:joao@obra.com", CadastroServiceImpl.MAX_REENVIOS_EMAIL);
+
+        Usuario confirmado = usuario(true, "APROVADO");
+        confirmado.setDhEmailConfirmado(LocalDateTime.now(RELOGIO));
+        for (Usuario u : new Usuario[]{confirmado, usuario(false, "APROVADO"), usuario(true, "RECUSADO")}) {
+            when(usuarios.buscarPorEmail("joao@obra.com")).thenReturn(Optional.of(u));
+            assertEquals(CadastroServiceImpl.MSG_REENVIO, service.reenviarConfirmacao(f, "ip").getTxMensagem());
+        }
+        when(usuarios.buscarPorEmail("joao@obra.com")).thenReturn(Optional.empty());
+        assertEquals(CadastroServiceImpl.MSG_REENVIO, service.reenviarConfirmacao(f, "ip").getTxMensagem());
+        verify(email, org.mockito.Mockito.times(1)).enviar(any(), any(), any());
+    }
+
+    @Test
+    void cadastroSemCodigoDaObraCriaContaSemObra() {
         CadastroForm f = form();
         f.setCdObra("  ");
         service.cadastrar(f, "1.1.1.1");
         verify(repository, never()).buscarObraAtivaPorCodigo(any());
-        verify(repository).inserirPendente("João Encarregado", "joao@obra.com", "HASH", null, null);
+        verify(repository).inserirConta("João Encarregado", "joao@obra.com", "HASH", null, null);
         CadastroForm semCampo = form();
         semCampo.setCdObra(null);
         service.cadastrar(semCampo, "1.1.1.1");
-        verify(repository, org.mockito.Mockito.times(2)).inserirPendente("João Encarregado", "joao@obra.com", "HASH", null, null);
+        verify(repository, org.mockito.Mockito.times(2)).inserirConta("João Encarregado", "joao@obra.com", "HASH", null, null);
     }
 
     @Test
@@ -116,7 +192,7 @@ class CadastroServiceImplTest {
         CadastroForm fraca = form();
         fraca.setSenha("123");
         assertThrows(EntradaInvalidaException.class, () -> service.cadastrar(fraca, "ip"));
-        verify(repository, never()).inserirPendente(any(), any(), any(), any(), any());
+        verify(repository, never()).inserirConta(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -124,7 +200,7 @@ class CadastroServiceImplTest {
         when(repository.buscarObraAtivaPorCodigo("nord2026")).thenReturn(Optional.of(obra()));
         when(repository.emailExiste("joao@obra.com")).thenReturn(true);
         assertEquals(CadastroServiceImpl.MSG_CADASTRO, service.cadastrar(form(), "ip").getTxMensagem());
-        verify(repository, never()).inserirPendente(any(), any(), any(), any(), any());
+        verify(repository, never()).inserirConta(any(), any(), any(), any(), any());
         verify(email).enviar(eq("joao@obra.com"), any(), any());
     }
 

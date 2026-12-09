@@ -40,10 +40,24 @@ public class AuthWriteController implements BaseResponse {
 
     @ResponseStatus(HttpStatus.CREATED)
     @PostMapping("/cadastro")
-    @Operation(summary = "Cria a conta (fica aguardando a aprovação do admin, sem nenhum acesso)")
+    @Operation(summary = "Cria a conta já ativa no perfil básico e manda o link de confirmação do e-mail")
     public ResponseEntity<ApiResponseBody<br.com.nord_tool_backend.dto.MensagemDto>> cadastrar(
             @Valid @RequestBody br.com.nord_tool_backend.form.CadastroForm form, HttpServletRequest request) {
         return created(cadastroService.cadastrar(form, request.getRemoteAddr()));
+    }
+
+    @PostMapping("/confirmar-email")
+    @Operation(summary = "Confirma o e-mail pelo token do link enviado no cadastro")
+    public ResponseEntity<ApiResponseBody<br.com.nord_tool_backend.dto.MensagemDto>> confirmarEmail(
+            @Valid @RequestBody br.com.nord_tool_backend.form.ConfirmarEmailForm form, HttpServletRequest request) {
+        return ok(cadastroService.confirmarEmail(form, request.getRemoteAddr()));
+    }
+
+    @PostMapping("/reenviar-confirmacao")
+    @Operation(summary = "Manda um novo link de confirmação de e-mail (resposta igual exista ou não o e-mail)")
+    public ResponseEntity<ApiResponseBody<br.com.nord_tool_backend.dto.MensagemDto>> reenviarConfirmacao(
+            @Valid @RequestBody br.com.nord_tool_backend.form.EsqueciSenhaForm form, HttpServletRequest request) {
+        return ok(cadastroService.reenviarConfirmacao(form, request.getRemoteAddr()));
     }
 
     @PostMapping("/esqueci-senha")
