@@ -12,8 +12,10 @@ public class DrumcamAcessoCameraForm {
     @NotBlank @Size(max = 128)
     private String camera;
 
-    @NotBlank @Email @Size(max = 254)
+    @Email @Size(max = 254)
     private String email;
+
+    private boolean todos;
 
     @NotNull
     private Integer minutos;

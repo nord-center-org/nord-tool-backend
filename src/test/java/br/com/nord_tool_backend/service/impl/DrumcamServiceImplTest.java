@@ -137,7 +137,7 @@ class DrumcamServiceImplTest {
     private DrumcamAcessoCameraDto liberar() {
         usuarioAtual = 1L;
         when(usuarios.buscarPorEmail("musico@obra.com")).thenReturn(Optional.of(destinatario(2L, true)));
-        return service.liberarCamera("cam1", "musico@obra.com", 15);
+        return service.liberarCamera("cam1", "musico@obra.com", 15, false);
     }
 
     @Test
@@ -209,17 +209,85 @@ class DrumcamServiceImplTest {
     @Test
     void exigeAcessoAoModuloDonoDaCameraContaAtivaEPrazoPermitido() {
         cameraTemporaria();
-        assertThrows(EntradaInvalidaException.class, () -> service.liberarCamera("cam1", "musico@obra.com", 1));
-        assertThrows(EntradaInvalidaException.class, () -> service.liberarCamera("cam1", "", 15));
-        assertThrows(NaoEncontradoException.class, () -> service.liberarCamera("cam1", "desconhecido@obra.com", 15));
+        assertThrows(EntradaInvalidaException.class, () -> service.liberarCamera("cam1", "musico@obra.com", 1, false));
+        assertThrows(EntradaInvalidaException.class, () -> service.liberarCamera("cam1", "", 15, false));
+        assertThrows(NaoEncontradoException.class, () -> service.liberarCamera("cam1", "desconhecido@obra.com", 15, false));
         when(usuarios.buscarPorEmail("musico@obra.com")).thenReturn(Optional.of(destinatario(2L, false)));
-        assertThrows(NaoEncontradoException.class, () -> service.liberarCamera("cam1", "musico@obra.com", 15));
+        assertThrows(NaoEncontradoException.class, () -> service.liberarCamera("cam1", "musico@obra.com", 15, false));
         usuarioAtual = 3L;
-        assertThrows(NaoEncontradoException.class, () -> service.liberarCamera("cam1", "musico@obra.com", 15));
+        assertThrows(NaoEncontradoException.class, () -> service.liberarCamera("cam1", "musico@obra.com", 15, false));
         when(autorizacao.exigir(Modulo.REPERTORIO, Acao.ESCRITA)).thenThrow(new AcessoNegadoException("Sem acesso"));
         assertThrows(AcessoNegadoException.class, this::liberar);
         when(autorizacao.exigir(Modulo.REPERTORIO, Acao.LEITURA)).thenThrow(new AcessoNegadoException("Sem acesso"));
         assertThrows(AcessoNegadoException.class, service::listarAcessos);
+    }
+
+    @Test
+    void todosComLeituraVeemSoAPreviaAteODonoRevogar() throws Exception {
+        Canal camera = cameraTemporaria();
+        Canal leitor = conectar(2L, "controle", null, "leitor");
+        assertTrue(service.listarAcessos().isEmpty());
+        assertThrows(NaoEncontradoException.class, () -> service.liberarCamera("cam1", null, 15, true));
+
+        usuarioAtual = 1L;
+        assertThrows(EntradaInvalidaException.class, () -> service.liberarCamera("cam1", "teste@example.test", 15, true));
+        assertThrows(EntradaInvalidaException.class, () -> service.liberarCamera("cam1", null, 15, false));
+        DrumcamAcessoCameraDto aberto = service.liberarCamera("cam1", null, 15, true);
+        assertTrue(aberto.isTodos());
+        assertTrue(aberto.isEnviado());
+        assertThrows(NaoEncontradoException.class, () -> service.previaCompartilhada(aberto.getId()));
+
+        usuarioAtual = 2L;
+        DrumcamAcessoCameraDto recebido = service.listarAcessos().get(0);
+        assertTrue(recebido.isTodos());
+        assertFalse(recebido.isEnviado());
+        assertEquals("", service.previaCompartilhada(aberto.getId()).getJpeg());
+        assertTrue(ultima(camera).path("ativo").asBoolean());
+        int mensagens = camera.recebidas.size();
+        service.receber(leitor, "{\"t\":\"sinal\",\"camera\":\"cam1\",\"dados\":{\"tipo\":\"quero\"}}");
+        service.receber(leitor, "{\"t\":\"req\",\"camera\":\"cam1\",\"id\":1,\"m\":\"POST\",\"c\":\"gravar\"}");
+        assertEquals(mensagens, camera.recebidas.size());
+        assertEquals(503, ultima(leitor).path("s").asInt());
+        assertThrows(NaoEncontradoException.class, () -> service.revogarAcessoCamera(aberto.getId()));
+        service.receber(camera, "{\"t\":\"previa-camera\",\"jpeg\":\"" + JPEG + "\"}");
+        assertEquals(JPEG, service.previaCompartilhada(aberto.getId()).getJpeg());
+
+        usuarioAtual = 3L;
+        assertEquals(JPEG, service.previaCompartilhada(aberto.getId()).getJpeg());
+        usuarioAtual = 1L;
+        service.revogarAcessoCamera(aberto.getId());
+        assertFalse(ultima(camera).path("ativo").asBoolean());
+        usuarioAtual = 2L;
+        assertTrue(service.listarAcessos().isEmpty());
+        assertThrows(NaoEncontradoException.class, () -> service.previaCompartilhada(aberto.getId()));
+        when(autorizacao.exigir(Modulo.REPERTORIO, Acao.LEITURA)).thenThrow(new AcessoNegadoException("Sem acesso"));
+        assertThrows(AcessoNegadoException.class, () -> service.previaCompartilhada(aberto.getId()));
+    }
+
+    @Test
+    void conviteIndividualPermaneceSeparadoDaLiberacaoParaTodos() {
+        Canal camera = cameraTemporaria();
+        DrumcamAcessoCameraDto individual = liberar();
+        DrumcamAcessoCameraDto geral = service.liberarCamera("cam1", null, 15, true);
+        DrumcamAcessoCameraDto renovado = service.liberarCamera("cam1", null, 15, true);
+        assertNotEquals(geral.getId(), renovado.getId());
+        assertEquals(2, service.listarAcessos().size());
+        usuarioAtual = 3L;
+        assertEquals(1, service.listarAcessos().size());
+        assertThrows(NaoEncontradoException.class, () -> service.previaCompartilhada(geral.getId()));
+        assertThrows(NaoEncontradoException.class, () -> service.previaCompartilhada(individual.getId()));
+        usuarioAtual = 1L;
+        service.revogarAcessoCamera(renovado.getId());
+        usuarioAtual = 2L;
+        assertEquals(individual.getId(), service.listarAcessos().get(0).getId());
+        assertEquals("", service.previaCompartilhada(individual.getId()).getJpeg());
+        usuarioAtual = 1L;
+        DrumcamAcessoCameraDto expira = service.liberarCamera("cam1", null, 15, true);
+        relogio.andar(Duration.ofMinutes(15));
+        usuarioAtual = 3L;
+        assertThrows(NaoEncontradoException.class, () -> service.previaCompartilhada(expira.getId()));
+        assertTrue(service.listarAcessos().isEmpty());
+        service.desconectar(camera);
     }
 
     @Test

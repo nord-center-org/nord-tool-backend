@@ -26,7 +26,7 @@ public interface DrumcamService {
 
     List<DrumcamAcessoCameraDto> listarAcessos();
 
-    DrumcamAcessoCameraDto liberarCamera(String camera, String email, Integer minutos);
+    DrumcamAcessoCameraDto liberarCamera(String camera, String email, Integer minutos, boolean todos);
 
     DrumcamPreviaCameraDto previaCompartilhada(String id);
 
