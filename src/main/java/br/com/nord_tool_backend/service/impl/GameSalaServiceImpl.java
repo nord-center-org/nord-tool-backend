@@ -399,7 +399,9 @@ public class GameSalaServiceImpl implements GameSalaService {
             if (vaga != sala.vagaAnfitriao() || sala.snes.emPartida()) return;
             int ativos = vagasSnesConectadas(sala);
             if (!sala.snes.podeIniciar(ativos)) {
-                enviarErro(sala.anfitriao(), "Aguarde a preparação do jogo e dos controles.");
+                // Um convidado pode se conectar entre o último aviso e o clique do anfitrião.
+                // Atualiza a sala de espera em vez de enviar um erro que fecha o player.
+                enviarLobbySnes(sala);
                 return;
             }
             if (!sala.snes.iniciar(ativos)) {
