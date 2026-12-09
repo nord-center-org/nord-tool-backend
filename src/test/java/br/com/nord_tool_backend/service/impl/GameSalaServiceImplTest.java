@@ -502,6 +502,26 @@ class GameSalaServiceImplTest {
     }
 
     @Test
+    void aberturaDiretaNaoEsperaConvidadoAindaCarregando() throws Exception {
+        Canal[] dupla = partidaSnes();
+        Canal host = dupla[0], convidado = dupla[1];
+        String direto = "{\"t\":\"snes-comecar\",\"direto\":true}";
+        assertTrue(mapper.readTree(host.recebidas.get(0)).path("snesInicioDireto").asBoolean());
+        service.receber(convidado, direto);
+        service.receber(host, pronto(MOTOR, false));
+        service.receber(host, direto);
+        assertEquals("snes-iniciar", ultima(host).path("t").asText());
+        assertFalse(ultima(host).path("replay").asBoolean());
+        assertTrue(ultima(convidado).path("replay").asBoolean());
+        service.receber(host, "{\"t\":\"snes-pulso\",\"n\":0,\"q\":1,\"mask\":0}");
+        service.receber(convidado, pronto(MOTOR, false));
+        service.receber(convidado, "{\"t\":\"snes-presente\"}");
+        service.receber(convidado, "{\"t\":\"snes-entrada\",\"n\":0,\"mask\":8}");
+        service.receber(host, "{\"t\":\"snes-pulso\",\"n\":1,\"q\":1,\"mask\":0}");
+        assertEquals("[[1,0,8,0,0,0]]", ultima(convidado).path("d").toString());
+    }
+
+    @Test
     void snesDuasVagasEntradaLimitadaQuadrosAutoritativosEDesconexao() throws Exception {
         Canal[] dupla = partidaSnes();
         Canal a = dupla[0], b = dupla[1];

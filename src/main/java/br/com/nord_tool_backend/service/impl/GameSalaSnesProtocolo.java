@@ -124,6 +124,17 @@ final class GameSalaSnesProtocolo {
         }
     }
 
+    int prontosParaInicioAutomatico(int conectados) {
+        if (iniciou || (conectados & (1 << lider)) == 0 || motores[lider] == null) return 0;
+        int prontos = 0;
+        for (int vaga = 0; vaga < VAGAS; vaga++) {
+            if ((conectados & (1 << vaga)) != 0 && motores[lider].equals(motores[vaga]) && pal[lider] == pal[vaga]) {
+                prontos |= 1 << vaga;
+            }
+        }
+        return prontos;
+    }
+
     boolean podeIniciar(int ativos) {
         if (iniciou || (ativos & (1 << lider)) == 0) return false;
         for (int vaga = 0; vaga < VAGAS; vaga++) {

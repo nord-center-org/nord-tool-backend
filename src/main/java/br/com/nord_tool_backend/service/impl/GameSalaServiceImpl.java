@@ -340,7 +340,7 @@ public class GameSalaServiceImpl implements GameSalaService {
                 .put(VAGA, b.vaga).put("anfitriao", b.vaga == sala.vagaAnfitriao())
                 .put("espectador", sala.snes != null && b.vaga >= VAGAS_SNES);
         if (sala.snes == null) boasVindas.put("emPartida", sala.emPartidaNativa);
-        else boasVindas.put("snesEco", true);
+        else boasVindas.put("snesEco", true).put("snesInicioDireto", true);
         boasVindas.set("jogadores", jogadores(sala));
         canal.enviar(boasVindas.toString());
         if (sala.snes != null && b.vaga != sala.vagaAnfitriao() && sala.snes.emPartida()) {
@@ -415,13 +415,15 @@ public class GameSalaServiceImpl implements GameSalaService {
         if ("snes-comecar".equals(tipo)) {
             if (vaga != sala.vagaAnfitriao() || sala.snes.emPartida()) return;
             int ativos = vagasSnesConectadas(sala);
-            if (!sala.snes.podeIniciar(ativos)) {
+            boolean direto = no.path("direto").isBoolean() && no.path("direto").booleanValue();
+            int prontos = direto ? sala.snes.prontosParaInicioAutomatico(ativos) : ativos;
+            if (!sala.snes.podeIniciar(prontos)) {
                 // Um convidado pode se conectar entre o último aviso e o clique do anfitrião.
                 // Atualiza a sala de espera em vez de enviar um erro que fecha o player.
                 enviarLobbySnes(sala);
                 return;
             }
-            if (!sala.snes.iniciar(ativos)) {
+            if (!sala.snes.iniciar(prontos)) {
                 broadcast(sala, erro("Os jogadores estão com versões incompatíveis."));
                 return;
             }
@@ -430,7 +432,16 @@ public class GameSalaServiceImpl implements GameSalaService {
                 if ((ativos & (1 << v)) == 0) soltarVaga(sala, v);
             }
             enviarLobbySnes(sala);
-            broadcast(sala, sala.snes.inicio(mapper).toString());
+            ObjectNode inicio = sala.snes.inicio(mapper);
+            if (!direto) {
+                broadcast(sala, inicio.toString());
+            } else {
+                for (int v = 0; v < VAGAS_SNES; v++) {
+                    if ((ativos & (1 << v)) != 0) {
+                        enviarSnes(sala, v, (prontos & (1 << v)) != 0 ? inicio : inicio.deepCopy().put("replay", true));
+                    }
+                }
+            }
             return;
         }
         if ("snes-entrada".equals(tipo)) {
