@@ -418,6 +418,22 @@ class GameSalaServiceImplTest {
     }
 
     @Test
+    void snesConvidadoPreparandoNaoFechaSalaQuandoAnfitriaoTentaIniciar() throws Exception {
+        Canal[] dupla = partidaSnes();
+        Canal host = dupla[0], convidado = dupla[1];
+        service.receber(host, pronto(MOTOR, false));
+        service.receber(host, COMECAR_SNES);
+        assertEquals("snes-lobby", ultima(host).path("t").asText());
+        assertFalse(ultima(host).path("podeComecar").asBoolean());
+
+        service.receber(convidado, pronto(MOTOR, false));
+        assertTrue(ultima(host).path("podeComecar").asBoolean());
+        service.receber(host, COMECAR_SNES);
+        assertEquals("snes-iniciar", ultima(host).path("t").asText());
+        assertEquals("snes-iniciar", ultima(convidado).path("t").asText());
+    }
+
+    @Test
     void snesDuasVagasEntradaLimitadaQuadrosAutoritativosEDesconexao() throws Exception {
         Canal[] dupla = partidaSnes();
         Canal a = dupla[0], b = dupla[1];
