@@ -28,7 +28,7 @@ public class CorsConfig implements WebMvcConfigurer {
         registry.addMapping("/**")
                 .allowedOrigins(origensPermitidas)
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
-                .allowedHeaders("Authorization", "Content-Type", "X-Request-Id", "X-Obra", "X-Fase")
+                .allowedHeaders("Authorization", "Content-Type", "X-Request-Id", "X-Obra", "X-Fase", "X-Nord-Snes-Device")
                 .exposedHeaders("Content-Disposition", "X-Request-Id")
                 .allowCredentials(false);
     }
