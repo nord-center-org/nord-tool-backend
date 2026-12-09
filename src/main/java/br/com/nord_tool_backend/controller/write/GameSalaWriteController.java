@@ -43,6 +43,11 @@ public class GameSalaWriteController implements BaseResponse {
     public ResponseEntity<ApiResponseBody<GameSalaDto>> entrar(@PathVariable String codigo) {
         return ok(service.entrar(codigo));
     }
+    @GetMapping
+    public ResponseEntity<ApiResponseBody<List<GameSalaSnesResumoDto>>> salasNativas() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.salasNativas()).getBody());
+    }
+
     @GetMapping("/snes")
     public ResponseEntity<ApiResponseBody<List<GameSalaSnesResumoDto>>> salasSnes() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.salasSnes()).getBody());

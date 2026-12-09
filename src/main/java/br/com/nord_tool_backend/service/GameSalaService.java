@@ -19,6 +19,8 @@ public interface GameSalaService {
 
     List<GameSalaSnesResumoDto> salasSnes();
 
+    List<GameSalaSnesResumoDto> salasNativas();
+
     void fecharSnes(String codigo);
 
     ObjectNode quadrosSnes(String codigo, int desde);
