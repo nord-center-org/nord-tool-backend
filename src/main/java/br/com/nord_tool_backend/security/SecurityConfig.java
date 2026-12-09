@@ -69,6 +69,7 @@ public class SecurityConfig {
                         API + "/auth/confirmar-email", API + "/auth/reenviar-confirmacao",
                         API + "/auth/aparelho/entrar", API + "/auth/aparelho/sair").permitAll()
                 .antMatchers(HttpMethod.GET, API + "/health", "/nord-tool/health").permitAll()
+                .antMatchers(HttpMethod.GET, API + "/central-equipe/entregas/github/callback").permitAll()
                 // Link de integração (Gemini etc.): a chave secreta na URL é a credencial, só leitura do cronograma.
                 .antMatchers(HttpMethod.GET, API + "/publico/cronograma/*").permitAll()
                 // Marketing: o Instagram busca o vídeo a publicar por um link com código aleatório de uso temporário

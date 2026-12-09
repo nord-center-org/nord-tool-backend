@@ -73,6 +73,14 @@ nord-tool:
     organizacao: ${NORD_GITHUB_ORG:}
     ttl-seconds: ${NORD_GITHUB_TTL_SEGUNDOS:20}
     timeout-seconds: ${NORD_GITHUB_TIMEOUT_SEGUNDOS:8}
+    merge-habilitado: ${NORD_GITHUB_MERGE_HABILITADO:false}
+    merge-usuario-id: ${NORD_GITHUB_MERGE_USUARIO_ID:0}
+    oauth:
+      client-id: ${NORD_GITHUB_OAUTH_CLIENT_ID:}
+      client-secret: ${NORD_GITHUB_OAUTH_CLIENT_SECRET:}
+      redirect-url: ${NORD_GITHUB_OAUTH_REDIRECT_URL:}
+      return-url: ${NORD_GITHUB_OAUTH_RETURN_URL:}
+      login: ${NORD_GITHUB_OAUTH_LOGIN:}
   mail:
     # Remetente exibido; padrão = NORD_MAIL_USERNAME.
     from: ${NORD_MAIL_FROM:${NORD_MAIL_USERNAME:}}

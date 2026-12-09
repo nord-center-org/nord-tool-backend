@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Varredura de segurança (E24): lê por reflexão TODAS as rotas dos controllers do projeto (inclusive
- * arquivos, fotos e PDFs) e exige 401 sem token. Só login e health podem ser públicos.
+ * arquivos, fotos e PDFs) e exige 401 sem token, exceto as rotas públicas explicitamente listadas.
  * Se alguém criar uma rota nova, ela entra na varredura automaticamente.
  */
 @WebMvcTest(controllers = RotasProtegidasGuardTest.Rota.class)
@@ -56,7 +56,8 @@ class RotasProtegidasGuardTest {
             "POST /api/v1/nord-tool/auth/esqueci-senha", "POST /api/v1/nord-tool/auth/redefinir-senha",
             "POST /api/v1/nord-tool/auth/confirmar-email", "POST /api/v1/nord-tool/auth/reenviar-confirmacao", "POST /api/v1/nord-tool/auth/definir-senha", "GET /nord-tool/health",
             "POST /api/v1/nord-tool/auth/aparelho/entrar", "POST /api/v1/nord-tool/auth/aparelho/sair",
-            "GET /api/v1/nord-tool/publico/cronograma/1", "GET /api/v1/nord-tool/publico/marketing/midia/1"));
+            "GET /api/v1/nord-tool/publico/cronograma/1", "GET /api/v1/nord-tool/publico/marketing/midia/1",
+            "GET /api/v1/nord-tool/central-equipe/entregas/github/callback"));
 
     @Autowired MockMvc mvc;
     @MockBean SessaoService sessaoService;
@@ -78,7 +79,7 @@ class RotasProtegidasGuardTest {
     }
 
     @Test
-    void asRotasPublicasSaoSoLoginEHealth() {
+    void rotasPublicasEstaoPresentesNaListaExplicita() {
         List<String> rotas = rotasDosControllers();
         for (String publica : PUBLICAS) {
             assertTrue(rotas.contains(publica), "rota pública inexistente nos controllers: " + publica);

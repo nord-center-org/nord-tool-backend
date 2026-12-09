@@ -10,6 +10,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpStatusCodeException;
@@ -20,8 +21,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Central da Equipe v2: leitura da API REST do GitHub (PRs, checks e Actions). O token vem de NORD_GITHUB_TOKEN e
- * nunca vai para o log nem para o cliente. Guarda o ETag de cada consulta: respostas 304 não gastam o limite da API.
+ * Central da Equipe: API REST do GitHub (PRs, checks, Actions e merge manual autorizado). A credencial
+ * nunca vai para o log nem para o navegador. Guarda ETags nas consultas de exibição.
  */
 @Component @Slf4j
 public class GithubCliente {
@@ -80,18 +81,29 @@ public class GithubCliente {
 
     /** GET num caminho da API (ex.: "/repos/org/repo/pulls?state=open"). */
     public JsonNode get(String caminho) {
-        HttpHeaders cabecalhos = new HttpHeaders();
-        cabecalhos.setBearerAuth(token);
-        cabecalhos.set(HttpHeaders.ACCEPT, "application/vnd.github+json");
-        cabecalhos.set("X-GitHub-Api-Version", "2022-11-28");
-        Guardado anterior = cache.get(caminho);
+        return consultar(url, caminho, token, true);
+    }
+
+    /** Sem ETag nem leitura de cache durante a confirmação de merge. */
+    public JsonNode getComUsuario(String caminho, String tokenUsuario) {
+        if (!oauthSuportado() || tokenUsuario == null || !tokenUsuario.startsWith("ghu_")
+                || !caminho.matches("/repos/nord-center-org/(nord-tool-scripts-sql|nord-tool-backend|nord-tool-frontend|nord-center-infra-agent)/.+")) {
+            throw new GithubFalha("Conexão GitHub inválida para este repositório.");
+        }
+        return consultar("https://api.github.com", caminho, tokenUsuario, false);
+    }
+
+    private JsonNode consultar(String endereco, String caminho, String credencial, boolean cacheado) {
+        HttpHeaders cabecalhos = cabecalhos(credencial);
+        Guardado anterior = cacheado ? cache.get(caminho) : null;
         if (anterior != null && anterior.etag != null) cabecalhos.setIfNoneMatch(anterior.etag);
         try {
-            ResponseEntity<String> r = http.exchange(url + caminho, HttpMethod.GET, new HttpEntity<>(cabecalhos), String.class);
+            ResponseEntity<String> r = http.exchange(endereco + caminho, HttpMethod.GET, new HttpEntity<>(cabecalhos), String.class);
             String corpo = r.getBody() == null ? "null" : r.getBody();
             if (r.getStatusCode() == HttpStatus.NOT_MODIFIED && anterior != null) {
                 corpo = anterior.corpo;
-            } else {
+            } else if (cacheado) {
+                if (cache.size() >= 512) cache.clear();
                 cache.put(caminho, new Guardado(r.getHeaders().getETag(), corpo));
             }
             return json.readTree(corpo);
@@ -105,6 +117,47 @@ public class GithubCliente {
             log.warn("Falha ao consultar o GitHub em {}: {}", caminho, e.getClass().getSimpleName());
             throw new GithubFalha("O GitHub não respondeu. Tentamos de novo na próxima atualização.");
         }
+    }
+
+    public boolean oauthSuportado() {
+        return "https://api.github.com".equals(url) && (organizacao.isEmpty() || "nord-center-org".equals(organizacao));
+    }
+
+    /** O serviço já validou identidade, repositório, CI e SHA; o GitHub verifica o SHA atomicamente. */
+    public JsonNode merge(String caminhoPr, String sha, String tokenUsuario) {
+        if (!oauthSuportado() || tokenUsuario == null || !tokenUsuario.startsWith("ghu_") || !caminhoPr.matches("/repos/nord-center-org/(nord-tool-scripts-sql|nord-tool-backend|nord-tool-frontend|nord-center-infra-agent)/pulls/[1-9][0-9]*")
+                || sha == null || !sha.matches("[a-f0-9]{40}")) {
+            throw new GithubFalha("Merge do GitHub não configurado para este destino.");
+        }
+        HttpHeaders headers = cabecalhos(tokenUsuario);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        try {
+            ResponseEntity<String> resposta = http.exchange(url + caminhoPr + "/merge", HttpMethod.PUT,
+                    new HttpEntity<>(Map.of("sha", sha, "merge_method", "squash"), headers), String.class);
+            if (resposta.getStatusCode() != HttpStatus.OK) throw new GithubFalha("O GitHub não confirmou o merge.");
+            JsonNode resultado = ler(resposta.getBody());
+            if (!resultado.path("merged").asBoolean(false)) throw new GithubFalha("O GitHub não confirmou o merge.");
+            cache.clear();
+            return resultado;
+        } catch (HttpStatusCodeException e) {
+            if (e.getRawStatusCode() == 409) throw new GithubFalha("A revisão mudou. Atualize o PR antes de tentar novamente.");
+            if (e.getRawStatusCode() == 405 || e.getRawStatusCode() == 422) {
+                throw new GithubFalha("O GitHub impediu o merge. Confira conflitos, revisões e regras da branch.");
+            }
+            throw new GithubFalha(mensagem(e.getRawStatusCode()));
+        } catch (GithubFalha e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw new GithubFalha("O GitHub não confirmou o resultado. Confira o status do PR antes de tentar novamente.");
+        }
+    }
+
+    private static HttpHeaders cabecalhos(String credencial) {
+        HttpHeaders valor = new HttpHeaders();
+        valor.setBearerAuth(credencial);
+        valor.set(HttpHeaders.ACCEPT, "application/vnd.github+json");
+        valor.set("X-GitHub-Api-Version", "2022-11-28");
+        return valor;
     }
 
     private JsonNode ler(String corpo) {
