@@ -53,3 +53,11 @@ A suíte simula os quatro provedores, inclusive indisponibilidade por cota.
 Não comprova que qualquer conta real está conectada. Não habilite em produção
 antes de testar aprovação, isolamento de usuário, reinício, cancelamento e
 login de cada provedor em ambiente de homologação.
+
+## Piloto: manutenção assistida de metadados
+
+No executor de homologação, acrescente `"manutencao": {"ligada": true, "indexPublico": "<caminho absoluto>/index.html"}` à configuração privada. Use somente o HTML público local do frontend; não aponte para área autenticada, arquivo de cliente ou versão produtiva. Em Lugia > Orquestrar, um ADMIN cria uma solicitação para Codex com o conteúdo exato `[manutencao:meta-publica-v1]` e autoriza a etapa.
+
+A rodada lê só as três descrições públicas relacionadas, solicita uma descrição em JSON, confere estrutura e consistência e devolve no mesmo cartão uma proposta comparável com a versão original. A rodada não grava HTML, não faz commit, não abre PR e não publica. Desativado por padrão. Configure opcionalmente o modelo do Codex no perfil (`"modelo"`), somente depois de verificar a conta e o limite.
+
+Validação local: `node --test bridge.test.mjs manutencao.test.mjs`. Para conferir um diff aprovado, use `git apply --check --unidiff-zero` no frontend correto e compare a base indicada com o arquivo. Não ligue agendamento nativo antes da homologação de uma rodada real pelo cartão.
