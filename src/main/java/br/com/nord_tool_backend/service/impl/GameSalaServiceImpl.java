@@ -36,6 +36,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -71,6 +72,7 @@ public class GameSalaServiceImpl implements GameSalaService {
     private static final int VAGAS_SNES = GameSalaSnesProtocolo.VAGAS;
     private static final int MAX_MENSAGEM_SNES = 1024;
     private static final Pattern CODIGO = Pattern.compile("^[A-Z0-9]{4}$");
+    private static final Pattern DISPOSITIVO_SNES = Pattern.compile("^[0-9a-f]{32}$");
     private static final String TIPO = "t";
     private static final String DADOS = "d";
     private static final String VAGA = "vaga";
@@ -79,15 +81,17 @@ public class GameSalaServiceImpl implements GameSalaService {
         private final Long idUsuario;
         private final String nome;
         private final String avatar;
+        private final String dispositivo;
         private CanalSala canal;
         private Instant reservaAte;
         private long janela;
         private int mensagens;
 
-        private Vaga(Long idUsuario, String nome, String avatar) {
+        private Vaga(Long idUsuario, String nome, String avatar, String dispositivo) {
             this.idUsuario = idUsuario;
             this.nome = nome;
             this.avatar = avatar;
+            this.dispositivo = dispositivo;
         }
     }
 
@@ -176,14 +180,18 @@ public class GameSalaServiceImpl implements GameSalaService {
     }
 
     @Override
-    public synchronized GameSalaDto criar(String jogo) {
+    public synchronized GameSalaDto criar(String jogo, String dispositivo) {
         Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
         if (jogo == null || !JOGO.matcher(jogo).matches()) throw new EntradaInvalidaException("Jogo inválido");
         removerExpirados(clock.instant());
+        String chave = jogo.startsWith(PREFIXO_SNES) ? dispositivoSnes(dispositivo) : null;
         if (jogo.startsWith(PREFIXO_SNES)) {
             for (Sala existente : salas.values()) {
                 if (existente.snes != null && eu.equals(existente.anfitriao().idUsuario)) {
-                    if (existente.jogo.equals(jogo)) return ingresso(existente, existente.vagaAnfitriao());
+                    if (existente.jogo.equals(jogo)) {
+                        if (mesmoDispositivo(existente.anfitriao(), eu, chave)) return ingresso(existente, existente.vagaAnfitriao());
+                        throw new ConflitoException("Esta conta já hospeda uma sala. Neste aparelho, entre pela lista de salas disponíveis.");
+                    }
                     throw new ConflitoException("Encerre sua outra sala de SNES antes de abrir uma nova.");
                 }
             }
@@ -195,19 +203,19 @@ public class GameSalaServiceImpl implements GameSalaService {
                 .forEach(s -> fecharSala(s, "Quem hospeda abriu outra sala"));
         if (salas.size() >= MAX_SALAS) throw new ConflitoException("Muitas salas abertas agora. Tente de novo em instantes.");
         Sala sala = new Sala(novoCodigo(), jogo, clock.instant(), snes);
-        sala.vagas.put(0, pessoa(eu));
+        sala.vagas.put(0, pessoa(eu, chave));
         salas.put(sala.codigo, sala);
         return ingresso(sala, 0);
     }
 
     @Override
     public synchronized GameSalaDto entrar(String codigo) {
-        return entrarPorTipo(codigo, false);
+        return entrarPorTipo(codigo, false, null);
     }
 
     @Override
-    public synchronized GameSalaDto entrarSnes(String codigo) {
-        return entrarPorTipo(codigo, true);
+    public synchronized GameSalaDto entrarSnes(String codigo, String dispositivo) {
+        return entrarPorTipo(codigo, true, dispositivo);
     }
 
     @Override
@@ -253,32 +261,36 @@ public class GameSalaServiceImpl implements GameSalaService {
     }
 
     @Override
-    public synchronized ObjectNode quadrosSnes(String codigo, int desde) {
+    public synchronized ObjectNode quadrosSnes(String codigo, int desde, String dispositivo) {
         Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
         if (desde < 0) throw new EntradaInvalidaException("Quadro inválido.");
         Sala sala = sala(codigo);
         if (sala.snes == null) throw new NaoEncontradoException("Sala de SNES não encontrada.");
-        boolean participante = sala.vagas.values().stream().anyMatch(v -> v.canal != null && eu.equals(v.idUsuario));
+        String chave = dispositivoSnes(dispositivo);
+        boolean participante = sala.vagas.values().stream().anyMatch(v -> v.canal != null && mesmoDispositivo(v, eu, chave));
         if (!participante) throw new AcessoNegadoException("Conecte-se a esta sala para receber os quadros.");
         return sala.snes.replay(desde, mapper);
     }
 
     @Override
-    public synchronized void fecharSnes(String codigo) {
+    public synchronized void fecharSnes(String codigo, String dispositivo) {
         Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
         Sala sala = sala(codigo);
         if (sala.snes == null) throw new NaoEncontradoException("Sala de SNES não encontrada.");
-        if (!eu.equals(sala.anfitriao().idUsuario)) throw new AcessoNegadoException("Só quem hospeda pode encerrar a sala.");
+        if (!mesmoDispositivo(sala.anfitriao(), eu, dispositivoSnes(dispositivo))) throw new AcessoNegadoException("Só quem hospeda pode encerrar a sala.");
         fecharSala(sala, "Quem hospeda encerrou a partida de SNES.");
     }
 
-    private GameSalaDto entrarPorTipo(String codigo, boolean ehSnes) {
+    private GameSalaDto entrarPorTipo(String codigo, boolean ehSnes, String dispositivo) {
         Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
         Sala sala = sala(codigo);
         boolean salaSnes = sala.snes != null;
         if (salaSnes != ehSnes) throw new NaoEncontradoException("Sala não encontrada para esse modo.");
-        Integer minha = sala.vagas.entrySet().stream().filter(e -> eu.equals(e.getValue().idUsuario)).map(Map.Entry::getKey).findFirst().orElse(null);
-        if (ehSnes && minha != null && minha != sala.vagaAnfitriao() && minha < VAGAS_SNES && sala.snes.emPartida()) {
+        String chave = ehSnes ? dispositivoSnes(dispositivo) : null;
+        Integer minha = sala.vagas.entrySet().stream().filter(e -> mesmoDispositivo(e.getValue(), eu, chave))
+                .map(Map.Entry::getKey).findFirst().orElse(null);
+        if (ehSnes && minha != null && minha != sala.vagaAnfitriao() && minha < VAGAS_SNES
+                && sala.snes.emPartida() && (chave == null || !sala.snes.replayDisponivel())) {
             throw new ConflitoException("Você já está jogando nesta sala em outro aparelho.");
         }
         if (minha == null) {
@@ -292,7 +304,7 @@ public class GameSalaServiceImpl implements GameSalaService {
             }
             if (minha == null) throw new ConflitoException(sala.snes == null
                     ? "Sala cheia: já tem " + limite + " jogadores" : "A sala atingiu o limite de espectadores.");
-            sala.vagas.put(minha, pessoa(eu));
+            sala.vagas.put(minha, pessoa(eu, chave));
             if (!ehSnes) sala.ultimaAtividade = clock.instant();
             enviarJogadores(sala);
         }
@@ -314,7 +326,11 @@ public class GameSalaServiceImpl implements GameSalaService {
             vaga.canal = null;
             anterior.fechar("Conectado em outro aparelho");
             if (sala.snes != null && b.vaga == sala.vagaAnfitriao()) pausarSnes(sala);
-            else if (sala.snes != null && b.vaga < VAGAS_SNES) sala.snes.soltar(b.vaga);
+            else if (sala.snes != null && b.vaga < VAGAS_SNES) {
+                sala.snes.soltar(b.vaga);
+                if (sala.snes.emPartida()) enviarSnes(sala, sala.vagaAnfitriao(),
+                        mapper.createObjectNode().put(TIPO, "snes-soltar").put(VAGA, b.vaga));
+            }
         }
         vaga.canal = canal;
         vaga.reservaAte = null;
@@ -324,6 +340,7 @@ public class GameSalaServiceImpl implements GameSalaService {
                 .put(VAGA, b.vaga).put("anfitriao", b.vaga == sala.vagaAnfitriao())
                 .put("espectador", sala.snes != null && b.vaga >= VAGAS_SNES);
         if (sala.snes == null) boasVindas.put("emPartida", sala.emPartidaNativa);
+        else boasVindas.put("snesEco", true).put("snesInicioDireto", true);
         boasVindas.set("jogadores", jogadores(sala));
         canal.enviar(boasVindas.toString());
         if (sala.snes != null && b.vaga != sala.vagaAnfitriao() && sala.snes.emPartida()) {
@@ -398,35 +415,50 @@ public class GameSalaServiceImpl implements GameSalaService {
         if ("snes-comecar".equals(tipo)) {
             if (vaga != sala.vagaAnfitriao() || sala.snes.emPartida()) return;
             int ativos = vagasSnesConectadas(sala);
-            if (!sala.snes.podeIniciar(ativos)) {
+            boolean direto = no.path("direto").isBoolean() && no.path("direto").booleanValue();
+            int prontos = direto ? sala.snes.prontosParaInicioAutomatico(ativos) : ativos;
+            if (!sala.snes.podeIniciar(prontos)) {
                 // Um convidado pode se conectar entre o último aviso e o clique do anfitrião.
                 // Atualiza a sala de espera em vez de enviar um erro que fecha o player.
                 enviarLobbySnes(sala);
                 return;
             }
-            if (!sala.snes.iniciar(ativos)) {
+            if (!sala.snes.iniciar(prontos)) {
                 broadcast(sala, erro("Os jogadores estão com versões incompatíveis."));
                 return;
             }
-            // Um convite ainda não consumido não pode reservar um jogador após o início.
-            for (int v = 0; v < VAGAS_SNES; v++) {
-                if ((ativos & (1 << v)) == 0) soltarVaga(sala, v);
+            // A abertura direta pode acontecer enquanto um convidado abre o socket.
+            // Nesse modo o bilhete continua válido até o prazo normal da reserva.
+            if (!direto) {
+                for (int v = 0; v < VAGAS_SNES; v++) {
+                    if ((ativos & (1 << v)) == 0) soltarVaga(sala, v);
+                }
             }
             enviarLobbySnes(sala);
-            broadcast(sala, sala.snes.inicio(mapper).toString());
+            ObjectNode inicio = sala.snes.inicio(mapper);
+            if (!direto) {
+                broadcast(sala, inicio.toString());
+            } else {
+                for (int v = 0; v < VAGAS_SNES; v++) {
+                    if ((ativos & (1 << v)) != 0) {
+                        enviarSnes(sala, v, (prontos & (1 << v)) != 0 ? inicio : inicio.deepCopy().put("replay", true));
+                    }
+                }
+            }
             return;
         }
         if ("snes-entrada".equals(tipo)) {
             enviarSnes(sala, sala.vagaAnfitriao(), sala.snes.entrada(vaga, no, mapper));
-        } else if ("snes-quadros".equals(tipo)) {
-            ObjectNode quadros = sala.snes.quadros(vaga, no.path(DADOS), mapper);
+        } else if ("snes-quadros".equals(tipo) || "snes-pulso".equals(tipo)) {
+            boolean pulso = "snes-pulso".equals(tipo);
+            ObjectNode quadros = pulso ? sala.snes.pulso(vaga, no, mapper) : sala.snes.quadros(vaga, no.path(DADOS), mapper);
             if (quadros == null && vaga == sala.vagaAnfitriao()) {
                 enviarErro(sala.anfitriao(), "A sequência da partida ficou inconsistente.");
                 pausarSnes(sala);
             } else if (quadros != null) {
                 String quadro = quadros.toString();
                 sala.vagas.forEach((v, participante) -> {
-                    if (v != sala.vagaAnfitriao() && participante.canal != null) participante.canal.enviar(quadro);
+                    if ((pulso || v != sala.vagaAnfitriao()) && participante.canal != null) participante.canal.enviar(quadro);
                 });
             }
         } else {
@@ -594,10 +626,22 @@ public class GameSalaServiceImpl implements GameSalaService {
         return sala;
     }
 
-    private Vaga pessoa(Long idUsuario) {
+    private static boolean mesmoDispositivo(Vaga vaga, Long idUsuario, String dispositivo) {
+        return idUsuario.equals(vaga.idUsuario) && Objects.equals(dispositivo, vaga.dispositivo);
+    }
+
+    private static String dispositivoSnes(String dispositivo) {
+        // Clientes antigos não mandam a chave e conservam suas vagas legadas.
+        if (dispositivo != null && !DISPOSITIVO_SNES.matcher(dispositivo).matches()) {
+            throw new EntradaInvalidaException("Identificador de dispositivo SNES inválido.");
+        }
+        return dispositivo;
+    }
+
+    private Vaga pessoa(Long idUsuario, String dispositivo) {
         AvatarDto a = avatares.buscar(idUsuario).orElse(null);
         String nome = a == null || a.getNmNome() == null ? "Jogador" : a.getNmNome();
-        return new Vaga(idUsuario, nome, a == null ? null : a.getDsConfig());
+        return new Vaga(idUsuario, nome, a == null ? null : a.getDsConfig(), dispositivo);
     }
 
     private GameSalaDto ingresso(Sala sala, int vaga) {

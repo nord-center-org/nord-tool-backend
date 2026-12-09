@@ -9,21 +9,29 @@ import br.com.nord_tool_backend.websocket.CanalSala;
 public interface GameSalaService {
 
     /** Abre uma sala para um jogo; quem cria hospeda (vaga 0, a tela grande). */
-    GameSalaDto criar(String jogo);
+    default GameSalaDto criar(String jogo) { return criar(jogo, null); }
+
+    GameSalaDto criar(String jogo, String dispositivo);
 
     /** Entra (ou volta) numa sala pelo código; a mesma pessoa volta sempre para a mesma vaga. */
     GameSalaDto entrar(String codigo);
 
     /** Entra somente numa partida de SNES; não ocupa vagas de salas em modo controle. */
-    GameSalaDto entrarSnes(String codigo);
+    default GameSalaDto entrarSnes(String codigo) { return entrarSnes(codigo, null); }
+
+    GameSalaDto entrarSnes(String codigo, String dispositivo);
 
     List<GameSalaSnesResumoDto> salasSnes();
 
     List<GameSalaSnesResumoDto> salasNativas();
 
-    void fecharSnes(String codigo);
+    default void fecharSnes(String codigo) { fecharSnes(codigo, null); }
 
-    ObjectNode quadrosSnes(String codigo, int desde);
+    void fecharSnes(String codigo, String dispositivo);
+
+    default ObjectNode quadrosSnes(String codigo, int desde) { return quadrosSnes(codigo, desde, null); }
+
+    ObjectNode quadrosSnes(String codigo, int desde, String dispositivo);
 
     /** Liga a conexão ao bilhete; bilhete inválido, usado ou vencido fecha a conexão. */
     void conectar(String bilhete, CanalSala canal);

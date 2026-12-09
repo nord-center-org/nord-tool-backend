@@ -19,6 +19,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -30,12 +31,14 @@ import javax.validation.Valid;
 @Tag(name = "Games", description = "Salas do multiplayer (celular como controle)")
 public class GameSalaWriteController implements BaseResponse {
 
+    private static final String DISPOSITIVO_SNES = "X-Nord-Snes-Device";
     private final GameSalaService service;
 
     @Operation(summary = "Abre uma sala; quem abre hospeda na tela grande")
     @PostMapping
-    public ResponseEntity<ApiResponseBody<GameSalaDto>> criar(@Valid @RequestBody GameSalaForm form) {
-        return ok(service.criar(form.getJogo()));
+    public ResponseEntity<ApiResponseBody<GameSalaDto>> criar(@Valid @RequestBody GameSalaForm form,
+            @RequestHeader(value = DISPOSITIVO_SNES, required = false) String dispositivo) {
+        return ok(service.criar(form.getJogo(), dispositivo));
     }
 
     @Operation(summary = "Entra (ou volta) numa sala pelo código e recebe o bilhete do WebSocket")
@@ -55,18 +58,21 @@ public class GameSalaWriteController implements BaseResponse {
 
     @GetMapping("/snes/{codigo}/quadros")
     public ResponseEntity<ApiResponseBody<ObjectNode>> quadrosSnes(@PathVariable String codigo,
-                                                                   @RequestParam(defaultValue = "0") int desde) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.quadrosSnes(codigo, desde)).getBody());
+                                                                   @RequestParam(defaultValue = "0") int desde,
+            @RequestHeader(value = DISPOSITIVO_SNES, required = false) String dispositivo) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.quadrosSnes(codigo, desde, dispositivo)).getBody());
     }
 
     @DeleteMapping("/snes/{codigo}")
-    public ResponseEntity<ApiResponseBody<Void>> fecharSnes(@PathVariable String codigo) {
-        service.fecharSnes(codigo);
+    public ResponseEntity<ApiResponseBody<Void>> fecharSnes(@PathVariable String codigo,
+            @RequestHeader(value = DISPOSITIVO_SNES, required = false) String dispositivo) {
+        service.fecharSnes(codigo, dispositivo);
         return noContent();
     }
 
     @PostMapping("/snes/{codigo}/entrar")
-    public ResponseEntity<ApiResponseBody<GameSalaDto>> entrarSnes(@PathVariable String codigo) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.entrarSnes(codigo)).getBody());
+    public ResponseEntity<ApiResponseBody<GameSalaDto>> entrarSnes(@PathVariable String codigo,
+            @RequestHeader(value = DISPOSITIVO_SNES, required = false) String dispositivo) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.entrarSnes(codigo, dispositivo)).getBody());
     }
 }
