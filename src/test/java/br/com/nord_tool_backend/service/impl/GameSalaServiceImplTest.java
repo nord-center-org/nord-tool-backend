@@ -373,11 +373,11 @@ class GameSalaServiceImplTest {
         GameSalaDto ativa = como(2, () -> service.criar("bombas"));
         Canal tela = conectar(ativa, "t");
         assertEquals(1, service.bilhetesGuardados().size());
-        relogio.andar(Duration.ofMinutes(5));
+        relogio.andar(Duration.ofMinutes(4));
         service.limpar();
         assertEquals(2, service.salasAbertas());
         assertTrue(service.bilhetesGuardados().isEmpty());
-        relogio.andar(Duration.ofMinutes(6));
+        relogio.andar(Duration.ofMinutes(1));
         service.limpar();
         assertEquals(1, service.salasAbertas());
         assertThrows(NaoEncontradoException.class, () -> como(3, () -> service.entrar(vazia.getCodigo())));
@@ -481,16 +481,32 @@ class GameSalaServiceImplTest {
     }
 
     @Test
-    void salaVaziaSoExpiraDezMinutosAposUltimaSaidaEVisitanteNaoProrroga() {
+    void outroJogadorPodeAssumirSalaQuandoAnfitriaoJaEstaDesconectado() {
+        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true);
+        when(biblioteca.hashDoCartucho(CARTUCHO)).thenReturn(Optional.of(ROM));
+        GameSalaDto inicio = como(1, () -> service.criar("sn-" + CARTUCHO));
+        Canal antigo = conectar(inicio, "host-antigo");
+        service.desconectar(antigo);
+        GameSalaDto convite = como(2, () -> service.entrarSnes(inicio.getCodigo()));
+        Canal novo = conectar(convite, "host-novo");
+        assertTrue(novo.recebidas.stream().anyMatch(msg -> msg.contains("snes-host")));
+        assertTrue(como(2, service::salasSnes).get(0).isAnfitriaoConectado());
+        GameSalaDto retorno = como(2, () -> service.criar("sn-" + CARTUCHO));
+        assertTrue(retorno.isAnfitriao());
+        assertEquals(inicio.getCodigo(), retorno.getCodigo());
+    }
+
+    @Test
+    void salaVaziaSoExpiraCincoMinutosAposUltimaSaidaEVisitanteNaoProrroga() {
         Canal[] dupla = partidaSnes();
         var lista = como(2, service::salasSnes);
         String codigo = lista.get(0).getCodigo();
         service.desconectar(dupla[0]);
-        assertFalse(como(2, service::salasSnes).get(0).isAnfitriaoConectado());
+        assertTrue(como(2, service::salasSnes).get(0).isAnfitriaoConectado());
         relogio.andar(Duration.ofMinutes(12));
         assertEquals(1, como(2, service::salasSnes).size());
         service.desconectar(dupla[1]);
-        relogio.andar(Duration.ofMinutes(9));
+        relogio.andar(Duration.ofMinutes(4));
         como(5, () -> service.entrarSnes(codigo)); // bilhete não consumido
         assertEquals(1, como(1, service::salasSnes).size());
         relogio.andar(Duration.ofMinutes(1));
@@ -507,8 +523,14 @@ class GameSalaServiceImplTest {
         service.receber(host, COMECAR_SNES);
         service.receber(host, "{\"t\":\"snes-quadros\",\"d\":[[0,4095,8],[1,1,12]]}");
         assertThrows(AcessoNegadoException.class, () -> como(3, () -> service.quadrosSnes(codigo, 0)));
-        assertThrows(AcessoNegadoException.class, () -> como(2, () -> service.quadrosSnes(codigo, 0)));
-        Canal espectador = conectar(como(3, () -> service.entrarSnes(codigo)), "espectador");
+        assertTrue(como(2, () -> service.quadrosSnes(codigo, 0)).path("disponivel").asBoolean());
+        for (int id = 4; id <= 6; id++) {
+            int jogador = id;
+            conectar(como(jogador, () -> service.entrarSnes(codigo)), "extra" + id);
+        }
+        GameSalaDto ingresso = como(3, () -> service.entrarSnes(codigo));
+        assertTrue(ingresso.isEspectador());
+        Canal espectador = conectar(ingresso, "espectador");
         assertTrue(espectador.recebidas.stream().anyMatch(msg -> msg.contains("snes-iniciar") && msg.contains(MOTOR)));
         JsonNode replay = como(3, () -> service.quadrosSnes(codigo, 0));
         assertTrue(replay.path("disponivel").asBoolean());
@@ -522,10 +544,65 @@ class GameSalaServiceImplTest {
         service.receber(host, "{\"t\":\"snes-quadros\",\"d\":[[2,0,8]]}");
         assertEquals("[[2,0,8,0,0,0]]", ultima(espectador).path("d").toString());
         service.desconectar(host);
-        assertFalse(como(3, () -> service.quadrosSnes(codigo, 0)).path("disponivel").asBoolean());
-        assertEquals(1, como(3, () -> service.quadrosSnes(codigo, 0)).path("geracao").asInt());
-        GameSalaDto retorno = como(1, () -> service.criar("sn-" + CARTUCHO));
-        assertEquals(codigo, retorno.getCodigo());
+        var resumo = como(3, service::salasSnes).get(0);
+        assertTrue(resumo.isAnfitriaoConectado());
+        assertTrue(resumo.isEmPartida());
+        assertEquals(codigo, resumo.getCodigo());
+        assertTrue(guest.recebidas.stream().anyMatch(msg -> msg.contains("snes-host")));
+        assertEquals(0, como(3, () -> service.quadrosSnes(codigo, 0)).path("geracao").asInt());
+        service.receber(guest, "{\"t\":\"snes-quadros\",\"d\":[[3,0,8,0,0,0]]}");
+        assertEquals("[[3,0,8,0,0,0]]", ultima(espectador).path("d").toString());
+        assertEquals(4, como(3, () -> service.quadrosSnes(codigo, 0)).path("ate").asInt());
+        assertThrows(AcessoNegadoException.class, () -> como(1, () -> { service.fecharSnes(codigo); return null; }));
+    }
+
+    @Test
+    void salaNativaContinuaEncontravelDepoisDoInicioEAdmiteSegundoJogador() {
+        GameSalaDto host = como(1, () -> service.criar("bombas"));
+        assertTrue(como(2, service::salasNativas).isEmpty());
+        Canal principal = conectar(host, "native-host");
+        assertFalse(como(2, service::salasNativas).get(0).isEmPartida());
+        service.receber(principal, "{\"t\":\"fase\",\"emPartida\":true}");
+        var resumo = como(2, service::salasNativas).get(0);
+        assertTrue(resumo.isEmPartida());
+        assertEquals(host.getCodigo(), resumo.getCodigo());
+        GameSalaDto segundo = como(2, () -> service.entrar(host.getCodigo()));
+        assertEquals(1, segundo.getVaga());
+        assertFalse(segundo.isEspectador());
+        conectar(segundo, "native-guest");
+        assertEquals(2, como(1, service::salasNativas).get(0).getJogadores());
+    }
+
+    @Test
+    void iniciaComUmaPessoaEAdmiteJogadorDepoisDeSincronizar() throws Exception {
+        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true);
+        when(biblioteca.hashDoCartucho(CARTUCHO)).thenReturn(Optional.of(ROM));
+        GameSalaDto entradaHost = como(1, () -> service.criar("sn-" + CARTUCHO));
+        String codigo = entradaHost.getCodigo();
+        Canal host = conectar(entradaHost, "host");
+        service.receber(host, pronto(MOTOR, false));
+        assertTrue(ultima(host).path("podeComecar").asBoolean());
+        service.receber(host, COMECAR_SNES);
+        service.receber(host, "{\"t\":\"snes-quadros\",\"d\":[[0,1,0]]}");
+        var sala = como(2, service::salasSnes).get(0);
+        assertTrue(sala.isEmPartida());
+        assertTrue(sala.isPodeSincronizar());
+        GameSalaDto ingresso = como(2, () -> service.entrarSnes(codigo));
+        assertEquals(1, ingresso.getVaga());
+        assertFalse(ingresso.isEspectador());
+        Canal visita = conectar(ingresso, "visita");
+        assertTrue(visita.recebidas.stream().anyMatch(m -> m.contains("\"replay\":true")));
+        assertEquals(1, como(2, () -> service.quadrosSnes(codigo, 0)).path("ate").asInt());
+        String botao = "{\"t\":\"snes-entrada\",\"n\":0,\"mask\":8}";
+        service.receber(visita, pronto(MOTOR, false));
+        int antes = host.recebidas.size();
+        service.receber(visita, botao);
+        assertEquals(antes, host.recebidas.size());
+        service.receber(visita, "{\"t\":\"snes-presente\"}");
+        service.receber(visita, botao);
+        assertEquals(8, ultima(host).path("mask").asInt());
+        service.desconectar(host);
+        assertTrue(visita.recebidas.stream().anyMatch(m -> m.contains("snes-host")));
     }
 
     @Test
@@ -566,7 +643,8 @@ class GameSalaServiceImplTest {
         var depois = como(7, service::salasSnes).get(0);
         assertEquals(4, depois.getJogadores());
         GameSalaDto ingresso = como(7, () -> service.entrarSnes(codigo));
-        assertTrue(ingresso.isEspectador(), "Não atribui um controle em partida já iniciada");
+        assertFalse(ingresso.isEspectador());
+        assertEquals(3, ingresso.getVaga());
         Canal espectador = conectar(ingresso, "viewer");
         service.receber(host, "{\"t\":\"snes-quadros\",\"d\":[[0,7,23,511,0,4095]]}");
         assertEquals("[[0,7,23,511,0,4095]]", ultima(espectador).path("d").toString());

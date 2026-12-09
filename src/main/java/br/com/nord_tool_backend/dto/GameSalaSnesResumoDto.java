@@ -14,4 +14,5 @@ public class GameSalaSnesResumoDto {
     String anfitriaoNome;
     int maxJogadores;
     List<String> nomesJogadores;
+    boolean podeSincronizar;
 }

@@ -19,8 +19,10 @@ final class GameSalaSnesProtocolo {
     private static final int PAGINA_REPLAY = 512;
     private final String rom;
     private final String[] motores = new String[VAGAS];
+    private final boolean[] sincronizados = new boolean[VAGAS];
     private final boolean[] pal = new boolean[VAGAS];
     private int proximo;
+    private int lider;
     private final int[] ultimasEntradas = new int[VAGAS];
     private boolean iniciou;
     private int geracao;
@@ -33,22 +35,37 @@ final class GameSalaSnesProtocolo {
 
     void soltar(int vaga) {
         motores[vaga] = null;
+        sincronizados[vaga] = false;
         ultimasEntradas[vaga] = -1;
     }
 
     boolean pronto(int vaga, JsonNode no) {
         String hash = no.path("motor").asText("");
-        if (iniciou || vaga < 0 || vaga >= VAGAS || !rom.equals(no.path("sha256").asText("")) || !HASH.matcher(hash).matches()
+        if (vaga < 0 || vaga >= VAGAS || !rom.equals(no.path("sha256").asText("")) || !HASH.matcher(hash).matches()
                 || !no.path("pal").isBoolean()) return false;
+        if (iniciou && (!hash.equals(motores[lider]) || no.path("pal").booleanValue() != pal[lider])) return false;
         motores[vaga] = hash;
         pal[vaga] = no.path("pal").booleanValue();
         return true;
     }
 
+    boolean replayDisponivel() { return proximo <= LIMITE_REPLAY; }
+
+    boolean sincronizado(int vaga) { return sincronizados[vaga]; }
+
+    void confirmarSincronia(int vaga) { if (iniciou && motores[vaga] != null) sincronizados[vaga] = true; }
+
     boolean emPartida() { return iniciou; }
+
+    int lider() { return lider; }
+
+    int proximo() { return proximo; }
+
+    void promover(int vaga) { lider = vaga; }
 
     void reiniciar() {
         Arrays.fill(motores, null);
+        Arrays.fill(sincronizados, false);
         geracao++;
         historico = new long[0];
         proximo = 0;
@@ -60,7 +77,7 @@ final class GameSalaSnesProtocolo {
 
     ObjectNode inicio(ObjectMapper mapper) {
         return mapper.createObjectNode().put("t", "snes-iniciar").put("geracao", geracao)
-                .put("motor", motores[0]).put("sha256", rom).put("pal", pal[0])
+                .put("motor", motores[lider]).put("sha256", rom).put("pal", pal[lider])
                 .put("replayDisponivel", proximo <= LIMITE_REPLAY);
     }
 
@@ -100,7 +117,7 @@ final class GameSalaSnesProtocolo {
     }
 
     boolean podeIniciar(int ativos) {
-        if (iniciou || (ativos & 1) == 0 || Integer.bitCount(ativos) < 2) return false;
+        if (iniciou || (ativos & (1 << lider)) == 0) return false;
         for (int vaga = 0; vaga < VAGAS; vaga++) {
             if ((ativos & (1 << vaga)) != 0 && motores[vaga] == null) return false;
         }
@@ -109,15 +126,16 @@ final class GameSalaSnesProtocolo {
 
     boolean iniciar(int ativos) {
         if (!podeIniciar(ativos)) return false;
-        for (int vaga = 1; vaga < VAGAS; vaga++) {
-            if ((ativos & (1 << vaga)) != 0 && (!motores[0].equals(motores[vaga]) || pal[0] != pal[vaga])) return false;
+        for (int vaga = 0; vaga < VAGAS; vaga++) {
+            if (vaga != lider && (ativos & (1 << vaga)) != 0 && (!motores[lider].equals(motores[vaga]) || pal[lider] != pal[vaga])) return false;
         }
+        for (int vaga = 0; vaga < VAGAS; vaga++) sincronizados[vaga] = (ativos & (1 << vaga)) != 0;
         iniciou = true;
         return true;
     }
 
     ObjectNode entrada(int vaga, JsonNode no, ObjectMapper mapper) {
-        if (!iniciou || vaga <= 0 || vaga >= VAGAS) return null;
+        if (!iniciou || vaga < 0 || vaga == lider || vaga >= VAGAS || !sincronizados[vaga]) return null;
         int seq = inteiro(no.path("n"), LIMITE_QUADROS);
         int mascara = inteiro(no.path("mask"), MASCARA_MAX);
         if (seq <= ultimasEntradas[vaga] || mascara < 0) return null;
@@ -126,7 +144,7 @@ final class GameSalaSnesProtocolo {
     }
 
     ObjectNode quadros(int vaga, JsonNode no, ObjectMapper mapper) {
-        if (!iniciou || vaga != 0 || !no.isArray() || no.isEmpty() || no.size() > QUADROS_POR_LOTE) return null;
+        if (!iniciou || vaga != lider || !no.isArray() || no.isEmpty() || no.size() > QUADROS_POR_LOTE) return null;
         ArrayNode validados = mapper.createArrayNode();
         int esperado = proximo;
         for (JsonNode q : no) {
