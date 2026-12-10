@@ -10,6 +10,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import br.com.nord_tool_backend.form.GameSalaForm;
+import br.com.nord_tool_backend.exception.EntradaInvalidaException;
+import java.io.IOException;
+import javax.servlet.http.HttpServletRequest;
+import org.springframework.http.MediaType;
 import br.com.nord_tool_backend.service.GameSalaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -61,6 +65,25 @@ public class GameSalaWriteController implements BaseResponse {
                                                                    @RequestParam(defaultValue = "0") int desde,
             @RequestHeader(value = DISPOSITIVO_SNES, required = false) String dispositivo) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.quadrosSnes(codigo, desde, dispositivo)).getBody());
+    }
+
+    @PostMapping(value = "/snes/restaurar", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
+    public ResponseEntity<ApiResponseBody<GameSalaDto>> criarSnesDeEstado(@RequestParam String jogo,
+            @RequestParam String sha256, @RequestParam String motor,
+            @RequestHeader(value = DISPOSITIVO_SNES, required = false) String dispositivo, HttpServletRequest request)
+            throws IOException {
+        final int limite = GameSalaService.MAX_ESTADO_INICIAL_SNES;
+        if (request.getContentLengthLong() > limite) throw new EntradaInvalidaException("Save de SNES grande demais.");
+        byte[] estado = request.getInputStream().readNBytes(limite + 1);
+        if (estado.length > limite) throw new EntradaInvalidaException("Save de SNES grande demais.");
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(ok(service.criarSnesDeEstado(jogo, dispositivo, sha256, motor, estado)).getBody());
+    }
+
+    @GetMapping("/snes/{codigo}/estado-inicial")
+    public ResponseEntity<ApiResponseBody<ObjectNode>> estadoInicialSnes(@PathVariable String codigo,
+            @RequestHeader(value = DISPOSITIVO_SNES, required = false) String dispositivo) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.estadoInicialSnes(codigo, dispositivo)).getBody());
     }
 
     @DeleteMapping("/snes/{codigo}")

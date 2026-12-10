@@ -19,6 +19,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.security.SecureRandom;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.Base64;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -30,6 +33,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -415,6 +419,70 @@ class GameSalaServiceImplTest {
 
     private String pronto(String motor, boolean pal) {
         return mapper.createObjectNode().put("t", "snes-pronto").put("sha256", ROM).put("motor", motor).put("pal", pal).toString();
+    }
+
+    private static byte[] amostraEstadoInicial() {
+        byte[] dados = new byte[264976];
+        ByteBuffer.wrap(dados).order(ByteOrder.LITTLE_ENDIAN)
+                .put((byte) 'L').put((byte) 'S').put((byte) 'S').put((byte) 'F').putInt(2).putInt(dados.length);
+        dados[128] = 12;
+        return dados;
+    }
+
+    @Test
+    void snesRestauraMutuamenteMesmoSaveEEntradaTardiaRecebeMesmaOrigem() throws Exception {
+        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true);
+        when(biblioteca.hashDoCartucho(CARTUCHO)).thenReturn(Optional.of(ROM));
+        byte[] salva = amostraEstadoInicial();
+        String pc = "1".repeat(32), controle = "2".repeat(32), tardio = "3".repeat(32);
+        GameSalaDto ingresso = como(1, () -> service.criarSnesDeEstado("sn-" + CARTUCHO, pc, ROM, MOTOR, salva));
+        String codigo = ingresso.getCodigo();
+        assertThrows(AcessoNegadoException.class, () -> como(1, () -> service.estadoInicialSnes(codigo, pc)));
+        Canal host = conectar(ingresso, "host-save");
+        JsonNode seed = como(1, () -> service.estadoInicialSnes(codigo, pc));
+        String digest = seed.path("shaEstado").asText();
+        assertEquals(64, digest.length());
+        assertEquals(ROM, seed.path("sha256").asText());
+        assertEquals(MOTOR, seed.path("motor").asText());
+        assertArrayEquals(salva, Base64.getDecoder().decode(seed.path("estado").asText()));
+        assertThrows(AcessoNegadoException.class, () -> como(1, () -> service.estadoInicialSnes(codigo, controle)));
+        assertThrows(AcessoNegadoException.class, () -> como(2, () -> service.estadoInicialSnes(codigo, pc)));
+        assertTrue(host.recebidas.stream().anyMatch(v -> v.contains(digest) && v.contains("\"t\":\"sala\"")));
+        assertThrows(EntradaInvalidaException.class, () -> como(2, () -> service.entrarSnes(codigo)));
+        Canal convidado = conectar(como(2, () -> service.entrarSnes(codigo, controle)), "guest-save");
+        assertEquals(seed, como(2, () -> service.estadoInicialSnes(codigo, controle)));
+        service.receber(host, pronto(MOTOR, false));
+        assertTrue(ultima(host).path("m").asText().contains("inválidos"));
+        String ack = ((com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(pronto(MOTOR, false)))
+                .put("shaEstado", digest).toString();
+        service.receber(host, ack);
+        service.receber(convidado, pronto(MOTOR, false));
+        service.receber(host, COMECAR_SNES);
+        assertFalse(ultima(host).path("podeComecar").asBoolean());
+        service.receber(convidado, ack);
+        service.receber(host, COMECAR_SNES);
+        assertEquals(digest, ultima(host).path("shaEstado").asText());
+        assertEquals(digest, ultima(convidado).path("shaEstado").asText());
+        service.receber(host, "{\"t\":\"snes-quadros\",\"d\":[[0,1,5,0,0,0]]}");
+        Canal atrasado = conectar(como(3, () -> service.entrarSnes(codigo, tardio)), "tardio-save");
+        assertTrue(atrasado.recebidas.stream().anyMatch(v -> v.contains(digest) && v.contains("\"replay\":true")));
+        assertEquals(seed, como(3, () -> service.estadoInicialSnes(codigo, tardio)));
+        assertEquals("[[0,1,5,0,0,0]]", como(3, () -> service.quadrosSnes(codigo, 0, tardio)).path("quadros").toString());
+        assertThrows(ConflitoException.class, () -> como(1, () -> service.criarSnesDeEstado("sn-" + CARTUCHO, pc, ROM, MOTOR, salva)));
+    }
+
+    @Test
+    void snesRejeitaFormatoTamanhoCartuchoOuDispositivoErradoSemCriarSala() {
+        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true);
+        when(biblioteca.hashDoCartucho(CARTUCHO)).thenReturn(Optional.of(ROM));
+        String jogo = "sn-" + CARTUCHO, pc = "1".repeat(32);
+        byte[] valido = amostraEstadoInicial(), invalido = valido.clone();
+        invalido[8]++;
+        assertThrows(EntradaInvalidaException.class, () -> como(1, () -> service.criarSnesDeEstado(jogo, pc, ROM, MOTOR, invalido)));
+        assertThrows(EntradaInvalidaException.class, () -> como(1, () -> service.criarSnesDeEstado(jogo, pc, "b".repeat(64), MOTOR, valido)));
+        assertThrows(EntradaInvalidaException.class, () -> como(1, () -> service.criarSnesDeEstado(jogo, null, ROM, MOTOR, valido)));
+        assertThrows(EntradaInvalidaException.class, () -> como(1, () -> service.criarSnesDeEstado(jogo, pc, ROM, MOTOR, new byte[1048577])));
+        assertEquals(0, service.salasAbertas());
     }
 
     @Test
