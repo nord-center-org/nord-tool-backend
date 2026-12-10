@@ -7,7 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.Arrays;
 import java.util.regex.Pattern;
 
-/** Protocolo sem ROM, save ou identidade do jogador. A vaga vem sempre do bilhete. */
+/** Protocolo sem ROM nem identidade do jogador. O checkpoint é imutável e entregue via HTTP. A vaga vem sempre do bilhete. */
 final class GameSalaSnesProtocolo {
     private static final Pattern HASH = Pattern.compile("^[0-9a-f]{64}$");
     static final int VAGAS = 5;
@@ -18,6 +18,7 @@ final class GameSalaSnesProtocolo {
     private static final int LIMITE_REPLAY = 18_000;
     private static final int PAGINA_REPLAY = 512;
     private final String rom;
+    private final EstadoInicialSnes estadoInicial;
     private final String[] motores = new String[VAGAS];
     private final boolean[] sincronizados = new boolean[VAGAS];
     private final boolean[] pal = new boolean[VAGAS];
@@ -31,8 +32,20 @@ final class GameSalaSnesProtocolo {
     private long[] historico = new long[0];
 
     GameSalaSnesProtocolo(String rom) {
+        this(rom, null);
+    }
+
+    GameSalaSnesProtocolo(String rom, EstadoInicialSnes estadoInicial) {
         this.rom = rom;
+        this.estadoInicial = estadoInicial;
         Arrays.fill(ultimasEntradas, -1);
+    }
+
+    EstadoInicialSnes estadoInicial() { return estadoInicial; }
+
+    ObjectNode informarEstado(ObjectNode mensagem) {
+        if (estadoInicial != null) mensagem.put("shaEstado", estadoInicial.digest);
+        return mensagem;
     }
 
     void soltar(int vaga) {
@@ -46,6 +59,8 @@ final class GameSalaSnesProtocolo {
         String hash = no.path("motor").asText("");
         if (vaga < 0 || vaga >= VAGAS || !rom.equals(no.path("sha256").asText("")) || !HASH.matcher(hash).matches()
                 || !no.path("pal").isBoolean()) return false;
+        if (estadoInicial != null && (!estadoInicial.motor.equals(hash)
+                || !estadoInicial.digest.equals(no.path("shaEstado").asText("")))) return false;
         if (iniciou && (!hash.equals(motores[lider]) || no.path("pal").booleanValue() != pal[lider])) return false;
         motores[vaga] = hash;
         pal[vaga] = no.path("pal").booleanValue();
@@ -84,9 +99,9 @@ final class GameSalaSnesProtocolo {
     int geracao() { return geracao; }
 
     ObjectNode inicio(ObjectMapper mapper) {
-        return mapper.createObjectNode().put("t", "snes-iniciar").put("geracao", geracao)
+        return informarEstado(mapper.createObjectNode().put("t", "snes-iniciar").put("geracao", geracao)
                 .put("motor", motores[lider]).put("sha256", rom).put("pal", pal[lider])
-                .put("replayDisponivel", proximo <= LIMITE_REPLAY);
+                .put("replayDisponivel", proximo <= LIMITE_REPLAY));
     }
 
     ObjectNode replay(int desde, ObjectMapper mapper) {

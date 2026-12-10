@@ -13,6 +13,12 @@ public interface GameSalaService {
 
     GameSalaDto criar(String jogo, String dispositivo);
 
+    int MAX_ESTADO_INICIAL_SNES = 1024 * 1024;
+
+    GameSalaDto criarSnesDeEstado(String jogo, String dispositivo, String rom, String motor, byte[] estado);
+
+    ObjectNode estadoInicialSnes(String codigo, String dispositivo);
+
     /** Entra (ou volta) numa sala pelo código; a mesma pessoa volta sempre para a mesma vaga. */
     GameSalaDto entrar(String codigo);
 
