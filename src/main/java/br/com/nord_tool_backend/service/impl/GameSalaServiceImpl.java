@@ -329,6 +329,9 @@ public class GameSalaServiceImpl implements GameSalaService {
         boolean salaSnes = sala.snes != null;
         if (salaSnes != ehSnes) throw new NaoEncontradoException("Sala não encontrada para esse modo.");
         String chave = ehSnes ? dispositivoSnes(dispositivo) : null;
+        if (ehSnes && sala.snes.estadoInicial() != null && chave == null) {
+            throw new EntradaInvalidaException("Identifique este aparelho para entrar numa sala iniciada de um save.");
+        }
         Integer minha = sala.vagas.entrySet().stream().filter(e -> mesmoDispositivo(e.getValue(), eu, chave))
                 .map(Map.Entry::getKey).findFirst().orElse(null);
         if (ehSnes && minha != null && minha != sala.vagaAnfitriao() && minha < VAGAS_SNES

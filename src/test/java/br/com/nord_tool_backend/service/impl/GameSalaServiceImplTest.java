@@ -448,6 +448,7 @@ class GameSalaServiceImplTest {
         assertThrows(AcessoNegadoException.class, () -> como(1, () -> service.estadoInicialSnes(codigo, controle)));
         assertThrows(AcessoNegadoException.class, () -> como(2, () -> service.estadoInicialSnes(codigo, pc)));
         assertTrue(host.recebidas.stream().anyMatch(v -> v.contains(digest) && v.contains("\"t\":\"sala\"")));
+        assertThrows(EntradaInvalidaException.class, () -> como(2, () -> service.entrarSnes(codigo)));
         Canal convidado = conectar(como(2, () -> service.entrarSnes(codigo, controle)), "guest-save");
         assertEquals(seed, como(2, () -> service.estadoInicialSnes(codigo, controle)));
         service.receber(host, pronto(MOTOR, false));
