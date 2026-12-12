@@ -1,6 +1,8 @@
-package br.com.nord_tool_backend.websocket;
+package br.com.nord_tool_backend.support;
 
 import br.com.nord_tool_backend.service.GameSalaService;
+import br.com.nord_tool_backend.websocket.CanalSala;
+import br.com.nord_tool_backend.websocket.GameSalaWebSocketHandler;
 import org.apache.tomcat.websocket.server.WsSci;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory;

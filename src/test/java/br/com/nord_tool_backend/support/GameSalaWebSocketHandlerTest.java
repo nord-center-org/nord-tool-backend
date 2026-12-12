@@ -1,6 +1,8 @@
-package br.com.nord_tool_backend.websocket;
+package br.com.nord_tool_backend.support;
 
 import br.com.nord_tool_backend.service.GameSalaService;
+import br.com.nord_tool_backend.websocket.CanalSala;
+import br.com.nord_tool_backend.websocket.GameSalaWebSocketHandler;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.web.socket.CloseStatus;
@@ -12,14 +14,13 @@ import javax.websocket.RemoteEndpoint;
 import javax.websocket.SendHandler;
 import javax.websocket.SendResult;
 import javax.websocket.Session;
+import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -79,33 +80,40 @@ class GameSalaWebSocketHandlerTest {
     }
 
     @Test
-    void retornoSincronoDrenaEmOrdemEUsaBytesUtf8ParaOLimite() {
-        List<String> mensagens = new ArrayList<>();
-        List<String> motivos = new ArrayList<>();
-        FilaEnvioSala fila = new FilaEnvioSala(8, 3, (texto, retorno) -> {
-            mensagens.add(texto);
-            retorno.accept(true);
-        }, motivos::add);
-        fila.adicionar("rápido");
-        fila.adicionar("éééé");
-        fila.adicionar("ééééé");
-        assertEquals(List.of("rápido", "éééé"), mensagens);
-        assertEquals(List.of("Conexão da sala muito lenta"), motivos);
+    void retornoSincronoDrenaEmOrdemEUsaBytesUtf8ParaOLimite() throws Exception {
+        GameSalaService salas = mock(GameSalaService.class);
+        GameSalaWebSocketHandler handler = new GameSalaWebSocketHandler(salas);
+        Cliente rapido = new Cliente("rapido");
+        rapido.confirmarSincrono = true;
+        CanalSala canal = conectar(salas, handler, rapido);
+        String ateOLimite = "é".repeat(128 * 1024);
+
+        canal.enviar("rápido");
+        canal.enviar(ateOLimite);
+        canal.enviar(ateOLimite + "é");
+
+        assertEquals(List.of("rápido", ateOLimite), rapido.mensagens);
+        verify(rapido.sessao, timeout(TimeUnit.SECONDS.toMillis(2)))
+                .close(CloseStatus.POLICY_VIOLATION.withReason("Conexão da sala muito lenta"));
     }
 
     @Test
-    void erroDeEnvioLimpaPendenciasEDesconexaoNaoRepeteEncerramento() {
-        List<Consumer<Boolean>> callbacks = new ArrayList<>();
-        List<String> motivos = new ArrayList<>();
-        FilaEnvioSala fila = new FilaEnvioSala(16, 3, (texto, retorno) -> callbacks.add(retorno), motivos::add);
-        fila.adicionar("1");
-        fila.adicionar("2");
-        callbacks.get(0).accept(false);
-        fila.descartar();
-        fila.fecharDepoisDosEnvios("outra razão");
-        assertEquals(1, callbacks.size());
-        assertEquals(1, motivos.size());
-        assertTrue(motivos.get(0).contains("lenta"));
+    void erroDeEnvioLimpaPendenciasEDesconexaoNaoRepeteEncerramento() throws Exception {
+        GameSalaService salas = mock(GameSalaService.class);
+        GameSalaWebSocketHandler handler = new GameSalaWebSocketHandler(salas);
+        Cliente lento = new Cliente("lento");
+        CanalSala canal = conectar(salas, handler, lento);
+        canal.enviar("1");
+        canal.enviar("2");
+        lento.callbacks.get(0).onResult(new SendResult(new IOException("QA")));
+        verify(lento.sessao, timeout(TimeUnit.SECONDS.toMillis(2)))
+                .close(CloseStatus.POLICY_VIOLATION.withReason("Conexão da sala muito lenta"));
+        handler.afterConnectionClosed(lento.sessao, CloseStatus.NORMAL);
+        canal.fechar("outra razão");
+
+        assertEquals(List.of("1"), lento.mensagens);
+        verify(salas).desconectar(canal);
+        verify(lento.sessao, never()).close(CloseStatus.POLICY_VIOLATION.withReason("outra razão"));
     }
 
     @Test
@@ -138,6 +146,7 @@ class GameSalaWebSocketHandlerTest {
         private final NativeWebSocketSession sessao = mock(NativeWebSocketSession.class);
         private final List<String> mensagens = new ArrayList<>();
         private final List<SendHandler> callbacks = new ArrayList<>();
+        private boolean confirmarSincrono;
 
         private Cliente(String id) {
             Session nativa = mock(Session.class);
@@ -149,7 +158,9 @@ class GameSalaWebSocketHandlerTest {
             when(nativa.getAsyncRemote()).thenReturn(remoto);
             doAnswer(chamada -> {
                 mensagens.add(chamada.getArgument(0));
-                callbacks.add(chamada.getArgument(1));
+                SendHandler retorno = chamada.getArgument(1);
+                callbacks.add(retorno);
+                if (confirmarSincrono) retorno.onResult(new SendResult());
                 return null;
             }).when(remoto).sendText(any(String.class), any(SendHandler.class));
         }
