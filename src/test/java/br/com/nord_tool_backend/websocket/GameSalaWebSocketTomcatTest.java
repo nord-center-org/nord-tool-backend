@@ -80,7 +80,7 @@ class GameSalaWebSocketTomcatTest {
         TomcatServletWebServerFactory fabrica() {
             TomcatServletWebServerFactory fabrica = new TomcatServletWebServerFactory(0);
             fabrica.setAddress(java.net.InetAddress.getLoopbackAddress());
-            fabrica.addContextInitializers(ctx -> new WsSci().onStartup(java.util.Set.of(), ctx));
+            fabrica.addContextCustomizers(ctx -> ctx.addServletContainerInitializer(new WsSci(), java.util.Set.of()));
             return fabrica;
         }
 
