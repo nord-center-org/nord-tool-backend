@@ -36,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -836,4 +837,61 @@ class GameSalaServiceImplTest {
         assertEquals("[[0,7,23,511,0,4095]]", como(7, () -> service.quadrosSnes(codigo, 0)).path("quadros").toString());
     }
 
+
+    @Test
+    void snesServidorEmiteQuadrosSemPulsoEAplicaControlesDeTodos() throws Exception {
+        Canal[] dupla = partidaSnes();
+        Canal host = dupla[0], convidado = dupla[1];
+        String prontoComRelogio = ((com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(pronto(MOTOR, false)))
+                .put("relogioServidor", true).toString();
+        assertTrue(mapper.readTree(host.recebidas.get(0)).path("snesRelogio").asBoolean());
+        service.receber(host, prontoComRelogio);
+        service.receber(convidado, prontoComRelogio);
+        service.receber(host, COMECAR_SNES);
+        assertTrue(ultima(host).path("relogioServidor").asBoolean());
+        service.receber(host, "{\"t\":\"snes-pulso\",\"n\":0,\"q\":1,\"mask\":4095}");
+        assertEquals("snes-iniciar", ultima(host).path("t").asText());
+        service.receber(host, "{\"t\":\"snes-entrada\",\"n\":0,\"mask\":7}");
+        service.receber(convidado, "{\"t\":\"snes-entrada\",\"n\":0,\"mask\":8}");
+        service.marcarRitmoSnes(1_000_000_000L);
+        assertEquals("[[0,7,8,0,0,0]]", ultima(host).path("d").toString());
+        assertEquals(ultima(host), ultima(convidado));
+        service.marcarRitmoSnes(1_015_000_000L);
+        assertEquals(0, ultima(host).path("d").get(0).get(0).asInt());
+        service.marcarRitmoSnes(1_017_000_000L);
+        assertEquals(1, ultima(host).path("d").get(0).get(0).asInt());
+        service.marcarRitmoSnes(2_000_000_000L);
+        assertEquals(4, ultima(host).path("d").size());
+        assertEquals(5, ultima(host).path("d").get(3).get(0).asInt());
+        service.marcarRitmoSnes(2_017_000_000L);
+        assertEquals(6, ultima(host).path("d").get(0).get(0).asInt());
+        assertEquals(ultima(host), ultima(convidado));
+    }
+
+    @Test
+    void snesVoltaAoPulsoAoTransferirSalaParaClienteAntigo() throws Exception {
+        Canal[] dupla = partidaSnes();
+        Canal host = dupla[0], convidado = dupla[1];
+        String prontoComRelogio = ((com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(pronto(MOTOR, true)))
+                .put("relogioServidor", true).toString();
+        service.receber(host, prontoComRelogio);
+        service.receber(convidado, pronto(MOTOR, true));
+        service.receber(host, COMECAR_SNES);
+        service.marcarRitmoSnes(1_000_000_000L);
+        service.marcarRitmoSnes(1_017_000_000L);
+        assertEquals(0, ultima(convidado).path("d").get(0).get(0).asInt());
+        service.marcarRitmoSnes(1_020_000_000L);
+        assertEquals(1, ultima(convidado).path("d").get(0).get(0).asInt());
+        service.desconectar(host);
+        JsonNode troca = null;
+        for (String mensagem : convidado.recebidas) {
+            JsonNode no = mapper.readTree(mensagem);
+            if ("snes-host".equals(no.path("t").asText())) troca = no;
+        }
+        assertNotNull(troca);
+        assertFalse(troca.path("relogioServidor").asBoolean());
+        assertEquals(2, troca.path("proximo").asInt());
+        service.receber(convidado, "{\"t\":\"snes-pulso\",\"n\":2,\"q\":1,\"mask\":16}");
+        assertEquals("[[2,0,16,0,0,0]]", ultima(convidado).path("d").toString());
+    }
 }
