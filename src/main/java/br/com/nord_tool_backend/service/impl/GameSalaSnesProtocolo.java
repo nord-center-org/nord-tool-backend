@@ -27,6 +27,9 @@ final class GameSalaSnesProtocolo {
     private final int[] ultimasEntradas = new int[VAGAS];
     private final int[] estadoControles = new int[VAGAS];
     private boolean quadroDoServidor;
+    private boolean relogioServidor;
+    private final boolean[] aceitaRelogio = new boolean[VAGAS];
+    private final GameSalaSnesRelogio relogio = new GameSalaSnesRelogio();
     private boolean iniciou;
     private int geracao;
     private long[] historico = new long[0];
@@ -50,6 +53,7 @@ final class GameSalaSnesProtocolo {
 
     void soltar(int vaga) {
         motores[vaga] = null;
+        aceitaRelogio[vaga] = false;
         sincronizados[vaga] = false;
         ultimasEntradas[vaga] = -1;
         estadoControles[vaga] = 0;
@@ -63,6 +67,7 @@ final class GameSalaSnesProtocolo {
                 || !estadoInicial.digest.equals(no.path("shaEstado").asText("")))) return false;
         if (iniciou && (!hash.equals(motores[lider]) || no.path("pal").booleanValue() != pal[lider])) return false;
         motores[vaga] = hash;
+        aceitaRelogio[vaga] = no.path("relogioServidor").isBoolean() && no.path("relogioServidor").booleanValue();
         pal[vaga] = no.path("pal").booleanValue();
         return true;
     }
@@ -77,16 +82,22 @@ final class GameSalaSnesProtocolo {
 
     int lider() { return lider; }
 
+    boolean relogioServidor() { return relogioServidor; }
+
     int proximo() { return proximo; }
 
     void promover(int vaga) {
         lider = vaga;
-        quadroDoServidor = false;
+        relogioServidor &= aceitaRelogio[vaga];
+        quadroDoServidor = relogioServidor;
     }
 
     void reiniciar() {
         Arrays.fill(motores, null);
         Arrays.fill(sincronizados, false);
+        Arrays.fill(aceitaRelogio, false);
+        relogioServidor = false;
+        relogio.limpar();
         geracao++;
         historico = new long[0];
         proximo = 0;
@@ -101,7 +112,7 @@ final class GameSalaSnesProtocolo {
     ObjectNode inicio(ObjectMapper mapper) {
         return informarEstado(mapper.createObjectNode().put("t", "snes-iniciar").put("geracao", geracao)
                 .put("motor", motores[lider]).put("sha256", rom).put("pal", pal[lider])
-                .put("replayDisponivel", proximo <= LIMITE_REPLAY));
+                .put("replayDisponivel", proximo <= LIMITE_REPLAY).put("relogioServidor", relogioServidor));
     }
 
     ObjectNode replay(int desde, ObjectMapper mapper) {
@@ -165,11 +176,14 @@ final class GameSalaSnesProtocolo {
         }
         for (int vaga = 0; vaga < VAGAS; vaga++) sincronizados[vaga] = (ativos & (1 << vaga)) != 0;
         iniciou = true;
+        relogioServidor = aceitaRelogio[lider];
+        quadroDoServidor = relogioServidor;
+        relogio.limpar();
         return true;
     }
 
     ObjectNode entrada(int vaga, JsonNode no, ObjectMapper mapper) {
-        if (!iniciou || vaga < 0 || vaga == lider || vaga >= VAGAS || !sincronizados[vaga]) return null;
+        if (!iniciou || vaga < 0 || (vaga == lider && !relogioServidor) || vaga >= VAGAS || !sincronizados[vaga]) return null;
         int seq = inteiro(no.path("n"), LIMITE_QUADROS);
         int mascara = inteiro(no.path("mask"), MASCARA_MAX);
         if (seq <= ultimasEntradas[vaga] || mascara < 0) return null;
@@ -188,6 +202,17 @@ final class GameSalaSnesProtocolo {
         if (n != proximo || q < 1 || mascara < 0 || n + q - 1 > LIMITE_QUADROS) return null;
         estadoControles[lider] = mascara;
         quadroDoServidor = true;
+        return emitirQuadros(q, mapper);
+    }
+
+    ObjectNode quadroAgendado(long agora, ObjectMapper mapper) {
+        if (!iniciou || !relogioServidor || proximo > LIMITE_QUADROS) return null;
+        int q = Math.min(relogio.devidos(agora, pal[lider]), LIMITE_QUADROS - proximo + 1);
+        return q > 0 ? emitirQuadros(q, mapper) : null;
+    }
+
+    private ObjectNode emitirQuadros(int q, ObjectMapper mapper) {
+        int n = proximo;
         ArrayNode quadros = mapper.createArrayNode();
         int fim = n + q;
         for (int i = n; i < fim; i++) {

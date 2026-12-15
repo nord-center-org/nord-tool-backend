@@ -385,7 +385,7 @@ public class GameSalaServiceImpl implements GameSalaService {
                 .put(VAGA, b.vaga).put("anfitriao", b.vaga == sala.vagaAnfitriao())
                 .put("espectador", sala.snes != null && b.vaga >= VAGAS_SNES);
         if (sala.snes == null) boasVindas.put("emPartida", sala.emPartidaNativa);
-        else sala.snes.informarEstado(boasVindas.put("snesEco", true).put("snesInicioDireto", true));
+        else sala.snes.informarEstado(boasVindas.put("snesEco", true).put("snesInicioDireto", true).put("snesRelogio", true));
         boasVindas.set("jogadores", jogadores(sala));
         canal.enviar(boasVindas.toString());
         if (sala.snes != null && b.vaga != sala.vagaAnfitriao() && sala.snes.emPartida()) {
@@ -495,6 +495,7 @@ public class GameSalaServiceImpl implements GameSalaService {
         if ("snes-entrada".equals(tipo)) {
             enviarSnes(sala, sala.vagaAnfitriao(), sala.snes.entrada(vaga, no, mapper));
         } else if ("snes-quadros".equals(tipo) || "snes-pulso".equals(tipo)) {
+            if (sala.snes.relogioServidor()) return;
             boolean pulso = "snes-pulso".equals(tipo);
             ObjectNode quadros = pulso ? sala.snes.pulso(vaga, no, mapper) : sala.snes.quadros(vaga, no.path(DADOS), mapper);
             if (quadros == null && vaga == sala.vagaAnfitriao()) {
@@ -599,7 +600,7 @@ public class GameSalaServiceImpl implements GameSalaService {
         sala.snes.soltar(anterior);
         soltarVaga(sala, anterior);
         broadcast(sala, mapper.createObjectNode().put(TIPO, "snes-host").put(VAGA, nova)
-                .put("proximo", sala.snes.proximo()).toString());
+                .put("proximo", sala.snes.proximo()).put("relogioServidor", sala.snes.relogioServidor()).toString());
         return true;
     }
 
@@ -611,6 +612,19 @@ public class GameSalaServiceImpl implements GameSalaService {
     private void soltarVaga(Sala sala, int vaga) {
         sala.vagas.remove(vaga);
         bilhetes.values().removeIf(b -> b.codigo.equals(sala.codigo) && b.vaga == vaga);
+    }
+
+    @Scheduled(fixedRate = 4)
+    public void marcarRitmoSnes() {
+        marcarRitmoSnes(System.nanoTime());
+    }
+
+    synchronized void marcarRitmoSnes(long agora) {
+        for (Sala sala : salas.values()) {
+            if (sala.snes == null || !sala.snes.relogioServidor() || sala.anfitriao().canal == null) continue;
+            ObjectNode lote = sala.snes.quadroAgendado(agora, mapper);
+            if (lote != null) broadcast(sala, lote.toString());
+        }
     }
 
     @Override
