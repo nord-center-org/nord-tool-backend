@@ -36,6 +36,18 @@ public interface NotificacaoService {
 
     void sacRespondido(Long idDono, Long idChamado, String titulo, String status, UsuarioAutenticado ator);
 
+    /** SAC v6: chamado novo. Avisa quem tem ADMIN no SAC (menos quem abriu), pela preferência do SAC. */
+    void sacAberto(Long idChamado, String titulo, UsuarioAutenticado ator);
+
+    /** SAC v6: quem abriu disse que não resolveu e o chamado voltou para a esteira. Avisa quem tem ADMIN no SAC. */
+    void sacReaberto(Long idChamado, String titulo, UsuarioAutenticado ator);
+
+    /**
+     * SAC v6: mensagem nova na conversa do chamado. Avisa o outro lado: quem abriu, quando escreve um administrador;
+     * quem tem ADMIN no SAC, quando escreve quem abriu.
+     */
+    void sacMensagem(Long idDono, Long idChamado, String titulo, String trecho, UsuarioAutenticado ator);
+
     /**
      * Lugia v8: mensagem nova numa conversa com pessoa no chat da Lugia. Avisa só quem recebeu; {@code deQuem} é o nome
      * mostrado (o do assistente, quando a pessoa responde como Rodolfo) e {@code trecho}, o começo do texto.

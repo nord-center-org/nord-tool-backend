@@ -438,6 +438,16 @@ class AcessoServiceImplTest {
     }
 
     @Test
+    void ativosComAcessoNoSacContaOCuringaEAsExcecoes() {
+        usuarios.add(usuario(30, "Bia", USER, "USER", true));
+        usuarios.add(usuario(40, "Caio", ADMIN, "ADMIN", false));
+        // Bia é USER mas ganhou ADMIN no SAC; o administrador ativo tem o SAC pelo curinga; Caio está inativo.
+        excecoes.put(30L, Collections.singletonList(new PerfilPermissao("SAC", "ADMIN")));
+        assertEquals(new java.util.LinkedHashSet<>(Arrays.asList(10L, 30L)), service.ativosComAcesso(Modulo.SAC, Acao.ADMIN));
+        assertEquals(Collections.singleton(10L), service.administradoresAtivos());
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void registraNaAuditoriaCadaModuloAlteradoComAutorEHoraDeBrasilia() {
         excecoes.put(20L, Collections.singletonList(new PerfilPermissao("MEDICOES", "LEITURA")));

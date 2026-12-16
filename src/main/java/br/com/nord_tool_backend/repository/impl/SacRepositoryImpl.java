@@ -2,6 +2,7 @@ package br.com.nord_tool_backend.repository.impl;
 
 import br.com.nord_tool_backend.dto.SacChamadoDto;
 import br.com.nord_tool_backend.dto.SacImagemDto;
+import br.com.nord_tool_backend.dto.SacMensagemDto;
 import br.com.nord_tool_backend.repository.SacRepository;
 import br.com.nord_tool_backend.repository.jdbc.JdbcExecutor;
 import br.com.nord_tool_backend.repository.jdbc.SqlQueries;
@@ -27,7 +28,8 @@ public class SacRepositoryImpl implements SacRepository {
         this.executor = executor;
         this.queries = queries;
         // Falha cedo se alguma query faltar no catálogo.
-        for (String chave : new String[]{"SPS.SAC.LISTAR", "SPS.SAC.IMAGENS", "SPI.SAC.INSERIR", "SPU.SAC.RESPONDER"}) {
+        for (String chave : new String[]{"SPS.SAC.LISTAR", "SPS.SAC.CONCLUIDOS", "SPS.SAC.BUSCAR", "SPS.SAC.IMAGENS", "SPI.SAC.INSERIR",
+            "SPU.SAC.RESPONDER", "SPU.SAC.REABRIR", "SPS.SAC.MENSAGENS", "SPI.SAC.MENSAGEM.INSERIR"}) {
             queries.get(chave);
         }
     }
@@ -39,14 +41,22 @@ public class SacRepositoryImpl implements SacRepository {
     @Override
     public List<SacChamadoDto> listar(Long idUsuario) {
         return executor.executar("Erro ao listar chamados do SAC", () ->
-                jdbc.query(q("SPS.SAC.LISTAR"), new MapSqlParameterSource().addValue("idUsuario", idUsuario, Types.BIGINT).addValue("id", null, Types.BIGINT),
+                jdbc.query(q("SPS.SAC.LISTAR"), new MapSqlParameterSource().addValue("idUsuario", idUsuario, Types.BIGINT),
+                        BeanPropertyRowMapper.newInstance(SacChamadoDto.class)));
+    }
+
+    @Override
+    public List<SacChamadoDto> concluidos(Long idUsuario, Long antesDe, int limite) {
+        return executor.executar("Erro ao listar chamados concluídos do SAC", () ->
+                jdbc.query(q("SPS.SAC.CONCLUIDOS"), new MapSqlParameterSource().addValue("idUsuario", idUsuario, Types.BIGINT)
+                                .addValue("antesDe", antesDe, Types.BIGINT).addValue("limite", limite),
                         BeanPropertyRowMapper.newInstance(SacChamadoDto.class)));
     }
 
     @Override
     public Optional<SacChamadoDto> buscar(Long id) {
         return executor.executar("Erro ao buscar chamado do SAC", () ->
-                jdbc.query(q("SPS.SAC.LISTAR"), new MapSqlParameterSource().addValue("idUsuario", null, Types.BIGINT).addValue("id", id, Types.BIGINT),
+                jdbc.query(q("SPS.SAC.BUSCAR"), new MapSqlParameterSource("id", id),
                         BeanPropertyRowMapper.newInstance(SacChamadoDto.class)).stream().findFirst());
     }
 
@@ -64,11 +74,12 @@ public class SacRepositoryImpl implements SacRepository {
     }
 
     @Override
-    public Long inserir(Long idUsuario, String nmTitulo, String txDescricao, String txTela) {
+    public Long inserir(Long idUsuario, String nmTitulo, String txDescricao, String txTela, String cdTipo) {
         return executor.executar("Erro ao abrir chamado do SAC", () ->
                 jdbc.queryForObject(q("SPI.SAC.INSERIR"), new MapSqlParameterSource()
                         .addValue("idUsuario", idUsuario).addValue("nmTitulo", nmTitulo)
-                        .addValue("txDescricao", txDescricao).addValue("txTela", txTela, Types.VARCHAR), Long.class));
+                        .addValue("txDescricao", txDescricao).addValue("txTela", txTela, Types.VARCHAR)
+                        .addValue("cdTipo", cdTipo), Long.class));
     }
 
     @Override
@@ -109,6 +120,26 @@ public class SacRepositoryImpl implements SacRepository {
         if (ids.isEmpty()) return 0;
         return executor.executar("Erro ao marcar chamados como vistos", () ->
                 jdbc.update(q("SPU.SAC.VISTO"), new MapSqlParameterSource("idUsuario", idUsuario).addValue("ids", ids)));
+    }
+
+    @Override
+    public List<SacMensagemDto> mensagens(List<Long> idsChamados) {
+        if (idsChamados.isEmpty()) return Collections.emptyList();
+        return executor.executar("Erro ao listar a conversa do SAC", () ->
+                jdbc.query(q("SPS.SAC.MENSAGENS"), new MapSqlParameterSource("ids", idsChamados), BeanPropertyRowMapper.newInstance(SacMensagemDto.class)));
+    }
+
+    @Override
+    public void inserirMensagem(Long idChamado, Long idUsuario, String txMensagem) {
+        executor.executar("Erro ao gravar mensagem do SAC", () ->
+                jdbc.update(q("SPI.SAC.MENSAGEM.INSERIR"), new MapSqlParameterSource()
+                        .addValue("idChamado", idChamado).addValue("idUsuario", idUsuario).addValue("txMensagem", txMensagem)));
+    }
+
+    @Override
+    public int reabrir(Long id) {
+        return executor.executar("Erro ao reabrir chamado do SAC", () ->
+                jdbc.update(q("SPU.SAC.REABRIR"), new MapSqlParameterSource("id", id)));
     }
 
     @Override

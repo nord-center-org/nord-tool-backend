@@ -247,6 +247,58 @@ class NotificacaoServiceImplTest {
         assertTrue(conteudo.getValue().contains("/sac?chamado=3") && conteudo.getValue().contains("Filtro por obra"));
     }
 
+    // SAC v6: chamado novo, reaberto e conversa avisam o outro lado; quem fez a ação não recebe o próprio aviso.
+    @SuppressWarnings("unchecked")
+    private void todosQueremAvisoDoSac() {
+        when(repository.preferencias(any())).thenAnswer(i -> ((Collection<Long>) i.getArgument(0)).stream().map(id -> {
+            NotificacaoPreferenciaDto p = new NotificacaoPreferenciaDto();
+            p.setIdUsuario(id);
+            p.setInMinhasAcoes(true);
+            return p;
+        }).collect(Collectors.toList()));
+        when(acessos.ativosComAcesso(br.com.nord_tool_backend.security.Modulo.SAC, br.com.nord_tool_backend.security.Acao.ADMIN))
+                .thenReturn(new java.util.LinkedHashSet<>(Arrays.asList(1L, 2L, 3L)));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void chamadoNovoAvisaQuemAdministraOSacMenosQuemAbriu() {
+        todosQueremAvisoDoSac();
+        UsuarioAutenticado bia = new UsuarioAutenticado(2L, "b@obra.com", "USER", Collections.emptyMap(), 0, java.time.Instant.now());
+        ArgumentCaptor<List<PushInscricaoDto>> aparelhos = ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<String> conteudo = ArgumentCaptor.forClass(String.class);
+        servicoLogado().sacAberto(10L, "Tela trava ao salvar", bia);
+        verify(enviador).enviar(aparelhos.capture(), conteudo.capture());
+        assertEquals(Arrays.asList(1L, 3L), aparelhos.getValue().stream().map(PushInscricaoDto::getIdUsuario).collect(Collectors.toList()));
+        assertTrue(conteudo.getValue().contains("Chamado novo: Tela trava ao salvar") && conteudo.getValue().contains("/sac?chamado=10"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void reabertoEMensagemDeQuemAbriuVaoParaQuemAdministra() {
+        todosQueremAvisoDoSac();
+        UsuarioAutenticado maria = new UsuarioAutenticado(7L, "m@obra.com", "USER", Collections.emptyMap(), 0, java.time.Instant.now());
+        ArgumentCaptor<List<PushInscricaoDto>> aparelhos = ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<String> conteudo = ArgumentCaptor.forClass(String.class);
+        NotificacaoServiceImpl s = servicoLogado();
+        s.sacReaberto(10L, "Filtro por obra", maria);
+        s.sacMensagem(7L, 10L, "Filtro por obra", " Ainda some ", maria);
+        verify(enviador, times(2)).enviar(aparelhos.capture(), conteudo.capture());
+        assertEquals(Arrays.asList(1L, 2L, 3L), aparelhos.getAllValues().get(0).stream().map(PushInscricaoDto::getIdUsuario).collect(Collectors.toList()));
+        assertTrue(conteudo.getAllValues().get(0).contains("Chamado reaberto: Filtro por obra"));
+        assertTrue(conteudo.getAllValues().get(1).contains("Mensagem no chamado: Filtro por obra") && conteudo.getAllValues().get(1).contains("Ainda some"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void mensagemDoAdministradorVaiParaQuemAbriu() {
+        todosQueremAvisoDoSac();
+        ArgumentCaptor<List<PushInscricaoDto>> aparelhos = ArgumentCaptor.forClass(List.class);
+        servicoLogado().sacMensagem(7L, 10L, "Filtro por obra", null, nick);
+        verify(enviador).enviar(aparelhos.capture(), any());
+        assertEquals(Collections.singletonList(7L), aparelhos.getValue().stream().map(PushInscricaoDto::getIdUsuario).collect(Collectors.toList()));
+    }
+
     @Test
     void mensagemNoChatDaLugiaAvisaQuemRecebe() {
         when(repository.preferencias(any())).thenAnswer(i -> ((Collection<Long>) i.getArgument(0)).stream().map(id -> {

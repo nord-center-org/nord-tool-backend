@@ -8,6 +8,8 @@ import br.com.nord_tool_backend.dto.PushInscricaoDto;
 import br.com.nord_tool_backend.form.NotificacaoPreferenciaForm;
 import br.com.nord_tool_backend.form.PushInscricaoForm;
 import br.com.nord_tool_backend.repository.NotificacaoRepository;
+import br.com.nord_tool_backend.security.Acao;
+import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AcessoService;
 import br.com.nord_tool_backend.service.AutorizacaoService;
@@ -52,6 +54,7 @@ public class NotificacaoServiceImpl implements NotificacaoService {
     static final int HORA_PRAZO = 8;
     static final String TELA_CRONOGRAMA = "/organizacional/cronograma";
     static final String TELA_NOTIFICACOES = "/configuracoes#notificacoes";
+    static final String TELA_SAC = "/sac?chamado=";
     /** Alterações seguidas da mesma pessoa na mesma área, dentro deste tempo, viram um aviso só. */
     static final int MINUTOS_AGRUPAR = 10;
     static final int LIMITE_CAIXA = 50;
@@ -192,8 +195,44 @@ public class NotificacaoServiceImpl implements NotificacaoService {
         emSegundoPlano(() -> {
             String nome = primeiroNome(repository.nomeDoUsuario(ator.getId()));
             avisar(Set.of(idDono), ator, NotificacaoPreferenciaDto::isInSac,
-                    new Aviso("sac", "Seu chamado foi respondido", nome + " · " + rotuloSac(status) + " · " + titulo, "/sac?chamado=" + idChamado, "sac-" + idChamado));
+                    new Aviso("sac", "Seu chamado foi respondido", nome + " · " + rotuloSac(status) + " · " + titulo, TELA_SAC + idChamado, "sac-" + idChamado));
         });
+    }
+
+    @Override
+    public void sacAberto(Long idChamado, String titulo, UsuarioAutenticado ator) {
+        emSegundoPlano(() -> {
+            String nome = primeiroNome(repository.nomeDoUsuario(ator.getId()));
+            avisar(administradoresSac(ator), ator, NotificacaoPreferenciaDto::isInSac,
+                    new Aviso("sac", "Chamado novo: " + titulo, nome + " abriu o chamado #" + idChamado, TELA_SAC + idChamado, "sac-" + idChamado));
+        });
+    }
+
+    @Override
+    public void sacReaberto(Long idChamado, String titulo, UsuarioAutenticado ator) {
+        emSegundoPlano(() -> {
+            String nome = primeiroNome(repository.nomeDoUsuario(ator.getId()));
+            avisar(administradoresSac(ator), ator, NotificacaoPreferenciaDto::isInSac,
+                    new Aviso("sac", "Chamado reaberto: " + titulo, nome + " disse que não resolveu o chamado #" + idChamado, TELA_SAC + idChamado, "sac-" + idChamado));
+        });
+    }
+
+    @Override
+    public void sacMensagem(Long idDono, Long idChamado, String titulo, String trecho, UsuarioAutenticado ator) {
+        emSegundoPlano(() -> {
+            String nome = primeiroNome(repository.nomeDoUsuario(ator.getId()));
+            Set<Long> destino = Objects.equals(idDono, ator.getId()) ? administradoresSac(ator) : Set.of(idDono);
+            String corpo = nome + ": " + (trecho == null ? "" : trecho.trim());
+            avisar(destino, ator, NotificacaoPreferenciaDto::isInSac,
+                    new Aviso("sac", "Mensagem no chamado: " + titulo, corpo, TELA_SAC + idChamado, "sac-" + idChamado));
+        });
+    }
+
+    /** Quem tem ADMIN no SAC, menos quem fez a ação (não recebe o próprio aviso). */
+    private Set<Long> administradoresSac(UsuarioAutenticado ator) {
+        Set<Long> ids = new LinkedHashSet<>(acessos.ativosComAcesso(Modulo.SAC, Acao.ADMIN));
+        ids.remove(ator.getId());
+        return ids;
     }
 
     // ---------------------------------------------------------------- caixa (app Android) e alterações
