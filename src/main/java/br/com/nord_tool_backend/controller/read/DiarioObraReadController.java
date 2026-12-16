@@ -28,12 +28,13 @@ public class DiarioObraReadController implements BaseResponse {
 
     private final DiarioObraService service;
 
-    @Operation(summary = "Dias da obra escolhida (mais novo primeiro), com a quantidade de fotos e a capa")
+    @Operation(summary = "Dias da obra escolhida (mais novo primeiro), com a quantidade de fotos e a capa; q busca no resumo e nas legendas")
     @GetMapping
     public ResponseEntity<ApiResponseBody<List<DiarioObraDto>>> listar(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate) {
-        return ok(service.listar(de, ate));
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+            @RequestParam(required = false) String q) {
+        return ok(service.listar(de, ate, q));
     }
 
     @Operation(summary = "Dias do período com as fotos, em ordem cronológica (até 366 dias)")
@@ -44,7 +45,7 @@ public class DiarioObraReadController implements BaseResponse {
         return ok(service.periodo(de, ate));
     }
 
-    @Operation(summary = "Um dia com as fotos")
+    @Operation(summary = "Um dia com as fotos e o histórico (abertura, fechamentos e reaberturas)")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponseBody<DiarioObraDto>> abrir(@PathVariable Long id) {
         return ok(service.abrir(id));
@@ -61,5 +62,12 @@ public class DiarioObraReadController implements BaseResponse {
     @GetMapping("/{id}/pdf")
     public ResponseEntity<byte[]> pdf(@PathVariable Long id, @RequestHeader(value = "If-None-Match", required = false) String ifNoneMatch) {
         return ArquivoResponse.pdf(service.baixarPdf(id), ifNoneMatch);
+    }
+
+    @Operation(summary = "PDF guardado numa linha do histórico do dia (versão anterior, depois de reabrir)")
+    @GetMapping("/{id}/pdf/{idEvento}")
+    public ResponseEntity<byte[]> pdfDoEvento(@PathVariable Long id, @PathVariable Long idEvento,
+                                              @RequestHeader(value = "If-None-Match", required = false) String ifNoneMatch) {
+        return ArquivoResponse.pdf(service.baixarPdfDoEvento(id, idEvento), ifNoneMatch);
     }
 }

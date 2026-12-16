@@ -40,6 +40,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -483,7 +484,7 @@ class NotificacaoServiceImplTest {
     @Test
     void alteracoesSeguidasViramUmAvisoSo() {
         when(acessos.administradoresAtivos()).thenReturn(Set.of(1L));
-        when(repository.preferencias(any())).thenReturn(List.of(pref(1)));
+        org.mockito.Mockito.doReturn(List.of(pref(1))).when(repository).preferencias(any());
         when(repository.agruparCaixa(eq(1L), eq("atividade:2:Financeiro"), eq(LocalDateTime.of(2026, 11, 18, 9, 50)), anyString(),
                 eq("{n} alterações seguidas · a última: excluiu"), eq(null))).thenReturn(Optional.of(4));
 
@@ -547,5 +548,36 @@ class NotificacaoServiceImplTest {
         servico(LocalDateTime.of(2026, 11, 18, 10, 0)).lembretes();
         verify(repository).limparCaixa(LocalDateTime.of(2026, 10, 19, 10, 0));
         verify(repository).limparAtividades(LocalDateTime.of(2026, 8, 20, 10, 0));
+    }
+
+    @Test
+    void diarioSemRegistroAvisaUmaVezQuemQuerOPrazoDoDia() {
+        NotificacaoPreferenciaDto semPrazo = pref(2);
+        semPrazo.setInPrazo(false);
+        when(repository.preferencias(any())).thenReturn(Arrays.asList(pref(1), semPrazo, pref(3)));
+        when(repository.registrarEnvio(1L, "diario:4:2026-12-02")).thenReturn(true);
+        when(repository.registrarEnvio(3L, "diario:4:2026-12-02")).thenReturn(false);
+        servico(LocalDateTime.of(2026, 12, 2, 17, 0)).diarioSemRegistro(4L, " Obra Sol ", java.time.LocalDate.of(2026, 12, 2), Arrays.asList(1L, 2L, 3L));
+        verify(repository).inserirCaixa(eq(1L), eq("diario"), isNull(), eq("Diário de obra: falta registrar hoje"),
+                eq("Obra Sol ainda não tem o dia 02/12 no diário de obra."), eq("/organizacional/diario-obras"));
+        verify(repository, never()).registrarEnvio(eq(2L), anyString());
+        verify(repository, never()).inserirCaixa(eq(3L), anyString(), any(), anyString(), anyString(), anyString());
+        verify(enviador).enviar(any(), org.mockito.ArgumentMatchers.contains("diario-4-2026-12-02"));
+    }
+
+    @Test
+    void diarioSemRegistroSemPessoasOuComFalhaNaoLanca() {
+        NotificacaoServiceImpl s = servico(LocalDateTime.of(2026, 12, 2, 17, 0));
+        s.diarioSemRegistro(4L, "Sol", java.time.LocalDate.of(2026, 12, 2), Collections.emptyList());
+        s.diarioSemRegistro(null, "Sol", java.time.LocalDate.of(2026, 12, 2), List.of(1L));
+        s.diarioSemRegistro(4L, "Sol", null, List.of(1L));
+        s.diarioSemRegistro(4L, "Sol", java.time.LocalDate.of(2026, 12, 2), null);
+        verify(repository, never()).preferencias(any());
+        when(repository.preferencias(any())).thenThrow(new IllegalStateException("banco fora"));
+        s.diarioSemRegistro(4L, null, java.time.LocalDate.of(2026, 12, 2), List.of(1L));
+        org.mockito.Mockito.doReturn(List.of(pref(1))).when(repository).preferencias(any());
+        when(repository.registrarEnvio(anyLong(), anyString())).thenReturn(true);
+        s.diarioSemRegistro(4L, "  ", java.time.LocalDate.of(2026, 12, 2), List.of(1L));
+        verify(repository).inserirCaixa(eq(1L), eq("diario"), isNull(), anyString(), eq("A obra ainda não tem o dia 02/12 no diário de obra."), anyString());
     }
 }

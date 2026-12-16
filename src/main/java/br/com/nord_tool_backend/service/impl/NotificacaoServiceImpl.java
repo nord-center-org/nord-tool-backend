@@ -52,12 +52,14 @@ public class NotificacaoServiceImpl implements NotificacaoService {
     static final int HORA_PRAZO = 8;
     static final String TELA_CRONOGRAMA = "/organizacional/cronograma";
     static final String TELA_NOTIFICACOES = "/configuracoes#notificacoes";
+    static final String TELA_DIARIO = "/organizacional/diario-obras";
     /** Alterações seguidas da mesma pessoa na mesma área, dentro deste tempo, viram um aviso só. */
     static final int MINUTOS_AGRUPAR = 10;
     static final int LIMITE_CAIXA = 50;
     static final long CACHE_ADMINS_MS = 60_000;
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DIA_HORA = DateTimeFormatter.ofPattern("dd/MM 'às' HH:mm");
+    private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM");
     private static final Map<String, String> ETAPA = Map.of("pendentes", "Pendentes", "executar", "Executar", "aguardar", "Aguardar",
             "acompanhar", "Acompanhar", "finalizada", "Finalizada");
 
@@ -342,6 +344,22 @@ public class NotificacaoServiceImpl implements NotificacaoService {
             if (!p.isInPrazo() || !repository.registrarEnvio(p.getIdUsuario(), "prazo:" + d.getId() + ":" + hoje)) continue;
             entregar(List.of(p.getIdUsuario()), new Aviso("prazo", "Prazo hoje", d.getNmCronogramaSemanal() + " vence hoje", TELA_CRONOGRAMA, "prazo-" + d.getId()));
         }
+    }
+
+    @Override
+    public void diarioSemRegistro(Long idObra, String nmObra, LocalDate dia, Collection<Long> pessoas) {
+        if (idObra == null || dia == null || pessoas == null || pessoas.isEmpty()) return;
+        String obra = nmObra == null || nmObra.isBlank() ? "A obra" : nmObra.trim();
+        String chave = "diario:" + idObra + ":" + dia;
+        Aviso aviso = new Aviso("diario", "Diário de obra: falta registrar hoje",
+                obra + " ainda não tem o dia " + dia.format(DIA) + " no diário de obra.", TELA_DIARIO, "diario-" + idObra + "-" + dia);
+        seguro(() -> {
+            for (NotificacaoPreferenciaDto p : repository.preferencias(new LinkedHashSet<>(pessoas))) {
+                seguro(() -> {
+                    if (p.isInPrazo() && repository.registrarEnvio(p.getIdUsuario(), chave)) entregar(List.of(p.getIdUsuario()), aviso);
+                });
+            }
+        });
     }
 
     // ---------------------------------------------------------------- apoio

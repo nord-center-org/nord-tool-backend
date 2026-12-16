@@ -8,6 +8,7 @@ import br.com.nord_tool_backend.form.NotificacaoPreferenciaForm;
 import br.com.nord_tool_backend.form.PushInscricaoForm;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 
@@ -53,4 +54,10 @@ public interface NotificacaoService {
 
     /** Lembretes do horário agendado e do prazo do dia (chamado a cada minuto). */
     void lembretes();
+
+    /**
+     * Diário de obra v2: lembra quem pode registrar que a obra ainda não tem o dia no diário. Respeita a preferência
+     * "prazo do dia", manda uma vez por pessoa, obra e dia (mesmo com mais de um servidor) e nunca lança.
+     */
+    void diarioSemRegistro(Long idObra, String nmObra, LocalDate dia, Collection<Long> pessoas);
 }
