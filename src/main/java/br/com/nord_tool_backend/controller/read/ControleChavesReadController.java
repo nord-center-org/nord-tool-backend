@@ -49,9 +49,10 @@ public class ControleChavesReadController implements BaseResponse {
     public ResponseEntity<ApiResponseBody<List<ApartamentoControleChavesDto>>> listarApartamentos(
             @RequestParam(value = "busca", required = false, defaultValue = "") String nmBusca,
             @RequestParam(value = "idObra", required = false) String idObra,
+            @RequestParam(value = "grupo", required = false, defaultValue = "") String grupo,
             @RequestParam(value = "limite", required = false, defaultValue = "20") int nrQuantidadePorPagina,
             @RequestParam(value = "pagina", required = false, defaultValue = "0") int nrPagina) {
-        return ok(controleChavesService.listarApartamentos(nmBusca, idObra, nrQuantidadePorPagina, nrPagina));
+        return ok(controleChavesService.listarApartamentos(nmBusca, idObra, grupo, nrQuantidadePorPagina, nrPagina));
     }
 
     @Operation(summary = "Listar ferramentas para seleção no controle de chaves (sem obra = de todas)")

@@ -25,7 +25,8 @@ public interface ControleChavesRepository {
     Optional<Long> cargoDoUsuario(Long idUsuario);
     /** O apartamento (ou a ferramenta) está numa fase que a pessoa pode ver? */
     boolean itemNoEscopo(Long idApartamento, Long idFerramenta);
-    List<ItemControleChavesConsulta> listarApartamentos(String buscaLike, List<Long> fasesObra, int limite, long offset);
+    /** {@code grupo}: vazio (todos), QUADRO ou ENTREGUE. */
+    List<ItemControleChavesConsulta> listarApartamentos(String buscaLike, String grupo, List<Long> fasesObra, int limite, long offset);
     List<ItemControleChavesConsulta> listarFerramentas(String buscaLike, List<Long> fasesObra, int limite, long offset);
     long contarChavesEmCampo(List<Long> fasesObra);
     long contarChavesNoQuadro(List<Long> fasesObra);

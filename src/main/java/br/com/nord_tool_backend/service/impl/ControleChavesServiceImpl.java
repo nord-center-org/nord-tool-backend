@@ -77,6 +77,7 @@ public class ControleChavesServiceImpl implements ControleChavesService {
     private static final LocalDateTime INICIO_DOS_TEMPOS = LocalDateTime.of(1900, 1, 1, 0, 0);
     private static final LocalDateTime FIM_DOS_TEMPOS = LocalDateTime.of(3000, 1, 1, 0, 0);
     private static final Set<String> STATUS_ENTREGUE = new LinkedHashSet<>(Arrays.asList("APROVADO", "APROVADO DAT"));
+    private static final Set<String> GRUPOS_APARTAMENTO = new LinkedHashSet<>(Arrays.asList("QUADRO", "ENTREGUE"));
     private static final Pattern PADRAO_CODIGO = Pattern.compile("^(?:RET-\\d{4}-)?0*(\\d{1,12})$");
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DIA_HORA = DateTimeFormatter.ofPattern("dd/MM 'às' HH:mm");
@@ -111,9 +112,10 @@ public class ControleChavesServiceImpl implements ControleChavesService {
     }
 
     @Override
-    public List<ApartamentoControleChavesDto> listarApartamentos(String nmBusca, String idObra, int nrQuantidadePorPagina, int nrPagina) {
+    public List<ApartamentoControleChavesDto> listarApartamentos(String nmBusca, String idObra, String grupo, int nrQuantidadePorPagina,
+                                                                 int nrPagina) {
         autorizacao.exigir(Modulo.CONTROLE_CHAVES, Acao.LEITURA);
-        return controleChavesRepository.listarApartamentos(padraoBusca(nmBusca), fasesDaObra(idObra),
+        return controleChavesRepository.listarApartamentos(padraoBusca(nmBusca), grupoApartamentos(grupo), fasesDaObra(idObra),
                         quantidadePorPagina(nrQuantidadePorPagina), offset(nrQuantidadePorPagina, nrPagina)).stream()
                 .map(item -> ApartamentoControleChavesDto.builder()
                         .idApartamentoVistoria(item.getId())
@@ -504,6 +506,18 @@ public class ControleChavesServiceImpl implements ControleChavesService {
         if (previsao != null && previsao.isBefore(agora.minusHours(HORAS_TOLERANCIA_PREVISAO))) {
             throw new EntradaInvalidaException("A previsão de devolução não pode ser num dia que já passou");
         }
+    }
+
+    /** P1-26: os cartões No quadro e Entregues abrem a lista daquele grupo. */
+    static String grupoApartamentos(String grupo) {
+        if (textoVazio(grupo)) {
+            return "";
+        }
+        String valor = grupo.trim().toUpperCase(Locale.ROOT);
+        if (!GRUPOS_APARTAMENTO.contains(valor)) {
+            throw new EntradaInvalidaException("Grupo de apartamentos inválido: " + grupo);
+        }
+        return valor;
     }
 
     /** P1-01: a obra salva na tela vira a lista de fases; obra que não existe mais = sem filtro. */

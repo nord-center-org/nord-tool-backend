@@ -137,9 +137,10 @@ public class ControleChavesRepositoryImpl implements ControleChavesRepository {
     }
 
     @Override
-    public List<ItemControleChavesConsulta> listarApartamentos(String buscaLike, List<Long> fasesObra, int limite, long offset) {
+    public List<ItemControleChavesConsulta> listarApartamentos(String buscaLike, String grupo, List<Long> fasesObra, int limite, long offset) {
+        MapSqlParameterSource params = pagina(obra(escopo(), fasesObra).addValue("busca", buscaLike).addValue("grupo", grupo), limite, offset);
         return executor.executar("Listar apartamentos do controle de chaves", () ->
-                jdbc.query(qListarApartamentos, pagina(obra(escopo(), fasesObra).addValue("busca", buscaLike), limite, offset),
+                jdbc.query(qListarApartamentos, params,
                         BeanPropertyRowMapper.newInstance(ItemControleChavesConsulta.class)));
     }
 

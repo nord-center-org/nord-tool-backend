@@ -196,11 +196,11 @@ class ControleChavesServiceImplTest {
     @Test
     void listarApartamentosFiltraNoBancoEMarcaEmCampoEEntregue() {
         when(repository.fasesDaObra("N1")).thenReturn(List.of(1L));
-        when(repository.listarApartamentos("%0101%", List.of(1L), 20, 40L)).thenReturn(List.of(
+        when(repository.listarApartamentos("%0101%", "", List.of(1L), 20, 40L)).thenReturn(List.of(
                 item(10L, "N1-01-0101", "Em andamento", "RET-2026-000005"),
                 item(11L, "N1-01-0102", " aprovado dat ", null),
                 item(12L, "N1-01-0103", null, null)));
-        List<ApartamentoControleChavesDto> lista = service.listarApartamentos(" 0101 ", " N1 ", 0, 2);
+        List<ApartamentoControleChavesDto> lista = service.listarApartamentos(" 0101 ", " N1 ", null, 0, 2);
         assertTrue(lista.get(0).getInEmCampo());
         assertEquals("Ana Lima", lista.get(0).getNmPessoaRetirante());
         assertEquals("2026-12-16T08:30:00", lista.get(0).getDtRetirada());
@@ -214,8 +214,16 @@ class ControleChavesServiceImplTest {
     @Test
     void obraQueNaoExisteMaisNaoFiltra() {
         when(repository.fasesDaObra("Antiga")).thenReturn(Collections.emptyList());
-        when(repository.listarApartamentos("", null, 100, 0L)).thenReturn(Collections.emptyList());
-        assertTrue(service.listarApartamentos(null, "Antiga", 500, -3).isEmpty());
+        when(repository.listarApartamentos("", "QUADRO", null, 100, 0L)).thenReturn(Collections.emptyList());
+        assertTrue(service.listarApartamentos(null, "Antiga", " quadro ", 500, -3).isEmpty());
+    }
+
+    @Test
+    void grupoDeApartamentosValidado() {
+        when(repository.listarApartamentos("", "ENTREGUE", null, 20, 0L)).thenReturn(Collections.emptyList());
+        service.listarApartamentos("", null, "entregue", 20, 0);
+        verify(repository).listarApartamentos("", "ENTREGUE", null, 20, 0L);
+        assertThrows(EntradaInvalidaException.class, () -> service.listarApartamentos("", null, "PERDIDOS", 20, 0));
     }
 
     @Test

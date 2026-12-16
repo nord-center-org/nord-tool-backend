@@ -21,7 +21,8 @@ import java.util.List;
 public interface ControleChavesService {
     List<ObraControleChavesDto> listarObras();
     List<PessoaControleChavesDto> listarPessoas();
-    List<ApartamentoControleChavesDto> listarApartamentos(String nmBusca, String idObra, int nrQuantidadePorPagina, int nrPagina);
+    /** {@code grupo}: vazio (todos), QUADRO ou ENTREGUE (cartões do painel). */
+    List<ApartamentoControleChavesDto> listarApartamentos(String nmBusca, String idObra, String grupo, int nrQuantidadePorPagina, int nrPagina);
     List<FerramentaControleChavesDto> listarFerramentas(String nmBusca, String idObra, int nrQuantidadePorPagina, int nrPagina);
     DashboardControleChavesDto buscarDashboard(int nrLimiteAbertas, String idObra);
     PaginaRetiradasControleChavesDto listarHistorico(ConsultaHistoricoControleChavesForm consulta);
