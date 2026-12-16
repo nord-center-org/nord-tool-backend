@@ -20,4 +20,7 @@ public class FvRegistroForm {
     @Size(max = 500, message = "O link pode ter no máximo 500 caracteres")
     private String link;
     private String status;
+    /** Obrigatório quando a FV passa a Cancelada. */
+    @Size(max = 300, message = "O motivo pode ter no máximo 300 caracteres")
+    private String motivo;
 }
