@@ -6,6 +6,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
@@ -25,6 +26,17 @@ public class RetiradaControleChavesDto {
     private String dtRetirada;
     private String dtRecebimento;
     private String nmStatusRetiradaControle;
+    private String dtPrevisaoDevolucao;
+    private String dsMotivo;
+    private String cdLoteRetirada;
+    /** Quem trouxe a chave de volta (pode não ser quem levou). */
+    private Long idUserDevolucao;
+    private String nmPessoaDevolucao;
+    private String dtCancelamento;
+    private String nmPessoaCancelamento;
+    private String txMotivoCancelamento;
+    /** Registro antigo com status e datas que não batem: aparece na lista com o selo "dados incompletos". */
+    private Boolean inDadosIncompletos;
 
     public static RetiradaControleChavesDto converterToDto(RequisicaoChaveConsulta requisicaoChaveConsulta) {
         if (requisicaoChaveConsulta == null) return null;
@@ -71,12 +83,23 @@ public class RetiradaControleChavesDto {
                 .retiranteControleChavesDto(retiranteControleChavesDto)
                 .liberadorControleChavesDto(liberadorControleChavesDto)
                 .recebedorControleChavesDto(recebedorControleChavesDto)
-                .dtRetirada(requisicaoChaveConsulta.getDtRetirada() != null
-                        ? requisicaoChaveConsulta.getDtRetirada().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME) : null)
-                .dtRecebimento(requisicaoChaveConsulta.getDtRecebimento() != null
-                        ? requisicaoChaveConsulta.getDtRecebimento().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME) : null)
+                .dtRetirada(formatar(requisicaoChaveConsulta.getDtRetirada()))
+                .dtRecebimento(formatar(requisicaoChaveConsulta.getDtRecebimento()))
                 .nmStatusRetiradaControle(requisicaoChaveConsulta.getNmStatusRequisicao())
+                .dtPrevisaoDevolucao(formatar(requisicaoChaveConsulta.getDtPrevisaoDevolucao()))
+                .dsMotivo(requisicaoChaveConsulta.getDsMotivo())
+                .cdLoteRetirada(requisicaoChaveConsulta.getCdLoteRetirada())
+                .idUserDevolucao(requisicaoChaveConsulta.getIdUserDevolucao())
+                .nmPessoaDevolucao(requisicaoChaveConsulta.getNmPessoaDevolucao())
+                .dtCancelamento(formatar(requisicaoChaveConsulta.getDtCancelamento()))
+                .nmPessoaCancelamento(requisicaoChaveConsulta.getNmPessoaCancelamento())
+                .txMotivoCancelamento(requisicaoChaveConsulta.getTxMotivoCancelamento())
+                .inDadosIncompletos(Boolean.FALSE)
                 .build();
+    }
+
+    private static String formatar(LocalDateTime data) {
+        return data != null ? data.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME) : null;
     }
 
     /** Retiradas antigas foram gravadas como vieram (ex.: "apartamento"); o front só conhece APARTAMENTO e FERRAMENTA. */

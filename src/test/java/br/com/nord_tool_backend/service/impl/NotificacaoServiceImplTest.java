@@ -548,4 +548,29 @@ class NotificacaoServiceImplTest {
         verify(repository).limparCaixa(LocalDateTime.of(2026, 10, 19, 10, 0));
         verify(repository).limparAtividades(LocalDateTime.of(2026, 8, 20, 10, 0));
     }
+
+    @Test
+    void chaveAtrasadaVaiParaACaixaEParaOAparelhoDeQuemLiberou() {
+        ArgumentCaptor<String> conteudo = ArgumentCaptor.forClass(String.class);
+        servico(LocalDateTime.of(2026, 12, 16, 18, 0)).chaveAtrasada(4L, 77L, "Chave atrasada: a chave do N1-01-0101", "Ana ainda está com ela");
+        verify(repository).inserirCaixa(4L, "chave", null, "Chave atrasada: a chave do N1-01-0101", "Ana ainda está com ela", "/organizacional/controle-chaves");
+        verify(enviador).enviar(any(), conteudo.capture());
+        assertTrue(conteudo.getValue().contains("chave-77") && conteudo.getValue().contains("/organizacional/controle-chaves"));
+    }
+
+    @Test
+    void chaveAtrasadaSemDestinoNaoAvisaNinguem() {
+        NotificacaoServiceImpl s = servico(LocalDateTime.of(2026, 12, 16, 18, 0));
+        s.chaveAtrasada(null, 77L, "t", "c");
+        s.chaveAtrasada(4L, null, "t", "c");
+        verify(repository, never()).inserirCaixa(anyLong(), anyString(), any(), anyString(), anyString(), any());
+        verify(enviador, never()).enviar(any(), anyString());
+    }
+
+    @Test
+    void falhaNoAvisoDeChaveAtrasadaNaoSobe() {
+        org.mockito.Mockito.doThrow(new IllegalStateException("push fora")).when(repository).inscricoes(any());
+        servico(LocalDateTime.of(2026, 12, 16, 18, 0)).chaveAtrasada(4L, 77L, "t", "c");
+        verify(repository).inserirCaixa(4L, "chave", null, "t", "c", "/organizacional/controle-chaves");
+    }
 }

@@ -25,5 +25,11 @@ public class RequisicaoChave extends GlobalDomain {
     private Long idUserLiberacao;
     private Long idUserRecebimento;
     private String nmStatusRequisicao;
+    /** Até quando a chave deve voltar (opcional). */
+    private LocalDateTime dtPrevisaoDevolucao;
+    /** Para que a chave foi retirada (opcional). */
+    private String dsMotivo;
+    /** Código comum às retiradas feitas juntas (opcional). */
+    private String cdLoteRetirada;
 
 }

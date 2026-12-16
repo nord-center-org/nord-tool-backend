@@ -51,6 +51,12 @@ public interface NotificacaoService {
     /** Alguém alterou algo no NordTool: avisa os administradores (nunca lança, roda fora da requisição). */
     void atividade(UsuarioAutenticado autor, String metodo, String caminho);
 
+    /**
+     * Controle de Chaves v3: a chave passou da previsão de devolução. Avisa quem liberou (caixa do app e Web Push);
+     * nunca lança, porque roda na rotina do servidor.
+     */
+    void chaveAtrasada(Long idDestino, Long idRequisicao, String titulo, String corpo);
+
     /** Lembretes do horário agendado e do prazo do dia (chamado a cada minuto). */
     void lembretes();
 }

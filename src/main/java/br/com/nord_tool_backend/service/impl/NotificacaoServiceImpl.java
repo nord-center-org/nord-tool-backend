@@ -230,6 +230,14 @@ public class NotificacaoServiceImpl implements NotificacaoService {
         });
     }
 
+    @Override
+    public void chaveAtrasada(Long idDestino, Long idRequisicao, String titulo, String corpo) {
+        if (idDestino == null || idRequisicao == null) return;
+        // Rotina do servidor (sem requisição): entrega já, sem esperar commit, e nunca lança.
+        seguro(() -> entregar(List.of(idDestino),
+                new Aviso("chave", titulo, corpo, "/organizacional/controle-chaves", "chave-" + idRequisicao)));
+    }
+
     private void avisarAtividade(UsuarioAutenticado autor, String metodo, String caminho, String area, String verbo) {
         repository.registrarAtividade(autor.getId(), metodo, corte(caminho, 300), area);
         Set<Long> admins = new LinkedHashSet<>(administradores());
