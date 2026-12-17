@@ -21,6 +21,7 @@ public class FvRepositoryImpl implements FvRepository {
 
     private static final BeanPropertyRowMapper<FvDto.Inicio> INICIO = BeanPropertyRowMapper.newInstance(FvDto.Inicio.class);
     private static final BeanPropertyRowMapper<FvDto.Registro> REGISTRO = BeanPropertyRowMapper.newInstance(FvDto.Registro.class);
+    private static final BeanPropertyRowMapper<FvDto.Evento> EVENTO = BeanPropertyRowMapper.newInstance(FvDto.Evento.class);
 
     private final NamedParameterJdbcTemplate jdbc;
     private final JdbcExecutor executor;
@@ -31,7 +32,8 @@ public class FvRepositoryImpl implements FvRepository {
         this.executor = executor;
         this.queries = queries;
         for (String q : new String[]{"SPS.FV.CONFIG", "SPD.FV.CONFIG_CICLO", "SPI.FV.CONFIG", "SPS.FV.TORRE_DA_OBRA", "SPI.FV.INICIO", "SPI.FV.PENDENCIAS_DO_INICIO",
-                "SPS.FV.INICIOS", "SPS.FV.REGISTROS", "SPS.FV.NOME_EM_USO", "SPI.FV.REGISTRO", "SPU.FV.REGISTRO", "SPD.FV.REGISTRO"}) {
+                "SPS.FV.INICIOS", "SPS.FV.REGISTROS", "SPS.FV.NOME_EM_USO", "SPI.FV.REGISTRO", "SPU.FV.REGISTRO", "SPD.FV.REGISTRO",
+                "SPI.FV.EVENTO", "SPS.FV.HISTORICO", "SPS.FV.STATUS_REINSPECOES"}) {
             queries.get(q);
         }
     }
@@ -74,12 +76,13 @@ public class FvRepositoryImpl implements FvRepository {
     }
 
     @Override
-    public int registrarInicio(Long idObra, Long idTorre, String pavimento, String ciclo, Long idUsuario, LocalDateTime agora) {
+    public int registrarInicio(Long idObra, Long idTorre, String pavimento, String ciclo, Long idUsuario, LocalDateTime agora, boolean gerarPendencias) {
         MapSqlParameterSource p = obra(idObra).addValue("idTorre", idTorre).addValue("pavimento", pavimento).addValue("ciclo", ciclo)
-                .addValue("idUsuario", idUsuario).addValue("agora", agora.toString());
+                .addValue("idUsuario", idUsuario).addValue("agora", agora.toString()).addValue("semPendencias", !gerarPendencias);
         return executor.executar("Erro ao registrar o início do ciclo", () -> {
             List<Long> novo = jdbc.queryForList(queries.get("SPI.FV.INICIO"), p, Long.class);
             if (novo.isEmpty()) return -1;
+            if (!gerarPendencias) return 0;
             return jdbc.update(queries.get("SPI.FV.PENDENCIAS_DO_INICIO"), p);
         });
     }
@@ -104,9 +107,11 @@ public class FvRepositoryImpl implements FvRepository {
     }
 
     @Override
-    public Long inserir(Long idObra, Long idTorre, String pavimento, String ciclo, String nome, String link, String status, Long idUsuario, LocalDateTime agora) {
+    public Long inserir(Long idObra, Long idTorre, String pavimento, String ciclo, String nome, String link, String status, Long idOrigem, Long idUsuario,
+                        LocalDateTime agora) {
         MapSqlParameterSource p = obra(idObra).addValue("idTorre", idTorre).addValue("pavimento", pavimento).addValue("ciclo", ciclo).addValue("nome", nome)
-                .addValue("link", link).addValue("status", status).addValue("idUsuario", idUsuario).addValue("agora", agora.toString());
+                .addValue("link", link).addValue("status", status).addValue("idOrigem", idOrigem, Types.BIGINT).addValue("idUsuario", idUsuario)
+                .addValue("agora", agora.toString());
         return executor.executar("Erro ao cadastrar a FV", () -> jdbc.queryForObject(queries.get("SPI.FV.REGISTRO"), p, Long.class));
     }
 
@@ -120,5 +125,25 @@ public class FvRepositoryImpl implements FvRepository {
     @Override
     public int excluir(Long idObra, Long id) {
         return executor.executar("Erro ao excluir a FV", () -> jdbc.update(queries.get("SPD.FV.REGISTRO"), obra(idObra).addValue("id", id)));
+    }
+
+    @Override
+    public void registrarEvento(Long idFv, String evento, String de, String para, String link, String observacao, Long idUsuario, LocalDateTime agora) {
+        MapSqlParameterSource p = new MapSqlParameterSource("id", idFv).addValue("evento", evento).addValue("de", de, Types.VARCHAR)
+                .addValue("para", para).addValue("link", link, Types.VARCHAR).addValue("observacao", observacao, Types.VARCHAR)
+                .addValue("idUsuario", idUsuario).addValue("agora", agora.toString());
+        executor.executar("Erro ao gravar o histórico da FV", () -> jdbc.update(queries.get("SPI.FV.EVENTO"), p));
+    }
+
+    @Override
+    public List<FvDto.Evento> historico(Long idObra, Long idFv) {
+        return executor.executar("Erro ao ler o histórico da FV", () ->
+                jdbc.query(queries.get("SPS.FV.HISTORICO"), obra(idObra).addValue("id", idFv), EVENTO));
+    }
+
+    @Override
+    public List<String> statusDasReinspecoes(Long idObra, Long idOrigem) {
+        return executor.executar("Erro ao ler as reinspeções da FV", () ->
+                jdbc.queryForList(queries.get("SPS.FV.STATUS_REINSPECOES"), obra(idObra).addValue("id", idOrigem), String.class));
     }
 }

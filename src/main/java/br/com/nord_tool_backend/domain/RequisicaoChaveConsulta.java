@@ -33,4 +33,12 @@ public class RequisicaoChaveConsulta {
     private String nmStatusRequisicao;
     /** Há recebedor (usuário ou colaborador antigo). */
     private Boolean inRecebedor;
+    private LocalDateTime dtPrevisaoDevolucao;
+    private String dsMotivo;
+    private String cdLoteRetirada;
+    private Long idUserDevolucao;
+    private String nmPessoaDevolucao;
+    private LocalDateTime dtCancelamento;
+    private String nmPessoaCancelamento;
+    private String txMotivoCancelamento;
 }

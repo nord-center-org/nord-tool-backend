@@ -21,4 +21,9 @@ public interface AcessoService {
     br.com.nord_tool_backend.dto.ColaboradorLegadoDto vincularColaborador(Long idUserLegado, Long idUsuario);
     /** Ids das pessoas ativas com acesso de administrador (uso interno: avisos de alterações, sem checar quem chama). */
     java.util.Set<Long> administradoresAtivos();
+    /**
+     * Ids das pessoas ativas com pelo menos {@code minima} no módulo (pelo perfil, pelo cargo, pelo curinga ou por
+     * exceção). Uso interno, sem checar quem chama: ex.: avisar quem administra o SAC de um chamado novo.
+     */
+    java.util.Set<Long> ativosComAcesso(br.com.nord_tool_backend.security.Modulo modulo, br.com.nord_tool_backend.security.Acao minima);
 }

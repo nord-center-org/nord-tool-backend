@@ -395,13 +395,20 @@ public class AcessoServiceImpl implements AcessoService {
     @Override
     @Transactional(readOnly = true)
     public java.util.Set<Long> administradoresAtivos() {
+        return ativosComAcesso(Modulo.ADMINISTRACAO, Acao.ADMIN);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Set<Long> ativosComAcesso(Modulo modulo, Acao minima) {
         Map<Long, List<PerfilPermissao>> doPerfil = repository.permissoesPorPerfil();
         Map<Integer, List<PerfilPermissao>> doCargo = repository.permissoesPorCargo();
         Map<Long, List<PerfilPermissao>> doUsuario = repository.excecoesPorUsuario();
         java.util.Set<Long> ids = new java.util.LinkedHashSet<>();
         for (Usuario u : repository.listarUsuarios()) {
             if (Boolean.TRUE.equals(u.getInAtivo())
-                    && ehAdmin(efetivas(base(doPerfil, doCargo, u.getIdPerfil(), u.getIdCargo()), doUsuario.get(u.getId())))) {
+                    && efetivas(base(doPerfil, doCargo, u.getIdPerfil(), u.getIdCargo()), doUsuario.get(u.getId()))
+                    .getOrDefault(modulo, Acao.NENHUM).atende(minima)) {
                 ids.add(u.getId());
             }
         }

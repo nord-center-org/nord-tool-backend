@@ -16,8 +16,11 @@ public class SacChamadoDto {
     private String txDescricao;
     /** Tela de onde saiu o primeiro print (ex.: /gestao/financeiro). */
     private String txTela;
+    /** v6: ERRO, MELHORIA ou DUVIDA. */
+    private String cdTipo;
     /** ABERTO, EM_ANDAMENTO, RESOLVIDO ou RECUSADO. */
     private String cdStatus;
+    /** Última resposta dos administradores (a conversa inteira fica em {@link #mensagens}). */
     private String txResposta;
     private String nmUsuarioResposta;
     /** Resposta ou status novo que quem abriu ainda não viu. */
@@ -30,4 +33,6 @@ public class SacChamadoDto {
     private LocalDateTime dhAtualizacao;
     /** Ids das imagens, na ordem (baixadas em /sac/imagens/{id}). */
     private List<Long> imagens = new ArrayList<>();
+    /** v6: a conversa do chamado, da mais antiga para a mais nova. */
+    private List<SacMensagemDto> mensagens = new ArrayList<>();
 }

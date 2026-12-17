@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -38,5 +39,11 @@ public class FvReadController implements BaseResponse {
     @GetMapping("/registros")
     public ResponseEntity<ApiResponseBody<List<FvDto.Registro>>> registros() {
         return ok(service.registros());
+    }
+
+    @Operation(summary = "Histórico da FV: quem criou, colou o link, mudou o status ou abriu reinspeção")
+    @GetMapping("/registros/{id}/historico")
+    public ResponseEntity<ApiResponseBody<List<FvDto.Evento>>> historico(@PathVariable Long id) {
+        return ok(service.historico(id));
     }
 }

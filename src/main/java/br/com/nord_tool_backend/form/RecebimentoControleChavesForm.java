@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import javax.validation.constraints.Positive;
+
 
 @Builder
 @Data
@@ -13,4 +15,8 @@ import lombok.NoArgsConstructor;
 public class RecebimentoControleChavesForm {
     /** Ignorado: quem recebe é sempre o usuário logado. Mantido para clientes antigos. */
     private Long idUserRecebimento;
+
+    /** Quem trouxe a chave de volta; sem valor, vale quem retirou. */
+    @Positive
+    private Long idUserDevolucao;
 }

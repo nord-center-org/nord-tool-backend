@@ -6,6 +6,7 @@ import br.com.nord_tool_backend.dto.FvDto;
 import br.com.nord_tool_backend.form.FvConfigForm;
 import br.com.nord_tool_backend.form.FvIniciosForm;
 import br.com.nord_tool_backend.form.FvRegistroForm;
+import br.com.nord_tool_backend.form.FvStatusLoteForm;
 import br.com.nord_tool_backend.service.FvService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -50,13 +51,26 @@ public class FvWriteController implements BaseResponse {
         return created(service.cadastrar(form));
     }
 
-    @Operation(summary = "Atualiza nome, link do Snag e status da FV")
+    @Operation(summary = "Mesmo status para várias FVs (as sem link só aceitam Cancelada); devolve quais passaram e quais não")
+    @PutMapping("/registros/status")
+    public ResponseEntity<ApiResponseBody<FvDto.StatusEmLote>> alterarStatus(@Valid @RequestBody FvStatusLoteForm form) {
+        return ok(service.alterarStatus(form));
+    }
+
+    @Operation(summary = "Abre a reinspeção de uma FV reprovada (nova FV pendente ligada à original)")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PostMapping("/registros/{id}/reinspecao")
+    public ResponseEntity<ApiResponseBody<FvDto.Registro>> abrirReinspecao(@PathVariable Long id) {
+        return created(service.abrirReinspecao(id));
+    }
+
+    @Operation(summary = "Atualiza nome, link do Snag e status da FV (cancelar pede o motivo)")
     @PutMapping("/registros/{id}")
     public ResponseEntity<ApiResponseBody<FvDto.Registro>> alterar(@PathVariable Long id, @Valid @RequestBody FvRegistroForm form) {
         return ok(service.alterar(id, form));
     }
 
-    @Operation(summary = "Exclui a FV")
+    @Operation(summary = "Exclui a FV (as automáticas só o ADMIN do módulo; os demais cancelam)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @DeleteMapping("/registros/{id}")
     public ResponseEntity<ApiResponseBody<Void>> excluir(@PathVariable Long id) {

@@ -119,6 +119,10 @@ nord-tool:
     # Contato do remetente exigido pelos serviços de push (mailto: ou https:).
     subject: ${NORD_PUSH_SUBJECT:${NORD_APP_URL:mailto:nordtool@localhost}}
     lembretes: ${NORD_PUSH_LEMBRETES:true}
+  diario-obra:
+    # Lembrete do fim da tarde (Diário de obra v2): quem tem ESCRITA recebe um aviso se a obra ainda não registrou o dia.
+    # Cron do Spring no fuso de São Paulo (padrão: 17h de segunda a sexta); "-" desliga.
+    lembrete-cron: ${NORD_DIARIO_LEMBRETE_CRON:0 0 17 * * MON-FRI}
   lugia:
     orquestracao:
       habilitada: ${NORD_LUGIA_ORQUESTRACAO_HABILITADA:false}

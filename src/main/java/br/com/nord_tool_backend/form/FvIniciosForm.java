@@ -16,6 +16,12 @@ public class FvIniciosForm {
     @Size(max = 5000, message = "Inícios demais de uma vez")
     private List<@Valid Item> inicios;
 
+    /**
+     * Falso: grava os inícios sem gerar as FVs pendentes (o ciclo acabou de ser configurado e quem configurou escolheu
+     * "só os próximos inícios"). Vazio vale verdadeiro, como antes.
+     */
+    private Boolean gerarPendencias;
+
     @Data
     public static class Item {
         @NotNull(message = "Informe a torre")

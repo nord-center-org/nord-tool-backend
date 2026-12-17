@@ -7,6 +7,8 @@ import br.com.nord_tool_backend.dto.DiarioObraFotoDto;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.form.DiarioObraForm;
 import br.com.nord_tool_backend.form.DiarioObraFotoForm;
+import br.com.nord_tool_backend.form.DiarioObraOrdemForm;
+import br.com.nord_tool_backend.form.DiarioObraReaberturaForm;
 import br.com.nord_tool_backend.service.DiarioObraService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -62,6 +64,12 @@ public class DiarioObraWriteController implements BaseResponse {
         return ok(service.alterarFoto(idFoto, form));
     }
 
+    @Operation(summary = "Muda a ordem das fotos do dia aberto: ids de todas as fotos, da primeira à última (renumera de 1 a N)")
+    @PutMapping("/{id}/fotos/ordem")
+    public ResponseEntity<ApiResponseBody<DiarioObraDto>> ordenarFotos(@PathVariable Long id, @RequestBody DiarioObraOrdemForm form) {
+        return ok(service.ordenarFotos(id, form));
+    }
+
     @Operation(summary = "Apaga a foto (só com o dia aberto)")
     @DeleteMapping("/fotos/{idFoto}")
     public ResponseEntity<ApiResponseBody<Void>> excluirFoto(@PathVariable Long idFoto) {
@@ -76,10 +84,11 @@ public class DiarioObraWriteController implements BaseResponse {
         return ok(service.fechar(id, nome, bytes(arquivo)));
     }
 
-    @Operation(summary = "Reabre um dia fechado (ADMIN do diário); o PDF é descartado")
+    @Operation(summary = "Reabre um dia fechado (ADMIN do diário) com o motivo (txMotivo); o PDF atual fica guardado no histórico")
     @PostMapping("/{id}/reabrir")
-    public ResponseEntity<ApiResponseBody<DiarioObraDto>> reabrir(@PathVariable Long id) {
-        return ok(service.reabrir(id));
+    public ResponseEntity<ApiResponseBody<DiarioObraDto>> reabrir(@PathVariable Long id,
+                                                                @RequestBody(required = false) DiarioObraReaberturaForm form) {
+        return ok(service.reabrir(id, form));
     }
 
     @Operation(summary = "Apaga um dia aberto (quem criou ou ADMIN)")
