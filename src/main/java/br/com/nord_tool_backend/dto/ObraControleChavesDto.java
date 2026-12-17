@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/** Obra (fase) que a pessoa escolhe no Controle de Chaves: id estável vindo do banco e nome para mostrar. */
 @Builder
 @Data
 @AllArgsConstructor
@@ -12,15 +13,4 @@ import lombok.NoArgsConstructor;
 public class ObraControleChavesDto {
     private String idObra;
     private String nmObra;
-
-    public static ObraControleChavesDto converterToDto(String nmObra) {
-        if (nmObra == null || nmObra.isBlank()) {
-            return null;
-        }
-
-        return ObraControleChavesDto.builder()
-                .idObra(nmObra)
-                .nmObra(nmObra)
-                .build();
-    }
 }

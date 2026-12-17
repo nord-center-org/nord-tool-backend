@@ -19,12 +19,25 @@ public interface SacService {
         }
     }
 
-    /** Os chamados da pessoa; com {@code todos} (só ADMIN do SAC), os de todo mundo. */
+    /**
+     * Os chamados da pessoa; com {@code todos} (só ADMIN do SAC), os de todo mundo. v6: a esteira (aberto e em
+     * andamento) vem inteira; dos concluídos, só a primeira página (os mais novos).
+     */
     List<SacChamadoDto> listar(boolean todos);
 
-    SacChamadoDto abrir(String nmTitulo, String txDescricao, String txTela, List<Anexo> anexos);
+    /** v6: a próxima página de concluídos (resolvido e recusado), com id menor que {@code antesDe}. */
+    List<SacChamadoDto> concluidos(boolean todos, Long antesDe);
+
+    /** Abre o chamado; v6: {@code cdTipo} ERRO, MELHORIA ou DUVIDA (vazio = MELHORIA). */
+    SacChamadoDto abrir(String nmTitulo, String txDescricao, String txTela, String cdTipo, List<Anexo> anexos);
 
     SacChamadoDto responder(Long id, SacRespostaForm form);
+
+    /** v6: mensagem nova na conversa, de quem abriu ou de um ADMIN do SAC. */
+    SacChamadoDto enviarMensagem(Long id, String txMensagem);
+
+    /** v6: quem abriu diz que o chamado resolvido não resolveu; ele volta para a esteira. */
+    SacChamadoDto reabrir(Long id, String txMotivo);
 
     void excluir(Long id);
 

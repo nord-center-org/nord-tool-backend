@@ -429,12 +429,39 @@ class AcessoServiceImplTest {
     }
 
     @Test
+    void ativosComAcessoConsideraONivelMinimoDoModuloEASituacao() {
+        usuarios.add(usuario(30, "Bia", USER, "USER", true));
+        usuarios.add(usuario(40, "Caio", USER, "USER", false));
+        usuarios.add(usuario(50, "Duda", USER, "USER", true));
+        excecoes.put(30L, Collections.singletonList(new PerfilPermissao("DIARIO_OBRA", "ESCRITA")));
+        excecoes.put(40L, Collections.singletonList(new PerfilPermissao("DIARIO_OBRA", "ADMIN")));
+        excecoes.put(50L, Collections.singletonList(new PerfilPermissao("DIARIO_OBRA", "LEITURA")));
+        java.util.Set<Long> escrita = service.ativosComAcesso(br.com.nord_tool_backend.security.Modulo.DIARIO_OBRA,
+                br.com.nord_tool_backend.security.Acao.ESCRITA);
+        assertTrue(escrita.contains(30L));
+        assertFalse(escrita.contains(40L));
+        assertFalse(escrita.contains(50L));
+        assertTrue(service.ativosComAcesso(br.com.nord_tool_backend.security.Modulo.DIARIO_OBRA,
+                br.com.nord_tool_backend.security.Acao.LEITURA).contains(50L));
+    }
+
+    @Test
     void administradoresAtivosConsideraPerfilExcecoesESituacao() {
         usuarios.add(usuario(30, "Bia", USER, "USER", true));
         usuarios.add(usuario(40, "Caio", ADMIN, "ADMIN", false));
         // Bia é USER mas ganhou ADMIN em Administração; o Admin perdeu por exceção não.
         excecoes.put(30L, Collections.singletonList(new PerfilPermissao("ADMINISTRACAO", "ADMIN")));
         assertEquals(new java.util.LinkedHashSet<>(Arrays.asList(10L, 30L)), service.administradoresAtivos());
+    }
+
+    @Test
+    void ativosComAcessoNoSacContaOCuringaEAsExcecoes() {
+        usuarios.add(usuario(30, "Bia", USER, "USER", true));
+        usuarios.add(usuario(40, "Caio", ADMIN, "ADMIN", false));
+        // Bia é USER mas ganhou ADMIN no SAC; o administrador ativo tem o SAC pelo curinga; Caio está inativo.
+        excecoes.put(30L, Collections.singletonList(new PerfilPermissao("SAC", "ADMIN")));
+        assertEquals(new java.util.LinkedHashSet<>(Arrays.asList(10L, 30L)), service.ativosComAcesso(Modulo.SAC, Acao.ADMIN));
+        assertEquals(Collections.singleton(10L), service.administradoresAtivos());
     }
 
     @Test

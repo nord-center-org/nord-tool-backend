@@ -29,4 +29,8 @@ public class DiarioObraDto {
     private Integer qtFotos;
     private Long idFotoCapa;
     private List<DiarioObraFotoDto> fotos;
+    /** Histórico do dia (v2): só ao abrir um dia, do mais antigo ao mais novo. */
+    private List<DiarioObraEventoDto> eventos;
+    /** Na busca (v2): a primeira legenda que tem o texto procurado. */
+    private String txLegendaAchada;
 }

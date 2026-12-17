@@ -27,10 +27,17 @@ public class SacReadController implements BaseResponse {
 
     private final SacService service;
 
-    @Operation(summary = "Meus chamados; com todos=true, os de todo mundo (ADMIN do SAC)")
+    @Operation(summary = "Meus chamados (todos os abertos e em andamento e os 300 concluídos mais recentes); com todos=true, os de todo mundo (ADMIN do SAC)")
     @GetMapping("/chamados")
     public ResponseEntity<ApiResponseBody<List<SacChamadoDto>>> listar(@RequestParam(value = "todos", defaultValue = "false") boolean todos) {
         return ok(service.listar(todos));
+    }
+
+    @Operation(summary = "Concluídos anteriores (resolvidos e recusados), 300 por vez, com id menor que antesDe; com todos=true, os de todo mundo (ADMIN do SAC)")
+    @GetMapping("/chamados/concluidos")
+    public ResponseEntity<ApiResponseBody<List<SacChamadoDto>>> concluidos(@RequestParam(value = "todos", defaultValue = "false") boolean todos,
+            @RequestParam(value = "antesDe", required = false) Long antesDe) {
+        return ok(service.concluidos(todos, antesDe));
     }
 
     @Operation(summary = "Novidades da pessoa (respostas não vistas, com o avatar de quem respondeu) e, para o ADMIN do SAC, os abertos")
