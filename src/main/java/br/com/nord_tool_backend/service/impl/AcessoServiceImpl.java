@@ -246,7 +246,7 @@ public class AcessoServiceImpl implements AcessoService {
         if (aprovar) repository.adicionarFases(idUsuario, fases);
         sessao.invalidar(idUsuario);
         if (aprovar) {
-            email.enviar(u.getNmEmail(), "NordTool — cadastro aprovado",
+            email.enfileirar(u.getNmEmail(), "CADASTRO_APROVADO", "NordTool — cadastro aprovado",
                     "Olá, " + u.getNmNome() + ".\n\nSeu cadastro no NordTool foi aprovado. Já pode entrar com o seu e-mail e senha.");
         }
         Usuario atualizado = usuario(idUsuario);

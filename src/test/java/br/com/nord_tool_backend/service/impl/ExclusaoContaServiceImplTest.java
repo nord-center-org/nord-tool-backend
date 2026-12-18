@@ -106,7 +106,7 @@ class ExclusaoContaServiceImplTest {
         ExclusaoContaDto dto = service.solicitar(form("certa"));
         verify(limite).registrar("exclusao-usuario:7", 5);
         verify(repository).inserir(7L, AGORA, AGORA.plusDays(15));
-        verify(email).enviar(eq("a@b.com"), anyString(), contains("02/01/2027 às 12:00"));
+        verify(email).enfileirar(eq("a@b.com"), eq("EXCLUSAO_PEDIDA"), anyString(), contains("02/01/2027 às 12:00"));
         assertTrue(dto.pendente());
         assertEquals("02/01/2027 às 12:00", dto.cancelavelAte());
     }
@@ -151,7 +151,7 @@ class ExclusaoContaServiceImplTest {
         when(repository.buscarAberta(7L)).thenReturn(Optional.of(new Solicitacao(3L, AGORA, AGORA.plusDays(15))));
         when(repository.cancelar(3L, AGORA)).thenReturn(true);
         assertFalse(service.cancelar().pendente());
-        verify(email).enviar(eq("a@b.com"), anyString(), contains("cancelado"));
+        verify(email).enfileirar(eq("a@b.com"), eq("EXCLUSAO_CANCELADA"), anyString(), contains("cancelado"));
     }
 
     @Test
@@ -164,7 +164,7 @@ class ExclusaoContaServiceImplTest {
         when(repository.buscarAberta(7L)).thenReturn(Optional.of(new Solicitacao(3L, AGORA, AGORA.plusDays(15))));
         when(repository.cancelar(3L, AGORA)).thenReturn(false);
         assertThrows(NaoEncontradoException.class, () -> service.cancelar());
-        verify(email, never()).enviar(anyString(), anyString(), anyString());
+        verify(email, never()).enfileirar(anyString(), anyString(), anyString(), anyString());
     }
 
     @Test

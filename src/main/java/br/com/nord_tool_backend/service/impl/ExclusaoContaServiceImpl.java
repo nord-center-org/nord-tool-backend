@@ -78,7 +78,7 @@ public class ExclusaoContaServiceImpl implements ExclusaoContaService {
         LocalDateTime agora = LocalDateTime.now(clock);
         LocalDateTime limiteCancelamento = agora.plusDays(DIAS_ARREPENDIMENTO);
         repository.inserir(id, agora, limiteCancelamento);
-        email.enviar(usuario.getNmEmail(), "NordTool — pedido de exclusão da conta",
+        email.enfileirar(usuario.getNmEmail(), "EXCLUSAO_PEDIDA", "NordTool — pedido de exclusão da conta",
                 "Olá, " + usuario.getNmNome() + ".\n\n"
                         + "Recebemos o pedido para excluir a sua conta no NordTool. Até " + limiteCancelamento.format(DATA_HORA)
                         + " você pode cancelar em Configurações > Meus dados. Depois disso, os seus dados pessoais serão apagados.\n"
@@ -95,7 +95,7 @@ public class ExclusaoContaServiceImpl implements ExclusaoContaService {
         if (!repository.cancelar(aberta.id(), LocalDateTime.now(clock))) {
             throw new NaoEncontradoException("Não há pedido de exclusão em aberto");
         }
-        usuarios.buscarPorId(id).ifPresent(u -> email.enviar(u.getNmEmail(), "NordTool — exclusão da conta cancelada",
+        usuarios.buscarPorId(id).ifPresent(u -> email.enfileirar(u.getNmEmail(), "EXCLUSAO_CANCELADA", "NordTool — exclusão da conta cancelada",
                 "Olá, " + u.getNmNome() + ".\n\nO pedido de exclusão da sua conta no NordTool foi cancelado. Nada foi apagado."));
         return dto(null);
     }
@@ -131,6 +131,7 @@ public class ExclusaoContaServiceImpl implements ExclusaoContaService {
         sessoes.invalidar(v.idUsuario());
         log.info("Exclusão de conta: pedido {} executado ({} arquivos apagados)", v.id(), arquivos);
         if (usuario != null) {
+            // Direto, fora da fila: a fila guardaria o endereço que acabou de ser apagado.
             email.enviar(usuario.getNmEmail(), "NordTool — conta excluída", "Olá.\n\nComo você pediu, os seus dados pessoais "
                     + "foram apagados do NordTool. Os registros feitos para a empresa ficaram sem o seu nome, e os registros de "
                     + "acesso ficam guardados só pelo prazo da lei.");

@@ -101,7 +101,7 @@ public class CadastroServiceImpl implements CadastroService {
         String mail = form.getNmEmail().trim().toLowerCase(Locale.ROOT);
         if (repository.emailExiste(mail)) {
             // Mesma resposta de um cadastro novo: não revela que o e-mail já existe. A pessoa é avisada por e-mail.
-            email.enviar(mail, "NordTool — tentativa de cadastro",
+            email.enfileirar(mail, "CADASTRO_REPETIDO", "NordTool — tentativa de cadastro",
                     """
                     Alguém tentou criar uma conta no NordTool com este e-mail, que já está cadastrado.
                     Se foi você e esqueceu a senha, use "Esqueci a senha" na tela de login.""");
@@ -153,7 +153,7 @@ public class CadastroServiceImpl implements CadastroService {
         }
         String token = gerarToken();
         repository.inserirConfirmacao(idUsuario, sha256(token), LocalDateTime.now(clock).plusDays(DIAS_VALIDADE_CONFIRMACAO));
-        email.enviar(mail, "NordTool — confirme o seu e-mail",
+        email.enfileirar(mail, "CONFIRMACAO_EMAIL", "NordTool — confirme o seu e-mail",
                 "Olá, " + nome + ".\n\n"
                         + "Sua conta no NordTool foi criada. Para confirmar que este e-mail é seu, abra o link abaixo "
                         + "(vale " + DIAS_VALIDADE_CONFIRMACAO + " dias e só pode ser usado uma vez):\n\n"
@@ -179,7 +179,7 @@ public class CadastroServiceImpl implements CadastroService {
         String token = gerarToken();
         repository.invalidarTokens(u.getId());
         repository.inserirToken(u.getId(), sha256(token), LocalDateTime.now(clock).plusMinutes(MINUTOS_VALIDADE_LINK));
-        email.enviar(u.getNmEmail(), "NordTool — criar nova senha",
+        email.enfileirar(u.getNmEmail(), "NOVA_SENHA", "NordTool — criar nova senha",
                 "Olá, " + u.getNmNome() + ".\n\n"
                         + "Para criar uma nova senha no NordTool, abra o link abaixo (vale " + MINUTOS_VALIDADE_LINK + " minutos e só pode ser usado uma vez):\n\n"
                         + urlApp + "/redefinir-senha?token=" + token + "\n\n"
