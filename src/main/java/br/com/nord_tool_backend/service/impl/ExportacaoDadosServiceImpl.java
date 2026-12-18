@@ -40,6 +40,17 @@ public class ExportacaoDadosServiceImpl implements ExportacaoDadosService {
     /** Módulo → itens, na ordem em que entram no ZIP. Cada item tem a query EXP.<MODULO>.<ITEM>. */
     static final Map<String, List<String>> MODULOS = catalogo();
 
+    /** Módulo → itens com arquivos (EXA.* lista, EXC.* ou EXC.ARQUIVO entrega o conteúdo), em <modulo>/arquivos/<item>/. */
+    static final Map<String, List<String>> ARQUIVOS = Map.of(
+            "CASAMENTO", List.of("ANEXOS_FORNECEDORES", "ARTES"),
+            "CAIXINHA", List.of("COMPROVANTES"),
+            "ATENDIMENTO", List.of("IMAGENS"),
+            "ESTUDOS", List.of("IMAGENS", "PDFS", "FUNDOS_PAGINA"),
+            "MUSICA", List.of("ARQUIVOS", "GRAVACOES"));
+    /** Itens cujo conteúdo não está em arquivo_armazenado e têm a própria query EXC.<MODULO>.<ITEM>. */
+    static final List<String> CONTEUDO_PROPRIO = List.of("MUSICA.GRAVACOES");
+    static final int MAX_NOME = 80;
+
     private final ExportacaoDadosRepository repository;
     private final AutorizacaoService autorizacao;
     private final ObjectMapper mapper;
@@ -56,6 +67,7 @@ public class ExportacaoDadosServiceImpl implements ExportacaoDadosService {
         m.put("ESTUDOS", List.of("CURSOS", "MATERIAS", "AVALIACOES", "CADERNOS", "PAGINAS", "ARQUIVOS_TEXTO", "MAPAS_MENTAIS"));
         m.put("ATENDIMENTO", List.of("CHAMADOS", "MENSAGENS"));
         m.put("LUGIA", List.of("CONVERSAS", "MENSAGENS"));
+        m.put("MUSICA", List.of("MUSICAS", "PROJETOS", "CIFRAS_ENVIADAS", "CIFRAS_RECEBIDAS", "GRAVACOES"));
         m.put("GAMES", List.of("PARTIDAS", "CONQUISTAS", "COPAS", "CARREIRA", "FAVORITOS", "PONTOS_DAVI_JOB"));
         return m;
     }
@@ -98,11 +110,33 @@ public class ExportacaoDadosServiceImpl implements ExportacaoDadosService {
                 escreverItem("EXP." + modulo.getKey() + "." + item, exportacao.idUsuario(), zip);
                 zip.closeEntry();
             }
+            escreverArquivos(modulo.getKey(), exportacao.idUsuario(), zip);
         }
         zip.finish();
         zip.flush();
         // Só depois do último byte: um download que caiu no meio não conta para o limite.
         if (exportacao.completa()) repository.registrarConclusao(exportacao.idUsuario(), LocalDateTime.now(clock));
+    }
+
+    private void escreverArquivos(String modulo, Long idUsuario, ZipOutputStream zip) throws IOException {
+        for (String item : ARQUIVOS.getOrDefault(modulo, List.of())) {
+            String chave = modulo + "." + item;
+            String conteudo = CONTEUDO_PROPRIO.contains(chave) ? "EXC." + chave : "EXC.ARQUIVO";
+            String pasta = modulo.toLowerCase(Locale.ROOT) + "/arquivos/" + item.toLowerCase(Locale.ROOT) + "/";
+            for (ExportacaoDadosRepository.Arquivo arquivo : repository.listarArquivos("EXA." + chave, idUsuario)) {
+                zip.putNextEntry(new ZipEntry(pasta + nomeSeguro(arquivo)));
+                repository.copiarConteudo(conteudo, idUsuario, arquivo.id(), zip);
+                zip.closeEntry();
+            }
+        }
+    }
+
+    /** O id na frente evita nomes repetidos; o resto vira só letras, números, ponto, hífen e sublinhado. */
+    static String nomeSeguro(ExportacaoDadosRepository.Arquivo arquivo) {
+        String nome = arquivo.nome() == null ? "arquivo" : arquivo.nome().replaceAll("[^A-Za-z0-9._-]", "_").replaceAll("^\\.+", "");
+        if (nome.isEmpty()) nome = "arquivo";
+        if (nome.length() > MAX_NOME) nome = nome.substring(nome.length() - MAX_NOME);
+        return arquivo.id().replaceAll("[^A-Za-z0-9_-]", "_") + "-" + nome;
     }
 
     private void escreverItem(String chave, Long idUsuario, OutputStream zip) {
@@ -116,7 +150,8 @@ public class ExportacaoDadosServiceImpl implements ExportacaoDadosService {
     private String leiaMe(ExportacaoPreparadaDto exportacao) {
         return "Exportação dos seus dados no NordTool, gerada em " + LocalDateTime.now(clock).format(DATA_HORA) + ".\n"
                 + (exportacao.completa() ? "Contém todos os módulos." : "Contém só o módulo " + exportacao.modulo().toLowerCase(Locale.ROOT) + ".")
-                + "\nCada pasta é um módulo e cada arquivo .json é uma lista com os seus registros.\n"
+                + "\nCada pasta é um módulo e cada arquivo .json é uma lista com os seus registros. Os arquivos que você enviou"
+                + " (fotos, anexos, comprovantes e gravações) ficam em <módulo>/arquivos/.\n"
                 + "Senhas, códigos de acesso e chaves de integração não são exportados.\n";
     }
 
