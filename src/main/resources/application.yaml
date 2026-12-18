@@ -69,6 +69,11 @@ logging:
     level: "%5p [%X{idCorrelacao:-}]"
 
 nord-tool:
+  # Captura de erros (SPEC-06 E03, ADR-018): sem o DSN nada é enviado. A versão é o commit do deploy no Railway.
+  erros:
+    dsn: ${NORD_ERROS_DSN:}
+    versao: ${RAILWAY_GIT_COMMIT_SHA:local}
+    ambiente: ${RAILWAY_ENVIRONMENT_NAME:local}
   cors:
     # Origens do frontend autorizadas; cada perfil define a sua lista (sem padrão aberto).
     allowed-origins:

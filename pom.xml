@@ -71,6 +71,13 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- Captura de erros (SPEC-06 E03, ADR-018): só o SDK base, sem a autoconfiguração do Spring, para o
+             evento ser montado por allowlist no ErroMonitoradoServiceImpl. Desligado sem NORD_ERROS_DSN. -->
+        <dependency>
+            <groupId>io.sentry</groupId>
+            <artifactId>sentry</artifactId>
+            <version>8.69.0</version>
+        </dependency>
 
         <!-- PostgreSQL Driver (gerenciado pelo parent do Spring Boot) -->
         <dependency>
