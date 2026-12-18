@@ -316,11 +316,11 @@ public class FinanceiroServiceImpl implements FinanceiroService {
         } catch (DateTimeParseException ex) {
             throw invalido("Competência inválida. Use o formato yyyy-MM (ex.: 2026-10).");
         }
-        if (filtro.getTipo() != null && !filtro.getTipo().trim().isEmpty() && !TipoFluxoEnum.de(filtro.getTipo()).isPresent()) {
+        if (filtro.getTipo() != null && !filtro.getTipo().trim().isEmpty() && TipoFluxoEnum.de(filtro.getTipo()).isEmpty()) {
             throw invalido("Tipo inválido. Use ENTRADA ou SAIDA.");
         }
         if (filtro.getSituacao() != null && !filtro.getSituacao().trim().isEmpty()
-                && !SituacaoLancamentoEnum.de(filtro.getSituacao()).isPresent()) {
+                && SituacaoLancamentoEnum.de(filtro.getSituacao()).isEmpty()) {
             throw invalido("Situação inválida. Use TODOS, REALIZADO ou PREVISTO.");
         }
         if (filtro.getDe() != null && filtro.getAte() != null && filtro.getDe().isAfter(filtro.getAte())) {

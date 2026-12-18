@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
 
+import java.io.Serial;
 import java.io.Serializable;
 
 @EqualsAndHashCode(callSuper = false)
@@ -14,6 +15,7 @@ import java.io.Serializable;
 @AllArgsConstructor
 @NoArgsConstructor
 public class ApartamentoVistoriaHistoricoCustom extends GlobalDomain implements Serializable{
+    @Serial
     private static final long serialVersionUID = 325243634534646222L;
 
     private Long id;

@@ -59,8 +59,8 @@ public class GithubCliente {
                          @Value("${nord-tool.github.token:}") String token,
                          @Value("${nord-tool.github.organizacao:}") String organizacao,
                          @Value("${nord-tool.github.timeout-seconds:8}") long timeoutSegundos) {
-        this(builder.setConnectTimeout(Duration.ofSeconds(timeoutSegundos))
-                .setReadTimeout(Duration.ofSeconds(timeoutSegundos)).build(), url, token, organizacao);
+        this(builder.connectTimeout(Duration.ofSeconds(timeoutSegundos))
+                .readTimeout(Duration.ofSeconds(timeoutSegundos)).build(), url, token, organizacao);
     }
 
     public GithubCliente(RestTemplate http, String url, String token, String organizacao) {
@@ -109,8 +109,8 @@ public class GithubCliente {
             return json.readTree(corpo);
         } catch (HttpStatusCodeException e) {
             if (e.getStatusCode() == HttpStatus.NOT_MODIFIED && anterior != null) return ler(anterior.corpo);
-            log.warn("GitHub respondeu {} em {}", e.getRawStatusCode(), caminho);
-            throw new GithubFalha(mensagem(e.getRawStatusCode()));
+            log.warn("GitHub respondeu {} em {}", e.getStatusCode().value(), caminho);
+            throw new GithubFalha(mensagem(e.getStatusCode().value()));
         } catch (GithubFalha e) {
             throw e;
         } catch (Exception e) {
@@ -140,11 +140,11 @@ public class GithubCliente {
             cache.clear();
             return resultado;
         } catch (HttpStatusCodeException e) {
-            if (e.getRawStatusCode() == 409) throw new GithubFalha("A revisão mudou. Atualize o PR antes de tentar novamente.");
-            if (e.getRawStatusCode() == 405 || e.getRawStatusCode() == 422) {
+            if (e.getStatusCode().value() == 409) throw new GithubFalha("A revisão mudou. Atualize o PR antes de tentar novamente.");
+            if (e.getStatusCode().value() == 405 || e.getStatusCode().value() == 422) {
                 throw new GithubFalha("O GitHub impediu o merge. Confira conflitos, revisões e regras da branch.");
             }
-            throw new GithubFalha(mensagem(e.getRawStatusCode()));
+            throw new GithubFalha(mensagem(e.getStatusCode().value()));
         } catch (GithubFalha e) {
             throw e;
         } catch (RuntimeException e) {

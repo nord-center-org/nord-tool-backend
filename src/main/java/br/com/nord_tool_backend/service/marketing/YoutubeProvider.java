@@ -42,7 +42,7 @@ public class YoutubeProvider extends ProviderHttp {
     public YoutubeProvider(RestTemplateBuilder builder,
                            @Value("${nord-tool.marketing.youtube.client-id:}") String clientId,
                            @Value("${nord-tool.marketing.youtube.client-secret:}") String clientSecret) {
-        this(builder.setConnectTimeout(Duration.ofSeconds(10)).setReadTimeout(Duration.ofSeconds(30)).build(), clientId, clientSecret);
+        this(builder.connectTimeout(Duration.ofSeconds(10)).readTimeout(Duration.ofSeconds(30)).build(), clientId, clientSecret);
     }
 
     public YoutubeProvider(RestTemplate http, String clientId, String clientSecret) {
@@ -148,7 +148,7 @@ public class YoutubeProvider extends ProviderHttp {
             ResponseEntity<String> r = http.exchange(URI.create(UPLOAD), HttpMethod.POST, new HttpEntity<>(meta.toString(), h), String.class);
             sessao = r.getHeaders().getFirst(HttpHeaders.LOCATION);
         } catch (RestClientResponseException e) {
-            throw new FalhaRedeException("YouTube recusou: " + motivo(e.getResponseBodyAsString(), e.getRawStatusCode()));
+            throw new FalhaRedeException("YouTube recusou: " + motivo(e.getResponseBodyAsString(), e.getStatusCode().value()));
         } catch (RestClientException e) {
             throw new FalhaRedeException("YouTube não respondeu. Tente de novo em instantes.");
         }

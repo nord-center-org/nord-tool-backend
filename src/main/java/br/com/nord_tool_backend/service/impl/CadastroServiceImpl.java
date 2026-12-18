@@ -96,8 +96,9 @@ public class CadastroServiceImpl implements CadastroService {
         if (repository.emailExiste(mail)) {
             // Mesma resposta de um cadastro novo: não revela que o e-mail já existe. A pessoa é avisada por e-mail.
             email.enviar(mail, "NordTool — tentativa de cadastro",
-                    "Alguém tentou criar uma conta no NordTool com este e-mail, que já está cadastrado.\n"
-                            + "Se foi você e esqueceu a senha, use \"Esqueci a senha\" na tela de login.");
+                    """
+                    Alguém tentou criar uma conta no NordTool com este e-mail, que já está cadastrado.
+                    Se foi você e esqueceu a senha, use "Esqueci a senha" na tela de login.""");
             return new MensagemDto(MSG_CADASTRO);
         }
         String celular = form.getNrCelular() == null || form.getNrCelular().isBlank() ? null : form.getNrCelular().trim();

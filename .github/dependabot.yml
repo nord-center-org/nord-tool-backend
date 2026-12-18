@@ -10,7 +10,7 @@ updates:
       jjwt:
         patterns: ["io.jsonwebtoken:*"]
     ignore:
-      # Linha Spring Boot fixada em 2.7.x (AGENTS.md): só patches.
+      # Linha Spring Boot fixada em 3.5.x (SPEC-03 E03; a 4.x é a E04): só patches.
       - dependency-name: "org.springframework.boot:spring-boot-starter-parent"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: github-actions

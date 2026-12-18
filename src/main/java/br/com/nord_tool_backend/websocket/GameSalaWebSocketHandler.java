@@ -12,8 +12,8 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.socket.adapter.NativeWebSocketSession;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import javax.websocket.RemoteEndpoint;
-import javax.websocket.Session;
+import jakarta.websocket.RemoteEndpoint;
+import jakarta.websocket.Session;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -43,8 +43,8 @@ public class GameSalaWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
-        Session nativa = session instanceof NativeWebSocketSession
-                ? ((NativeWebSocketSession) session).getNativeSession(Session.class) : null;
+        Session nativa = session instanceof NativeWebSocketSession nwss
+                ? nwss.getNativeSession(Session.class) : null;
         CanalSala canal = nativa == null
                 ? new Canal(new ConcurrentWebSocketSessionDecorator(session, LIMITE_ENVIO_MS, LIMITE_BUFFER))
                 : new CanalAssincrono(session, nativa);
@@ -61,7 +61,7 @@ public class GameSalaWebSocketHandler extends TextWebSocketHandler {
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         CanalSala canal = canais.remove(session.getId());
-        if (canal instanceof CanalAssincrono) ((CanalAssincrono) canal).fila.descartar();
+        if (canal instanceof CanalAssincrono assincrono) assincrono.fila.descartar();
         if (canal != null) salas.desconectar(canal);
     }
 

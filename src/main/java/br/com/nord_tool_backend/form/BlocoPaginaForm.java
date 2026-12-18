@@ -2,8 +2,8 @@ package br.com.nord_tool_backend.form;
 
 import lombok.Data;
 
-import javax.validation.constraints.Max;
-import javax.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 
 /** Página nova: na posição (1 = primeira; vazio = no fim), com o fundo e o tamanho; ou cópia de outra página. */
 @Data

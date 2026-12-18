@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import br.com.nord_tool_backend.form.GameSalaForm;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import java.io.IOException;
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
 import br.com.nord_tool_backend.service.GameSalaService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 @RestController
 @RequiredArgsConstructor

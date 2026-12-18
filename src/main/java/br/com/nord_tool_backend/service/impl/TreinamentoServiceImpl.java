@@ -205,10 +205,10 @@ public class TreinamentoServiceImpl implements TreinamentoService {
         try {
             Map<String, Object> c = json.readValue(b.getTxConfig(), new TypeReference<Map<String, Object>>() { });
             Object colunas = c.get("colunas");
-            if (colunas instanceof List) m.setColunas(((List<?>) colunas).stream().map(String::valueOf).collect(Collectors.toList()));
+            if (colunas instanceof List<?> list) m.setColunas(list.stream().map(String::valueOf).collect(Collectors.toList()));
             Object destinos = c.get("destinos");
             Map<String, String> d = new LinkedHashMap<>();
-            if (destinos instanceof Map) ((Map<?, ?>) destinos).forEach((k, v) -> d.put(String.valueOf(k), String.valueOf(v)));
+            if (destinos instanceof Map<?, ?> map) map.forEach((k, v) -> d.put(String.valueOf(k), String.valueOf(v)));
             m.setDestinos(d);
         } catch (JsonProcessingException ex) {
             m.setDestinos(new LinkedHashMap<>());

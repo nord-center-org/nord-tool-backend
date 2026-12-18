@@ -2,7 +2,7 @@ package br.com.nord_tool_backend.form;
 
 import lombok.Data;
 
-import javax.validation.constraints.Size;
+import jakarta.validation.constraints.Size;
 
 /** Chave vazia apaga o Pix de contribuição (o botão some para todos). */
 @Data

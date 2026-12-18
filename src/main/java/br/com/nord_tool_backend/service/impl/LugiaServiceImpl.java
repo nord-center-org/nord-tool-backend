@@ -496,7 +496,7 @@ public class LugiaServiceImpl implements LugiaService {
 
         String chave() { return provedor.id() + ":" + modelo; }
 
-        @Override public boolean equals(Object o) { return o instanceof Opcao && ((Opcao) o).chave().equals(chave()); }
+        @Override public boolean equals(Object o) { return o instanceof Opcao o1 && o1.chave().equals(chave()); }
         @Override public int hashCode() { return chave().hashCode(); }
     }
 

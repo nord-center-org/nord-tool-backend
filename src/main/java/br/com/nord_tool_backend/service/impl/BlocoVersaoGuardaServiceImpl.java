@@ -28,7 +28,7 @@ public class BlocoVersaoGuardaServiceImpl implements BlocoVersaoGuardaService {
         // Essa versão do arquivo já está guardada (ao restaurar, por exemplo).
         if (ultima.isPresent() && Objects.equals(ultima.get().nrVersao(), nrVersao)) return;
         boolean outraPessoa = ultima.isPresent() && !Objects.equals(ultima.get().idAutor(), autor.getId());
-        boolean faz = !ultima.isPresent() || !ultima.get().recente();
+        boolean faz = ultima.isEmpty() || !ultima.get().recente();
         if (encolheu || outraPessoa || faz) guardar(recurso, id, nrVersao, antes, autor, manter);
     }
 

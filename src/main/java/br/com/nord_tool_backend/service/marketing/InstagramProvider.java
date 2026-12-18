@@ -37,7 +37,7 @@ public class InstagramProvider extends ProviderHttp {
                              @Value("${nord-tool.marketing.instagram.app-id:}") String appId,
                              @Value("${nord-tool.marketing.instagram.app-secret:}") String appSecret,
                              @Value("${nord-tool.marketing.instagram.versao:v24.0}") String versao) {
-        this(builder.setConnectTimeout(Duration.ofSeconds(10)).setReadTimeout(Duration.ofSeconds(30)).build(), appId, appSecret, versao);
+        this(builder.connectTimeout(Duration.ofSeconds(10)).readTimeout(Duration.ofSeconds(30)).build(), appId, appSecret, versao);
     }
 
     public InstagramProvider(RestTemplate http, String appId, String appSecret, String versao) {

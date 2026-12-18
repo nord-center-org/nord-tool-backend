@@ -11,10 +11,19 @@ import java.math.BigDecimal;
 public class CaixinhaResumoDto {
     private BigDecimal total;
     private BigDecimal pago;
-    /** total - pago. O Lombok gera getAPagar() e o Jackson viraria "apagar": o nome do JSON é fixado aqui. */
-    @JsonProperty("aPagar")
+    /** total - pago. O nome do JSON fica no getter (abaixo), onde o Jackson 2.18+ o procura. */
     private BigDecimal aPagar;
     private Integer qtLancamentos;
     private Integer qtPagos;
     private Integer qtPendentes;
+
+    /**
+     * O Lombok geraria getAPagar(), que o Jackson lê como "apagar". Até o Jackson 2.17 o @JsonProperty no campo
+     * renomeava o getter; a partir do 2.18 (Spring Boot 3.5) o getter fica separado e o JSON sairia com "apagar" e
+     * "aPagar". Com a anotação no getter, os dois saem iguais.
+     */
+    @JsonProperty("aPagar")
+    public BigDecimal getAPagar() {
+        return aPagar;
+    }
 }

@@ -2,7 +2,7 @@ package br.com.nord_tool_backend.form;
 
 import lombok.Data;
 
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotNull;
 
 /** v3: troca o modelo de um relatório já criado (aparência do PDF e, se pedido, itens e layout). */
 @Data

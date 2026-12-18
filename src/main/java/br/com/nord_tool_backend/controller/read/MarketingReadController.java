@@ -68,7 +68,7 @@ public class MarketingReadController implements BaseResponse {
     @GetMapping("/publico/marketing/midia/{codigo}")
     public ResponseEntity<Resource> midia(@PathVariable String codigo) {
         Optional<MarketingMidiaPublicaDto> m = service.midiaPublica(codigo);
-        if (!m.isPresent()) return ResponseEntity.notFound().build();
+        if (m.isEmpty()) return ResponseEntity.notFound().build();
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .header("X-Robots-Tag", "noindex, nofollow")
