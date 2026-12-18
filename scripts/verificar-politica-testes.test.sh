@@ -41,7 +41,7 @@ espera ok "unitário de ServiceImpl" "$T/service/impl/ExemploServiceImplTest.jav
 espera ok "guarda de segurança nova com contexto Spring" "$T/guard/NovaGuardTest.java=@SpringBootTest class NovaGuardTest {}"
 espera ok "domínio com a classe correspondente" "$M/domain/Valor.java" "$T/domain/ValorTest.java"
 espera ok "integração Testcontainers da classe correspondente" "$M/repository/UsuarioRepository.java" "$T/repository/UsuarioRepositoryIT.java=@Testcontainers @DataJdbcTest class UsuarioRepositoryIT {}"
-espera ok "benchmark JMH" "src/jmh/java/$P/service/ExemploBenchmark.java"
+espera ok "benchmark JMH da classe correspondente" "src/jmh/java/$P/service/impl/ExemploServiceImplBenchmark.java"
 espera ok "apoio em support/" "$T/support/Fixtures.java"
 
 espera falha "teste de controller" "$M/controller/ExemploController.java" "$T/controller/ExemploControllerTest.java"
@@ -49,6 +49,9 @@ espera falha "teste de DTO" "$T/dto/ExemploDtoTest.java"
 espera falha "domínio sem classe correspondente" "$T/domain/InexistenteTest.java"
 espera falha "*IT sem classe correspondente" "$T/repository/InexistenteRepositoryIT.java"
 espera falha "contexto Spring fora de guardas e *IT" "$T/service/impl/ExemploServiceImplTest.java=@SpringBootTest class ExemploServiceImplTest {}"
+espera falha "benchmark sem classe correspondente" "src/jmh/java/$P/service/InexistenteBenchmark.java"
+espera falha "*IT de controller (fora de repository/)" "$M/controller/ExemploController.java" "$T/controller/ExemploControllerIT.java=@Testcontainers @SpringBootTest class ExemploControllerIT {}"
+espera falha "*IT de service (fora de repository/)" "$T/service/impl/ExemploServiceImplIT.java"
 espera falha "arquivo em src/jmh fora do padrão" "src/jmh/java/$P/Utilitario.java"
 espera falha "ServiceImplTest sem ServiceImpl" "$T/service/impl/OutroServiceImplTest.java"
 
