@@ -119,7 +119,7 @@ class CadastroServiceImplTest {
         verify(repository, never()).emailExiste(any());
         verify(repository, never()).inserirConta(any(), any(), any(), any(), any());
         verify(aceites, never()).registrarCadastro(any(), any(), any());
-        verify(email, never()).enviar(any(), any(), any());
+        verify(email, never()).enfileirar(any(), any(), any(), any());
     }
 
     @Test
@@ -133,7 +133,8 @@ class CadastroServiceImplTest {
         ArgumentCaptor<String> hash = ArgumentCaptor.forClass(String.class);
         verify(repository).inserirConfirmacao(eq(9L), hash.capture(), eq(LocalDateTime.now(RELOGIO).plusDays(7)));
         ArgumentCaptor<String> corpo = ArgumentCaptor.forClass(String.class);
-        verify(email).enviar(eq("joao@obra.com"), eq("NordTool — confirme o seu e-mail"), corpo.capture());
+        verify(email).enfileirar(eq("joao@obra.com"), eq("CONFIRMACAO_EMAIL"), eq("NordTool — confirme o seu e-mail"), corpo.capture());
+        verify(email, never()).enviar(any(), any(), any());
         String token = corpo.getValue().replaceAll("(?s).*confirmar-email\\?token=(\\S+).*", "$1");
         assertTrue(corpo.getValue().contains("https://app.nord/confirmar-email?token="));
         assertEquals(CadastroServiceImpl.sha256(token), hash.getValue());
@@ -146,7 +147,7 @@ class CadastroServiceImplTest {
         semUrl.cadastrar(form(), "ip");
         verify(repository).inserirConta("João Encarregado", "joao@obra.com", "HASH", null, 3L);
         verify(repository, never()).inserirConfirmacao(any(), any(), any());
-        verify(email, never()).enviar(any(), any(), any());
+        verify(email, never()).enfileirar(any(), any(), any(), any());
     }
 
     // ---------- confirmação de e-mail ----------
@@ -191,7 +192,7 @@ class CadastroServiceImplTest {
         when(usuarios.buscarPorEmail("joao@obra.com")).thenReturn(Optional.of(naoConfirmado));
         assertEquals(CadastroServiceImpl.MSG_REENVIO, service.reenviarConfirmacao(f, "ip").getTxMensagem());
         verify(repository).invalidarConfirmacoes(9L);
-        verify(email).enviar(eq("joao@obra.com"), eq("NordTool — confirme o seu e-mail"), anyString());
+        verify(email).enfileirar(eq("joao@obra.com"), eq("CONFIRMACAO_EMAIL"), eq("NordTool — confirme o seu e-mail"), anyString());
         verify(limite).registrar("reenvio-email:joao@obra.com", CadastroServiceImpl.MAX_REENVIOS_EMAIL);
 
         Usuario confirmado = usuario(true, "APROVADO");
@@ -202,7 +203,7 @@ class CadastroServiceImplTest {
         }
         when(usuarios.buscarPorEmail("joao@obra.com")).thenReturn(Optional.empty());
         assertEquals(CadastroServiceImpl.MSG_REENVIO, service.reenviarConfirmacao(f, "ip").getTxMensagem());
-        verify(email, org.mockito.Mockito.times(1)).enviar(any(), any(), any());
+        verify(email, org.mockito.Mockito.times(1)).enfileirar(any(), any(), any(), any());
     }
 
     @Test
@@ -234,7 +235,7 @@ class CadastroServiceImplTest {
         when(repository.emailExiste("joao@obra.com")).thenReturn(true);
         assertEquals(CadastroServiceImpl.MSG_CADASTRO, service.cadastrar(form(), "ip").getTxMensagem());
         verify(repository, never()).inserirConta(any(), any(), any(), any(), any());
-        verify(email).enviar(eq("joao@obra.com"), any(), any());
+        verify(email).enfileirar(eq("joao@obra.com"), eq("CADASTRO_REPETIDO"), any(), any());
     }
 
     @Test
@@ -254,7 +255,7 @@ class CadastroServiceImplTest {
         assertEquals(CadastroServiceImpl.MSG_ESQUECI, service.esqueciSenha(f, "ip").getTxMensagem());
 
         ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
-        verify(email).enviar(eq("joao@obra.com"), any(), texto.capture());
+        verify(email).enfileirar(eq("joao@obra.com"), eq("NOVA_SENHA"), any(), texto.capture());
         String link = texto.getValue().lines().filter(l -> l.startsWith("https://app.nord/redefinir-senha?token=")).findFirst().orElseThrow();
         String token = link.substring(link.indexOf('=') + 1);
         assertEquals(43, token.length());
@@ -276,7 +277,7 @@ class CadastroServiceImplTest {
         when(usuarios.buscarPorEmail("joao@obra.com")).thenReturn(Optional.of(usuario(false, "APROVADO")));
         assertEquals(CadastroServiceImpl.MSG_ESQUECI, service.esqueciSenha(f, "ip").getTxMensagem());
         verify(repository, never()).inserirToken(anyLong(), any(), any());
-        verify(email, never()).enviar(any(), any(), any());
+        verify(email, never()).enfileirar(any(), any(), any(), any());
     }
 
     // ---------- redefinir ----------

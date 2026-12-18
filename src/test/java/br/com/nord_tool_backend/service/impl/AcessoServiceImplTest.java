@@ -232,7 +232,7 @@ class AcessoServiceImplTest {
         verify(repository).decidirCadastro(40L, "APROVADO", true);
         verify(repository).adicionarFases(40L, Arrays.asList(7L, 8L));
         verify(sessao).invalidar(40L);
-        verify(email).enviar(eq("novo@obra.com"), any(), any());
+        verify(email).enfileirar(eq("novo@obra.com"), eq("CADASTRO_APROVADO"), any(), any());
     }
 
     @Test
@@ -246,7 +246,7 @@ class AcessoServiceImplTest {
         service.decidirCadastro(41L, f);
         verify(repository).decidirCadastro(41L, "RECUSADO", false);
         verify(repository, never()).adicionarFases(anyLong(), any());
-        verify(email, never()).enviar(any(), any(), any());
+        verify(email, never()).enfileirar(any(), any(), any(), any());
     }
 
     @Test
