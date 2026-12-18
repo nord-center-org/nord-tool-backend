@@ -5,6 +5,7 @@ import lombok.Data;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 @Data
@@ -28,4 +29,11 @@ public class CadastroForm {
     @NotBlank(message = "Informe a senha")
     @Size(max = 200, message = "Senha inválida")
     private String senha;
+
+    /** SPEC-20: versões da Política de Privacidade e dos Termos de Uso que a pessoa leu e aceitou. */
+    @Positive(message = "Versão inválida")
+    private Integer versaoPrivacidade;
+
+    @Positive(message = "Versão inválida")
+    private Integer versaoTermosUso;
 }

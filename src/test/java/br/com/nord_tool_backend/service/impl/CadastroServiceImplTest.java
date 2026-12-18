@@ -46,6 +46,7 @@ class CadastroServiceImplTest {
     private LimiteTentativasService limite;
     private EmailService email;
     private SessaoService sessao;
+    private br.com.nord_tool_backend.service.AceiteDocumentoService aceites;
     private CadastroServiceImpl service;
 
     @BeforeEach
@@ -56,8 +57,9 @@ class CadastroServiceImplTest {
         limite = mock(LimiteTentativasService.class);
         email = mock(EmailService.class);
         sessao = mock(SessaoService.class);
+        aceites = mock(br.com.nord_tool_backend.service.AceiteDocumentoService.class);
         when(encoder.encode(anyString())).thenReturn("HASH");
-        service = new CadastroServiceImpl(repository, usuarios, encoder, limite, email, sessao, RELOGIO, "https://app.nord/");
+        service = new CadastroServiceImpl(repository, usuarios, encoder, limite, email, sessao, aceites, RELOGIO, "https://app.nord/");
     }
 
     private static CadastroForm form() {
@@ -90,6 +92,37 @@ class CadastroServiceImplTest {
     // ---------- cadastro ----------
 
     @Test
+    void cadastroConfereAsVersoesAntesDeGravarEGravaOAceiteComAConta() {
+        when(repository.buscarObraAtivaPorCodigo("nord2026")).thenReturn(Optional.of(obra()));
+        when(repository.inserirConta(any(), any(), any(), any(), any())).thenReturn(9L);
+        CadastroForm f = form();
+        f.setVersaoPrivacidade(1);
+        f.setVersaoTermosUso(2);
+        service.cadastrar(f, "ip");
+        org.mockito.InOrder ordem = org.mockito.Mockito.inOrder(aceites, repository);
+        ordem.verify(aceites).conferirCadastro(1, 2);
+        ordem.verify(repository).inserirConta(any(), any(), any(), any(), any());
+        ordem.verify(aceites).registrarCadastro(9L, 1, 2);
+    }
+
+    @Test
+    void versaoDesatualizadaNoCadastroNaoCriaContaNemAceite() {
+        when(repository.buscarObraAtivaPorCodigo("nord2026")).thenReturn(Optional.of(obra()));
+        doThrow(new br.com.nord_tool_backend.exception.ConflitoException("VERSAO_DESATUALIZADA", "mudou"))
+                .when(aceites).conferirCadastro(1, 1);
+        CadastroForm f = form();
+        f.setVersaoPrivacidade(1);
+        f.setVersaoTermosUso(1);
+        br.com.nord_tool_backend.exception.ConflitoException e = assertThrows(
+                br.com.nord_tool_backend.exception.ConflitoException.class, () -> service.cadastrar(f, "ip"));
+        assertEquals("VERSAO_DESATUALIZADA", e.getCdErro());
+        verify(repository, never()).emailExiste(any());
+        verify(repository, never()).inserirConta(any(), any(), any(), any(), any());
+        verify(aceites, never()).registrarCadastro(any(), any(), any());
+        verify(email, never()).enviar(any(), any(), any());
+    }
+
+    @Test
     void cadastroCriaContaAtivaEMandaLinkDeConfirmacao() {
         when(repository.buscarObraAtivaPorCodigo("nord2026")).thenReturn(Optional.of(obra()));
         when(repository.inserirConta(any(), any(), any(), any(), any())).thenReturn(9L);
@@ -108,7 +141,7 @@ class CadastroServiceImplTest {
 
     @Test
     void cadastroSemUrlDoAppCriaAContaSemMandarLink() {
-        CadastroServiceImpl semUrl = new CadastroServiceImpl(repository, usuarios, encoder, limite, email, sessao, RELOGIO, " ");
+        CadastroServiceImpl semUrl = new CadastroServiceImpl(repository, usuarios, encoder, limite, email, sessao, aceites, RELOGIO, " ");
         when(repository.buscarObraAtivaPorCodigo("nord2026")).thenReturn(Optional.of(obra()));
         semUrl.cadastrar(form(), "ip");
         verify(repository).inserirConta("João Encarregado", "joao@obra.com", "HASH", null, 3L);

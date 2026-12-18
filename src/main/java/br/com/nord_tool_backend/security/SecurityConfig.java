@@ -77,6 +77,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, API + "/central-equipe/entregas/github/callback").permitAll()
                 // Link de integração (Gemini etc.): a chave secreta na URL é a credencial, só leitura do cronograma.
                 .requestMatchers(HttpMethod.GET, API + "/publico/cronograma/*").permitAll()
+                .requestMatchers(HttpMethod.GET, API + "/publico/documentos").permitAll()
                 // Marketing: o Instagram busca o vídeo a publicar por um link com código aleatório de uso temporário
                 // (vence em 2 horas ou ao terminar de publicar); só o arquivo, sem dado nenhum da conta.
                 .requestMatchers(HttpMethod.GET, API + "/publico/marketing/midia/*").permitAll()

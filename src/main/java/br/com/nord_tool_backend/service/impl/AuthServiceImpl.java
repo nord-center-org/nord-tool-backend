@@ -71,6 +71,7 @@ public class AuthServiceImpl implements AuthService {
     private final AutorizacaoService autorizacao;
     private final Clock clock;
     private final br.com.nord_tool_backend.repository.AppAparelhoRepository aparelhos;
+    private final br.com.nord_tool_backend.service.AceiteDocumentoService aceites;
 
     // Hash descartável para igualar o tempo de resposta quando a senha não é comparada com um hash real.
     private String hashFalso;
@@ -210,7 +211,9 @@ public class AuthServiceImpl implements AuthService {
     @Transactional(readOnly = true)
     public UsuarioDto me() {
         Usuario usuario = buscarAtivo(autorizacao.exigirAutenticado().getId());
-        return toDto(usuario, permissoes(usuario));
+        UsuarioDto dto = toDto(usuario, permissoes(usuario));
+        dto.setDocumentosPendentes(aceites.pendentes(usuario.getId()));
+        return dto;
     }
 
     @Override

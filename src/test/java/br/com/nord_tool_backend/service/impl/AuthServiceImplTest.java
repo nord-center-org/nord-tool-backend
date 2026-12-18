@@ -61,6 +61,7 @@ class AuthServiceImplTest {
     private AuthServiceImpl service;
     private String hashSenha;
     private br.com.nord_tool_backend.repository.AppAparelhoRepository aparelhos;
+    private br.com.nord_tool_backend.service.AceiteDocumentoService aceites;
 
     @BeforeEach
     void setUp() {
@@ -72,7 +73,8 @@ class AuthServiceImplTest {
         limite = mock(LimiteTentativasService.class);
         autorizacao = mock(AutorizacaoService.class);
         aparelhos = mock(br.com.nord_tool_backend.repository.AppAparelhoRepository.class);
-        service = new AuthServiceImpl(repository, encoder, jwtService, sessaoService, limite, autorizacao, RELOGIO, aparelhos);
+        aceites = mock(br.com.nord_tool_backend.service.AceiteDocumentoService.class);
+        service = new AuthServiceImpl(repository, encoder, jwtService, sessaoService, limite, autorizacao, RELOGIO, aparelhos, aceites);
         when(repository.listarPermissoes(7L)).thenReturn(List.of(new PerfilPermissao("*", "ADMIN")));
         when(repository.listarPermissoesUsuario(1L)).thenReturn(Collections.emptyList());
     }
@@ -292,6 +294,15 @@ class AuthServiceImplTest {
 
         assertFalse(efetivas.containsKey("FINANCEIRO"));
         assertEquals("ADMIN", efetivas.get("CASAMENTO"));
+    }
+
+    @Test
+    void meInformaOsTextosLegaisPendentes() {
+        when(autorizacao.exigirAutenticado()).thenReturn(sessao(0, AGORA));
+        when(repository.buscarPorId(1L)).thenReturn(Optional.of(usuario(true, null, 0)));
+        when(aceites.pendentes(1L)).thenReturn(List.of("TERMOS_USO"));
+
+        assertEquals(List.of("TERMOS_USO"), service.me().getDocumentosPendentes());
     }
 
     // ---------- alterar senha ----------
