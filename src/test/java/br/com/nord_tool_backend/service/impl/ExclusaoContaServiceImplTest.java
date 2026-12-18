@@ -9,12 +9,14 @@ import br.com.nord_tool_backend.exception.NegocioException;
 import br.com.nord_tool_backend.form.SolicitarExclusaoForm;
 import br.com.nord_tool_backend.repository.SolicitacaoExclusaoRepository;
 import br.com.nord_tool_backend.repository.SolicitacaoExclusaoRepository.Solicitacao;
+import br.com.nord_tool_backend.repository.SolicitacaoExclusaoRepository.Vencida;
 import br.com.nord_tool_backend.repository.UsuarioRepository;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AcessoService;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.EmailService;
 import br.com.nord_tool_backend.service.LimiteTentativasService;
+import br.com.nord_tool_backend.service.SessaoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -23,6 +25,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -32,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
@@ -51,6 +55,7 @@ class ExclusaoContaServiceImplTest {
     private PasswordEncoder encoder;
     private LimiteTentativasService limite;
     private EmailService email;
+    private SessaoService sessoes;
     private ExclusaoContaServiceImpl service;
 
     @BeforeEach
@@ -61,9 +66,10 @@ class ExclusaoContaServiceImplTest {
         encoder = mock(PasswordEncoder.class);
         limite = mock(LimiteTentativasService.class);
         email = mock(EmailService.class);
+        sessoes = mock(SessaoService.class);
         AutorizacaoService autorizacao = mock(AutorizacaoService.class);
         when(autorizacao.exigirAutenticado()).thenReturn(new UsuarioAutenticado(7L, "a@b.com", "BASICO", Map.of(), 0, Instant.now()));
-        service = new ExclusaoContaServiceImpl(repository, usuarios, autorizacao, acessos, encoder, limite, email, RELOGIO);
+        service = new ExclusaoContaServiceImpl(repository, usuarios, autorizacao, acessos, encoder, limite, email, sessoes, RELOGIO);
         Usuario u = new Usuario();
         u.setNmEmail("a@b.com");
         u.setNmNome("Ana");
@@ -158,6 +164,46 @@ class ExclusaoContaServiceImplTest {
         when(repository.buscarAberta(7L)).thenReturn(Optional.of(new Solicitacao(3L, AGORA, AGORA.plusDays(15))));
         when(repository.cancelar(3L, AGORA)).thenReturn(false);
         assertThrows(NaoEncontradoException.class, () -> service.cancelar());
+        verify(email, never()).enviar(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void jobExecutaVencidoInvalidaSessaoEAvisa() {
+        when(repository.vencidas(AGORA)).thenReturn(List.of(new Vencida(3L, 7L, AGORA.minusMinutes(1))));
+        when(encoder.encode(anyString())).thenReturn("descartavel");
+        when(repository.executar(3L, 7L, "descartavel", AGORA)).thenReturn(4);
+        assertEquals(1, service.executarVencidos());
+        verify(sessoes).invalidar(7L);
+        verify(email).enviar(eq("a@b.com"), anyString(), contains("apagados"));
+    }
+
+    @Test
+    void jobPulaQuemVirouUnicaAdministradora() {
+        when(repository.vencidas(AGORA)).thenReturn(List.of(new Vencida(3L, 7L, AGORA)));
+        when(acessos.administradoresAtivos()).thenReturn(Set.of(7L));
+        assertEquals(0, service.executarVencidos());
+        verify(repository, never()).executar(anyLong(), anyLong(), any(), any());
+    }
+
+    @Test
+    void jobIgnoraPedidoCanceladoNoMeioDoCaminho() {
+        when(repository.vencidas(AGORA)).thenReturn(List.of(new Vencida(3L, 7L, AGORA)));
+        when(encoder.encode(anyString())).thenReturn("h");
+        when(repository.executar(3L, 7L, "h", AGORA)).thenReturn(-1);
+        assertEquals(0, service.executarVencidos());
+        verify(sessoes, never()).invalidar(anyLong());
+        verify(email, never()).enviar(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void falhaDeUmaPessoaNaoParaAsOutras() {
+        when(repository.vencidas(AGORA)).thenReturn(List.of(new Vencida(3L, 7L, AGORA), new Vencida(4L, 8L, AGORA)));
+        when(encoder.encode(anyString())).thenReturn("h");
+        when(repository.executar(3L, 7L, "h", AGORA)).thenThrow(new IllegalStateException("fk"));
+        when(repository.executar(4L, 8L, "h", AGORA)).thenReturn(0);
+        when(usuarios.buscarPorId(8L)).thenReturn(Optional.empty());
+        assertEquals(1, service.executarVencidos());
+        verify(sessoes).invalidar(8L);
         verify(email, never()).enviar(anyString(), anyString(), anyString());
     }
 }
