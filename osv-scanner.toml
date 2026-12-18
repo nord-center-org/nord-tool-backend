@@ -1,0 +1,10 @@
+# Exceções do OSV-Scanner (SPEC-03 E05). Só quando a correção não pode entrar agora; cada uma com:
+#   id          CVE ou GHSA bloqueada
+#   ignoreUntil validade, no máximo 30 dias a partir de hoje (renovável uma vez, com nova justificativa)
+#   reason      por que não dá para corrigir agora e o que reduz o risco
+# O CI (scripts/vulnerabilidades.py excecoes) reprova exceção vencida, sem justificativa ou longa demais.
+#
+# [[IgnoredVulns]]
+# id = "CVE-AAAA-NNNNN"
+# ignoreUntil = AAAA-MM-DD
+# reason = "..."

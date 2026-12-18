@@ -118,28 +118,36 @@ jobs:
     name: Análise de Vulnerabilidades
     if: github.event_name != 'pull_request' || github.base_ref == 'develop'
     runs-on: ubuntu-latest
-    outputs:
-      resultado: ${{ steps.osv.outcome }}
     steps:
       - name: Checkout código
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Só alerta: a linha Spring Boot 2.7 (fixada no AGENTS.md) tem CVEs conhecidas sem correção nela.
+      # SPEC-03 E05: exceção só por arquivo versionado, com justificativa e validade de até 30 dias.
+      - name: Exceções de vulnerabilidade
+        run: |
+          python3 scripts/vulnerabilidades.py excecoes
+          bash scripts/vulnerabilidades.test.sh
+
+      # Bloqueante: reprova HIGH e CRITICAL com correção disponível; o resto só aparece no log.
       - name: OSV-Scanner (pom.xml)
-        id: osv
-        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
-        continue-on-error: true
-        with:
-          scan-args: |-
-            --lockfile=pom.xml
+        env:
+          VERSAO: v2.8.0
+          SHA256: 8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/osv-scanner" "https://github.com/google/osv-scanner/releases/download/$VERSAO/osv-scanner_linux_amd64"
+          echo "$SHA256  $RUNNER_TEMP/osv-scanner" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+          rc=0
+          "$RUNNER_TEMP/osv-scanner" scan --config=osv-scanner.toml --lockfile=pom.xml --format json --output osv.json || rc=$?
+          # 0: nada encontrado; 1: encontrou vulnerabilidades (o filtro decide); outro código: o scan não rodou.
+          if [ "$rc" -gt 1 ]; then echo "::error::OSV-Scanner não rodou (código $rc)."; exit 1; fi
+          python3 scripts/vulnerabilidades.py osv osv.json
 
   imagem:
     name: Container Image
     needs: build
     if: github.event_name != 'pull_request' || github.base_ref == 'develop'
     runs-on: ubuntu-latest
-    outputs:
-      resultado: ${{ steps.trivy.outcome }}
     steps:
       - name: Checkout código
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -147,12 +155,11 @@ jobs:
       - name: Build da imagem
         run: docker build -t nord-tool-backend:ci .
 
-      # Só alerta pelo mesmo motivo do OSV; mostra vulnerabilidades altas e críticas da imagem.
+      # Bloqueante: HIGH e CRITICAL com correção disponível; exceções em .trivyignore (SPEC-03 E05).
       - name: Trivy (imagem)
-        id: trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        continue-on-error: true
         with:
+          trivyignores: .trivyignore
           image-ref: nord-tool-backend:ci
           severity: HIGH,CRITICAL
           ignore-unfixed: true
@@ -165,19 +172,17 @@ jobs:
     needs: [build, qualidade, segredos, vulnerabilidades, imagem]
     runs-on: ubuntu-latest
     steps:
-      # Falha se uma etapa bloqueante falhou; vulnerabilidades (OSV/Trivy) só aparecem como alerta.
+      # Falha se uma etapa bloqueante falhou; desde a SPEC-03 E05, OSV e Trivy também bloqueiam.
       - name: Resumo
         env:
           BUILD: ${{ needs.build.result }}
           QUALIDADE: ${{ needs.qualidade.result }}
           SEGREDOS: ${{ needs.segredos.result }}
           IMAGEM: ${{ needs.imagem.result }}
-          OSV: ${{ needs.vulnerabilidades.outputs.resultado }}
+          OSV: ${{ needs.vulnerabilidades.result }}
           EVENTO: ${{ github.event_name }}
-          TRIVY: ${{ needs.imagem.outputs.resultado }}
         run: |
           icone() { case "$1" in success) echo "✅";; failure) echo "❌";; *) echo "⚪ $1";; esac; }
-          alerta() { case "$1" in success) echo "✅ nenhuma";; failure) echo "⚠️ encontradas (ver log)";; *) echo "⚪ não rodou";; esac; }
           {
             echo "## Resumo do pipeline"
             echo "| Etapa | Resultado | Bloqueia deploy |"
@@ -185,15 +190,13 @@ jobs:
             echo "| Build & Testes | $(icone "$BUILD") | sim |"
             echo "| Qualidade de Código (PMD/SpotBugs) | $(icone "$QUALIDADE") | sim |"
             echo "| Secret Scanning (Gitleaks) | $(icone "$SEGREDOS") | sim |"
-            echo "| Container Image | $(icone "$IMAGEM") | sim |"
-            echo "| Vulnerabilidades de dependências (OSV) | $(alerta "$OSV") | não |"
-            echo "| Vulnerabilidades da imagem (Trivy) | $(alerta "$TRIVY") | não |"
+            echo "| Container Image e Trivy (HIGH/CRITICAL com correção) | $(icone "$IMAGEM") | sim |"
+            echo "| Vulnerabilidades de dependências (OSV, HIGH/CRITICAL com correção) | $(icone "$OSV") | sim |"
           } >> "$GITHUB_STEP_SUMMARY"
-          [ "$OSV" = "failure" ] && echo "::warning::OSV-Scanner encontrou vulnerabilidades nas dependências."
-          [ "$TRIVY" = "failure" ] && echo "::warning::Trivy encontrou vulnerabilidades altas/críticas na imagem."
-          # No PR de parte para a mãe a imagem não roda (skipped) e não conta como falha.
+          # No PR de parte para a mãe a imagem e o OSV não rodam (skipped) e não contam como falha.
           [ "$EVENTO" = "pull_request" ] && [ "$IMAGEM" = "skipped" ] && IMAGEM=success
-          for r in "$BUILD" "$QUALIDADE" "$SEGREDOS" "$IMAGEM"; do
+          [ "$EVENTO" = "pull_request" ] && [ "$OSV" = "skipped" ] && OSV=success
+          for r in "$BUILD" "$QUALIDADE" "$SEGREDOS" "$IMAGEM" "$OSV"; do
             if [ "$r" != "success" ]; then echo "::error::Etapa bloqueante falhou; merge/deploy bloqueado."; exit 1; fi
           done
 
