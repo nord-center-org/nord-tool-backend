@@ -10,6 +10,7 @@ import br.com.nord_tool_backend.form.EsqueciSenhaForm;
 import br.com.nord_tool_backend.form.RedefinirSenhaForm;
 import br.com.nord_tool_backend.repository.CadastroRepository;
 import br.com.nord_tool_backend.repository.UsuarioRepository;
+import br.com.nord_tool_backend.service.AceiteDocumentoService;
 import br.com.nord_tool_backend.service.CadastroService;
 import br.com.nord_tool_backend.service.EmailService;
 import br.com.nord_tool_backend.service.LimiteTentativasService;
@@ -64,12 +65,14 @@ public class CadastroServiceImpl implements CadastroService {
     private final LimiteTentativasService limite;
     private final EmailService email;
     private final SessaoService sessao;
+    private final AceiteDocumentoService aceites;
     private final Clock clock;
     private final String urlApp;
     private final SecureRandom aleatorio = new SecureRandom();
 
     public CadastroServiceImpl(CadastroRepository repository, UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder,
-                               LimiteTentativasService limite, EmailService email, SessaoService sessao, Clock clock,
+                               LimiteTentativasService limite, EmailService email, SessaoService sessao,
+                               AceiteDocumentoService aceites, Clock clock,
                                @Value("${nord-tool.app-url:}") String urlApp) {
         this.repository = repository;
         this.usuarioRepository = usuarioRepository;
@@ -77,6 +80,7 @@ public class CadastroServiceImpl implements CadastroService {
         this.limite = limite;
         this.email = email;
         this.sessao = sessao;
+        this.aceites = aceites;
         this.clock = clock;
         this.urlApp = urlApp == null ? "" : urlApp.trim().replaceAll("/+$", "");
     }
@@ -92,6 +96,8 @@ public class CadastroServiceImpl implements CadastroService {
         String codigo = form.getCdObra() == null ? "" : form.getCdObra().trim();
         Obra obra = codigo.isEmpty() ? null : repository.buscarObraAtivaPorCodigo(codigo)
                 .orElseThrow(() -> new EntradaInvalidaException("Código da obra inválido. Confira com o responsável da obra ou deixe em branco."));
+        // Antes de tudo que grava: versão desatualizada recusa sem criar conta nem aceite.
+        aceites.conferirCadastro(form.getVersaoPrivacidade(), form.getVersaoTermosUso());
         String mail = form.getNmEmail().trim().toLowerCase(Locale.ROOT);
         if (repository.emailExiste(mail)) {
             // Mesma resposta de um cadastro novo: não revela que o e-mail já existe. A pessoa é avisada por e-mail.
@@ -104,6 +110,7 @@ public class CadastroServiceImpl implements CadastroService {
         String celular = form.getNrCelular() == null || form.getNrCelular().isBlank() ? null : form.getNrCelular().trim();
         Long idObra = obra == null ? null : obra.getId();
         Long idUsuario = repository.inserirConta(form.getNmNome().trim(), mail, passwordEncoder.encode(form.getSenha()), celular, idObra);
+        aceites.registrarCadastro(idUsuario, form.getVersaoPrivacidade(), form.getVersaoTermosUso());
         log.info("Nova conta criada no perfil básico (obra solicitada {})", idObra == null ? "nenhuma" : idObra);
         enviarConfirmacao(idUsuario, form.getNmNome().trim(), mail);
         return new MensagemDto(MSG_CADASTRO);
