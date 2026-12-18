@@ -14,6 +14,8 @@ mvn clean verify                            # compila e roda os testes
 mvn spring-boot:run                         # profile "local" (porta 8081), chave JWT temporária
 ```
 
+Antes do push, rode `scripts/verificar.sh` (ou `scripts/verificar.sh origin/<branch-mãe>` numa parte): ele roda localmente os mesmos gates bloqueantes do CI (política de testes, `mvn clean verify`, PMD e SpotBugs, Gitleaks e limite de linhas) e lista os que falharam.
+
 O profile padrão é `local` (`SPRING_PROFILES_ACTIVE`). A senha que aparece em `application-local.yaml` é só do banco de
 desenvolvimento local; **nunca** use credenciais reais nesses arquivos.
 
