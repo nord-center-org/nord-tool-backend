@@ -17,6 +17,7 @@ import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.EmailService;
 import br.com.nord_tool_backend.service.LimiteTentativasService;
 import br.com.nord_tool_backend.service.SessaoService;
+import br.com.nord_tool_backend.service.ModeloEmailService.Modelo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -106,7 +107,7 @@ class ExclusaoContaServiceImplTest {
         ExclusaoContaDto dto = service.solicitar(form("certa"));
         verify(limite).registrar("exclusao-usuario:7", 5);
         verify(repository).inserir(7L, AGORA, AGORA.plusDays(15));
-        verify(email).enfileirar(eq("a@b.com"), eq("EXCLUSAO_PEDIDA"), anyString(), contains("02/01/2027 às 12:00"));
+        verify(email).enfileirar("a@b.com", Modelo.EXCLUSAO_PEDIDA, Map.of("nome", "Ana", "ate", "02/01/2027 às 12:00"));
         assertTrue(dto.pendente());
         assertEquals("02/01/2027 às 12:00", dto.cancelavelAte());
     }
@@ -151,7 +152,7 @@ class ExclusaoContaServiceImplTest {
         when(repository.buscarAberta(7L)).thenReturn(Optional.of(new Solicitacao(3L, AGORA, AGORA.plusDays(15))));
         when(repository.cancelar(3L, AGORA)).thenReturn(true);
         assertFalse(service.cancelar().pendente());
-        verify(email).enfileirar(eq("a@b.com"), eq("EXCLUSAO_CANCELADA"), anyString(), contains("cancelado"));
+        verify(email).enfileirar("a@b.com", Modelo.EXCLUSAO_CANCELADA, Map.of("nome", "Ana"));
     }
 
     @Test
@@ -164,7 +165,7 @@ class ExclusaoContaServiceImplTest {
         when(repository.buscarAberta(7L)).thenReturn(Optional.of(new Solicitacao(3L, AGORA, AGORA.plusDays(15))));
         when(repository.cancelar(3L, AGORA)).thenReturn(false);
         assertThrows(NaoEncontradoException.class, () -> service.cancelar());
-        verify(email, never()).enfileirar(anyString(), anyString(), anyString(), anyString());
+        verify(email, never()).enfileirar(any(), any(), any());
     }
 
     @Test
@@ -174,7 +175,7 @@ class ExclusaoContaServiceImplTest {
         when(repository.executar(3L, 7L, "descartavel", AGORA)).thenReturn(4);
         assertEquals(1, service.executarVencidos());
         verify(sessoes).invalidar(7L);
-        verify(email).enviar(eq("a@b.com"), anyString(), contains("apagados"));
+        verify(email).enviar("a@b.com", Modelo.CONTA_EXCLUIDA, Map.of());
     }
 
     @Test
@@ -192,7 +193,7 @@ class ExclusaoContaServiceImplTest {
         when(repository.executar(3L, 7L, "h", AGORA)).thenReturn(-1);
         assertEquals(0, service.executarVencidos());
         verify(sessoes, never()).invalidar(anyLong());
-        verify(email, never()).enviar(anyString(), anyString(), anyString());
+        verify(email, never()).enviar(any(), any(), any());
     }
 
     @Test
@@ -204,6 +205,6 @@ class ExclusaoContaServiceImplTest {
         when(usuarios.buscarPorId(8L)).thenReturn(Optional.empty());
         assertEquals(1, service.executarVencidos());
         verify(sessoes).invalidar(8L);
-        verify(email, never()).enviar(anyString(), anyString(), anyString());
+        verify(email, never()).enviar(any(), any(), any());
     }
 }

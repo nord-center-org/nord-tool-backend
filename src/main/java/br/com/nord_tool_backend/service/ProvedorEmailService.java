@@ -8,8 +8,11 @@ public interface ProvedorEmailService {
 
     boolean configurado();
 
-    /** Nunca lança: a falha volta no resultado, com a classe do erro e sem dado pessoal. */
-    ResultadoEnvio enviar(String para, String assunto, String texto);
+    /**
+     * Nunca lança: a falha volta no resultado, com a classe do erro e sem dado pessoal. Com {@code html}, a mensagem
+     * leva as duas versões e o logo embutido ({@code cid:logo}); sem ele, só o texto.
+     */
+    ResultadoEnvio enviar(String para, String assunto, String texto, String html);
 
     enum Situacao {
         ENVIADO,

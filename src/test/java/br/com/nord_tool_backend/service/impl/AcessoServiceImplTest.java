@@ -16,6 +16,7 @@ import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.SessaoService;
+import br.com.nord_tool_backend.service.ModeloEmailService.Modelo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -232,7 +233,7 @@ class AcessoServiceImplTest {
         verify(repository).decidirCadastro(40L, "APROVADO", true);
         verify(repository).adicionarFases(40L, Arrays.asList(7L, 8L));
         verify(sessao).invalidar(40L);
-        verify(email).enfileirar(eq("novo@obra.com"), eq("CADASTRO_APROVADO"), any(), any());
+        verify(email).enfileirar(eq("novo@obra.com"), eq(Modelo.CADASTRO_APROVADO), any());
     }
 
     @Test
@@ -246,7 +247,7 @@ class AcessoServiceImplTest {
         service.decidirCadastro(41L, f);
         verify(repository).decidirCadastro(41L, "RECUSADO", false);
         verify(repository, never()).adicionarFases(anyLong(), any());
-        verify(email, never()).enfileirar(any(), any(), any(), any());
+        verify(email, never()).enfileirar(any(), any(), any());
     }
 
     @Test
@@ -350,7 +351,7 @@ class AcessoServiceImplTest {
     @Test
     void resetDeSenhaGeraProvisoriaGuardaSoOHashEDerrubaAsSessoes() {
         when(email.configurado()).thenReturn(true);
-        when(email.enviar(eq("ana@obra.com"), any(), any())).thenReturn(true);
+        when(email.enviar(eq("ana@obra.com"), eq(Modelo.SENHA_REDEFINIDA), any())).thenReturn(true);
 
         br.com.nord_tool_backend.dto.SenhaProvisoriaDto r = service.resetarSenha(20L);
 
