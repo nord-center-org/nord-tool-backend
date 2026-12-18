@@ -86,9 +86,13 @@ jobs:
           java-version: '11'
           cache: maven
 
-      # Bloqueante: qualquer apontamento do PMD ou do SpotBugs (prioridade alta) para o pipeline.
+      # Bloqueante: PMD com prioridade 1 a 4 (config/pmd/regras.xml; as métricas de design, em 5, só aparecem no
+      # relatório) e SpotBugs de prioridade alta.
       - name: PMD e SpotBugs
         run: mvn -B compile pmd:check spotbugs:check
+
+      - name: Testes das regras do PMD
+        run: bash scripts/pmd-regras.test.sh
 
   segredos:
     name: Secret Scanning

@@ -238,6 +238,12 @@
                 <configuration>
                     <targetJdk>11</targetJdk>
                     <printFailingErrors>true</printFailingErrors>
+                    <failurePriority>4</failurePriority>
+                    <!-- Padrão do plugin + regras próprias (SPEC-01 E10). Prioridade 5 só entra no relatório. -->
+                    <rulesets>
+                        <ruleset>/rulesets/java/maven-pmd-plugin-default.xml</ruleset>
+                        <ruleset>config/pmd/regras.xml</ruleset>
+                    </rulesets>
                 </configuration>
             </plugin>
             <plugin>
