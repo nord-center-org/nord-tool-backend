@@ -52,7 +52,7 @@ abstract class ProviderHttp implements RedeSocialProvider {
             return ler(r.getBody());
         } catch (RestClientResponseException e) {
             // Sem a causa: a mensagem da biblioteca HTTP pode trazer a URL, e algumas redes põem o token nela.
-            throw new FalhaRedeException(rede().getNome() + " recusou: " + motivo(e.getResponseBodyAsString(), e.getRawStatusCode()));
+            throw new FalhaRedeException(rede().getNome() + " recusou: " + motivo(e.getResponseBodyAsString(), e.getStatusCode().value()));
         } catch (RestClientException e) {
             throw new FalhaRedeException(rede().getNome() + " não respondeu. Tente de novo em instantes.");
         }

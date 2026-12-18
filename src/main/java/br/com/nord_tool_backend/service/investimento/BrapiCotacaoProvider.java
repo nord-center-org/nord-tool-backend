@@ -36,8 +36,8 @@ public class BrapiCotacaoProvider implements CotacaoProvider {
                                 @Value("${nord-tool.cotacao.url:https://brapi.dev/api}") String url,
                                 @Value("${nord-tool.cotacao.token:}") String token,
                                 @Value("${nord-tool.cotacao.timeout-seconds:5}") long timeoutSegundos) {
-        this(builder.setConnectTimeout(Duration.ofSeconds(timeoutSegundos))
-                .setReadTimeout(Duration.ofSeconds(timeoutSegundos)).build(), url, token);
+        this(builder.connectTimeout(Duration.ofSeconds(timeoutSegundos))
+                .readTimeout(Duration.ofSeconds(timeoutSegundos)).build(), url, token);
     }
 
     /** Construtor com o cliente HTTP já montado (testes do CotacaoServiceImpl usam um servidor simulado). */

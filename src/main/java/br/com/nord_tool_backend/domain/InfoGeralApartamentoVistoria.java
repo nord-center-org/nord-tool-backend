@@ -5,6 +5,7 @@ import lombok.Data;
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDate;
 
@@ -13,6 +14,7 @@ import java.time.LocalDate;
 @AllArgsConstructor
 @NoArgsConstructor
 public class InfoGeralApartamentoVistoria implements Serializable {
+    @Serial
     private static final long serialVersionUID = -3517856672105506441L;
 
     private String nmStatusVistoria;

@@ -137,7 +137,7 @@ public class LugiaOrquestracaoServiceImpl implements LugiaOrquestracaoService {
             if (!p.isAprovado() || p.isCancelado()) continue;
             Optional<Etapa> achou = p.getEtapas().stream()
                     .filter(e -> provedor.equals(e.getProvedor()) && AGUARDANDO.equals(e.getEstado())).findFirst();
-            if (!achou.isPresent()) continue;
+            if (achou.isEmpty()) continue;
             Etapa e = achou.get();
             String segredo = UUID.randomUUID().toString();
             e.setEstado(EM_EXECUCAO);

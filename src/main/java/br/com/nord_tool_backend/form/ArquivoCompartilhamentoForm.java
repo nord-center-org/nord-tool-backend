@@ -2,9 +2,9 @@ package br.com.nord_tool_backend.form;
 
 import lombok.Data;
 
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotNull;
-import javax.validation.constraints.Positive;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 
 /** Dá (ou muda) o acesso de uma pessoa, equipe ou obra. */
 @Data

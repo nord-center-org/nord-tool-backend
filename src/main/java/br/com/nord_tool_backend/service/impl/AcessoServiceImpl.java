@@ -56,7 +56,6 @@ public class AcessoServiceImpl implements AcessoService {
     static final String ALFABETO_PROVISORIA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
     static final int TAMANHO_PROVISORIA = 10;
 
-    @org.springframework.beans.factory.annotation.Autowired
     public AcessoServiceImpl(AcessoRepository repository, AutorizacaoService autorizacao, SessaoService sessao,
                              br.com.nord_tool_backend.service.EmailService email,
                              org.springframework.security.crypto.password.PasswordEncoder passwordEncoder, java.time.Clock clock,

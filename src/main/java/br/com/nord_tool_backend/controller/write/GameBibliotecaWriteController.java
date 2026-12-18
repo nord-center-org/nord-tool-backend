@@ -8,7 +8,7 @@ import br.com.nord_tool_backend.dto.GameCartuchoDto;
 import br.com.nord_tool_backend.form.GameNomeCatalogoForm;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;

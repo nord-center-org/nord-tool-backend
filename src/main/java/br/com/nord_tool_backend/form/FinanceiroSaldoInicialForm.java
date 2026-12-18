@@ -2,7 +2,7 @@ package br.com.nord_tool_backend.form;
 
 import lombok.Data;
 
-import javax.validation.constraints.Digits;
+import jakarta.validation.constraints.Digits;
 import java.math.BigDecimal;
 
 /** Saldo no começo do mês (o primeiro mês, ou uma correção). Vazio volta a usar o saldo final do mês anterior. */

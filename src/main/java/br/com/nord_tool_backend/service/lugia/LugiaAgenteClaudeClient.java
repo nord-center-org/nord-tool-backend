@@ -332,8 +332,8 @@ public class LugiaAgenteClaudeClient implements LugiaAgenteClient {
         log.warn("Agente da Lugia falhou: {}", e.getMessage());
         if (e instanceof RateLimitException) return new LugiaFalhaException("Limite de uso do agente atingido; tente em instantes.", e);
         if (e instanceof UnauthorizedException) return new LugiaFalhaException("Chave da Anthropic inválida no servidor.", e);
-        if (e instanceof AnthropicServiceException) {
-            return new LugiaFalhaException("O agente não pôde atender (" + ((AnthropicServiceException) e).statusCode() + ").", e);
+        if (e instanceof AnthropicServiceException exception) {
+            return new LugiaFalhaException("O agente não pôde atender (" + exception.statusCode() + ").", e);
         }
         if (e instanceof AnthropicIoException) return new LugiaFalhaException("Não foi possível falar com o agente agora.", e);
         return new LugiaFalhaException("Falha inesperada no agente.", e);

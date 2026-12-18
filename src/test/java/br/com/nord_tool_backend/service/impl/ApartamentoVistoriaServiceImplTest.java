@@ -207,7 +207,6 @@ public class ApartamentoVistoriaServiceImplTest {
 
     @Test
     void deveDeletarApartamentoVistoria(){
-        doNothing().when(apartamentoVistoriaRepository).deletarApartamentoVistoria(anyLong());
         apartamentoVistoriaService.deletarApartamentoVistoria(1L);
         verify(termoReprovaService, times(1)).apagarPorApartamento(anyLong());
         verify(apartamentoVistoriaRepository, times(1)).deletarApartamentoVistoria(anyLong());
@@ -233,7 +232,6 @@ public class ApartamentoVistoriaServiceImplTest {
         // Arrange
         // .xlsx é um ZIP: começa com a assinatura PK\3\4
         MockMultipartFile planilhaFile = new MockMultipartFile("arquivo", "arquivo.xlsx", MediaType.MULTIPART_FORM_DATA_VALUE, new byte[]{'P', 'K', 3, 4, 20, 0});
-        doNothing().when(xlsxExtractorHandlerApartamento).init(any());
         // Act
         apartamentoVistoriaService.importarPlanilha(planilhaFile);
         // Assert

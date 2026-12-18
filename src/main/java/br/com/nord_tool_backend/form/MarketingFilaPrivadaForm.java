@@ -1,8 +1,8 @@
 package br.com.nord_tool_backend.form;
 
 import lombok.Data;
-import javax.validation.Valid;
-import javax.validation.constraints.NotNull;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 
 /** O mesmo upload do compositor pode ser agendado uma única vez para a conta escolhida. */
