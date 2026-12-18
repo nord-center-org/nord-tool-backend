@@ -76,7 +76,7 @@ class ExportacaoDadosServiceImplTest {
 
     @Test
     void modulosListaOsQuePodemSerBaixadosSozinhos() {
-        assertEquals(List.of("conta", "financeiro", "caixinha", "casamento", "treino", "estudos", "atendimento", "lugia", "games"), service.modulos());
+        assertEquals(List.of("conta", "financeiro", "caixinha", "casamento", "treino", "estudos", "atendimento", "lugia", "musica", "games"), service.modulos());
     }
 
     @Test
@@ -120,6 +120,45 @@ class ExportacaoDadosServiceImplTest {
     }
 
     @Test
+    void arquivosDoModuloEntramNaPastaArquivosComConteudoENomeSeguro() throws IOException {
+        when(repository.listarArquivos("EXA.CAIXINHA.COMPROVANTES", 7L))
+                .thenReturn(List.of(new ExportacaoDadosRepository.Arquivo("31", "../nota fiscal.pdf")));
+        when(repository.listarArquivos("EXA.MUSICA.GRAVACOES", 7L))
+                .thenReturn(List.of(new ExportacaoDadosRepository.Arquivo("g-1", "ensaio.webm")));
+        doAnswer(inv -> {
+            ((java.io.OutputStream) inv.getArgument(3)).write("PDF".getBytes(StandardCharsets.UTF_8));
+            return null;
+        }).when(repository).copiarConteudo(eq("EXC.ARQUIVO"), eq(7L), eq("31"), any());
+        doAnswer(inv -> {
+            java.io.OutputStream o = inv.getArgument(3);
+            o.write("PARTE1".getBytes(StandardCharsets.UTF_8));
+            o.write("PARTE2".getBytes(StandardCharsets.UTF_8));
+            return null;
+        }).when(repository).copiarConteudo(eq("EXC.MUSICA.GRAVACOES"), eq(7L), eq("g-1"), any());
+        ByteArrayOutputStream saida = new ByteArrayOutputStream();
+        service.escrever(service.preparar(null), saida);
+        Map<String, String> zip = abrir(saida.toByteArray());
+        assertEquals("PDF", zip.get("caixinha/arquivos/comprovantes/31-_nota_fiscal.pdf"));
+        assertEquals("PARTE1PARTE2", zip.get("musica/arquivos/gravacoes/g-1-ensaio.webm"));
+    }
+
+    @Test
+    void porModuloSoTrazOsArquivosDoModulo() throws IOException {
+        service.escrever(service.preparar("estudos"), new ByteArrayOutputStream());
+        verify(repository).listarArquivos("EXA.ESTUDOS.PDFS", 7L);
+        verify(repository, never()).listarArquivos(eq("EXA.CAIXINHA.COMPROVANTES"), any());
+    }
+
+    @Test
+    void nomeSeguroTiraCaminhoECortaNomeLongo() {
+        assertEquals("5-arquivo", ExportacaoDadosServiceImpl.nomeSeguro(new ExportacaoDadosRepository.Arquivo("5", null)));
+        assertEquals("5-arquivo", ExportacaoDadosServiceImpl.nomeSeguro(new ExportacaoDadosRepository.Arquivo("5", "...")));
+        assertEquals("a_b-x_y.png", ExportacaoDadosServiceImpl.nomeSeguro(new ExportacaoDadosRepository.Arquivo("a/b", "x/y.png")));
+        String longo = "n".repeat(200) + ".jpg";
+        assertEquals(ExportacaoDadosServiceImpl.MAX_NOME + 2, ExportacaoDadosServiceImpl.nomeSeguro(new ExportacaoDadosRepository.Arquivo("5", longo)).length());
+    }
+
+    @Test
     void moduloDesconhecidoERecusado() {
         assertThrows(EntradaInvalidaException.class, () -> service.preparar("financeiro-de-outro"));
     }
@@ -159,6 +198,13 @@ class ExportacaoDadosServiceImplTest {
             assertFalse(baixo.contains("hash") || baixo.contains("token") || baixo.contains("bin_conteudo")
                     || baixo.contains("select *"), modulo + "." + item);
         }));
+        ExportacaoDadosServiceImpl.ARQUIVOS.forEach((modulo, itens) -> itens.forEach(item -> {
+            String lista = props.getProperty("EXA." + modulo + "." + item);
+            assertTrue(lista != null && lista.contains(":idUsuario"), "EXA." + modulo + "." + item);
+            assertTrue(ExportacaoDadosServiceImpl.MODULOS.containsKey(modulo), modulo);
+        }));
+        assertTrue(props.getProperty("EXC.ARQUIVO") != null);
+        ExportacaoDadosServiceImpl.CONTEUDO_PROPRIO.forEach(c -> assertTrue(props.getProperty("EXC." + c).contains(":idUsuario"), c));
         verify(repository, never()).percorrer(anyString(), any(), any());
     }
 }

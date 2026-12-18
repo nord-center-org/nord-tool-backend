@@ -9,10 +9,15 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.sql.ResultSetMetaData;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -59,6 +64,27 @@ public class ExportacaoDadosRepositoryImpl implements ExportacaoDadosRepository 
         if (v instanceof java.sql.Date d) return d.toLocalDate().toString();
         if (v instanceof java.sql.Time t) return t.toLocalTime().toString();
         return v;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Arquivo> listarArquivos(String chave, Long idUsuario) {
+        String sql = q.get(chave);
+        return executor.executar("Listar arquivos exportados", () -> jdbc.query(sql, new MapSqlParameterSource("idUsuario", idUsuario),
+                (rs, n) -> new Arquivo(rs.getString("id"), rs.getString("nome"))));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void copiarConteudo(String chave, Long idUsuario, String id, OutputStream saida) {
+        String sql = q.get(chave);
+        executor.executar("Exportar arquivo", () -> jdbc.query(sql, new MapSqlParameterSource("idUsuario", idUsuario).addValue("id", id), rs -> {
+            try (InputStream in = rs.getBinaryStream("conteudo")) {
+                if (in != null) in.transferTo(saida);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }));
     }
 
     @Override
