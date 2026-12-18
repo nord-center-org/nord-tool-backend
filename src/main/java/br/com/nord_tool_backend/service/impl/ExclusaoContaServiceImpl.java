@@ -14,7 +14,10 @@ import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.EmailService;
 import br.com.nord_tool_backend.service.ExclusaoContaService;
 import br.com.nord_tool_backend.service.LimiteTentativasService;
+import br.com.nord_tool_backend.service.SessaoService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,12 +26,14 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * SPEC-20 E05. O pedido fica em aberto por {@link #DIAS_ARREPENDIMENTO} dias (P4); nesse prazo a pessoa cancela. A
  * exclusão é só do perfil pessoal: nada aqui mexe na empresa (P5). A última pessoa administradora não pode pedir
  * (regra global de Acessos enquanto a SPEC-21 não separar as contas por empresa).
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ExclusaoContaServiceImpl implements ExclusaoContaService {
@@ -46,6 +51,7 @@ public class ExclusaoContaServiceImpl implements ExclusaoContaService {
     private final PasswordEncoder passwordEncoder;
     private final LimiteTentativasService limite;
     private final EmailService email;
+    private final SessaoService sessoes;
     private final Clock clock;
 
     @Override
@@ -92,6 +98,44 @@ public class ExclusaoContaServiceImpl implements ExclusaoContaService {
         usuarios.buscarPorId(id).ifPresent(u -> email.enviar(u.getNmEmail(), "NordTool — exclusão da conta cancelada",
                 "Olá, " + u.getNmNome() + ".\n\nO pedido de exclusão da sua conta no NordTool foi cancelado. Nada foi apagado."));
         return dto(null);
+    }
+
+    /**
+     * Sem transação aqui: cada pedido roda na sua, dentro do repositório, e a falha de uma pessoa não impede as outras
+     * (o pedido continua em aberto e volta na rodada seguinte). Sem usuário logado: é rotina do sistema.
+     */
+    @Override
+    @Scheduled(cron = "${nord-tool.exclusao.cron:0 17 3 * * *}", zone = "America/Sao_Paulo")
+    public int executarVencidos() {
+        int executados = 0;
+        for (SolicitacaoExclusaoRepository.Vencida v : repository.vencidas(LocalDateTime.now(clock))) {
+            try {
+                if (executar(v)) executados++;
+            } catch (RuntimeException e) {
+                log.error("Exclusão de conta: pedido {} não executado, tenta de novo na próxima rodada: {}", v.id(), e.getMessage());
+            }
+        }
+        return executados;
+    }
+
+    private boolean executar(SolicitacaoExclusaoRepository.Vencida v) {
+        Set<Long> admins = acessos.administradoresAtivos();
+        if (admins.contains(v.idUsuario()) && admins.size() == 1) {
+            log.warn("Exclusão de conta: pedido {} aguardando, a pessoa virou a única administradora", v.id());
+            return false;
+        }
+        Usuario usuario = usuarios.buscarPorId(v.idUsuario()).orElse(null);
+        int arquivos = repository.executar(v.id(), v.idUsuario(), passwordEncoder.encode(UUID.randomUUID().toString()),
+                LocalDateTime.now(clock));
+        if (arquivos < 0) return false;
+        sessoes.invalidar(v.idUsuario());
+        log.info("Exclusão de conta: pedido {} executado ({} arquivos apagados)", v.id(), arquivos);
+        if (usuario != null) {
+            email.enviar(usuario.getNmEmail(), "NordTool — conta excluída", "Olá.\n\nComo você pediu, os seus dados pessoais "
+                    + "foram apagados do NordTool. Os registros feitos para a empresa ficaram sem o seu nome, e os registros de "
+                    + "acesso ficam guardados só pelo prazo da lei.");
+        }
+        return true;
     }
 
     private static ExclusaoContaDto dto(SolicitacaoExclusaoRepository.Solicitacao s) {
