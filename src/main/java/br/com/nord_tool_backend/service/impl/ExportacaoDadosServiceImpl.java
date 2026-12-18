@@ -46,7 +46,8 @@ public class ExportacaoDadosServiceImpl implements ExportacaoDadosService {
             "CAIXINHA", List.of("COMPROVANTES"),
             "ATENDIMENTO", List.of("IMAGENS"),
             "ESTUDOS", List.of("IMAGENS", "PDFS", "FUNDOS_PAGINA"),
-            "MUSICA", List.of("ARQUIVOS", "GRAVACOES"));
+            "MUSICA", List.of("ARQUIVOS", "GRAVACOES"),
+            "MARKETING", List.of("CAPTURAS", "VIDEOS"));
     /** Itens cujo conteúdo não está em arquivo_armazenado e têm a própria query EXC.<MODULO>.<ITEM>. */
     static final List<String> CONTEUDO_PROPRIO = List.of("MUSICA.GRAVACOES");
     static final int MAX_NOME = 80;
@@ -68,6 +69,13 @@ public class ExportacaoDadosServiceImpl implements ExportacaoDadosService {
         m.put("ATENDIMENTO", List.of("CHAMADOS", "MENSAGENS"));
         m.put("LUGIA", List.of("CONVERSAS", "MENSAGENS"));
         m.put("MUSICA", List.of("MUSICAS", "PROJETOS", "CIFRAS_ENVIADAS", "CIFRAS_RECEBIDAS", "GRAVACOES"));
+        m.put("ACESSOS", List.of("ATIVIDADE", "MUDANCAS_PERMISSAO", "APARELHOS", "INTEGRACOES", "CADASTRO_LEGADO"));
+        m.put("NOTIFICACOES", List.of("CAIXA", "ENVIADAS", "APARELHOS_PUSH"));
+        m.put("COMPARTILHAMENTOS", List.of("FEITOS", "RECEBIDOS", "CRONOGRAMAS_RECEBIDOS", "RELATORIOS_RECEBIDOS"));
+        m.put("OBRAS", List.of("AGENDA", "CUBICAGENS", "DIARIOS_CRIADOS", "RELATORIOS_CRIADOS", "MAPEAMENTOS_CRIADOS",
+                "PENDENCIAS_CRIADAS"));
+        m.put("MARKETING", List.of("CONTAS", "PUBLICACOES", "CAPTURAS", "PROJETOS_VIDEO", "RENDERIZACOES"));
+        m.put("EQUIPE", List.of("INTEGRANTE", "EVENTOS"));
         m.put("GAMES", List.of("PARTIDAS", "CONQUISTAS", "COPAS", "CARREIRA", "FAVORITOS", "PONTOS_DAVI_JOB"));
         return m;
     }

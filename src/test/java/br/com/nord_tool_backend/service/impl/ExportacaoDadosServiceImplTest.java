@@ -76,7 +76,8 @@ class ExportacaoDadosServiceImplTest {
 
     @Test
     void modulosListaOsQuePodemSerBaixadosSozinhos() {
-        assertEquals(List.of("conta", "financeiro", "caixinha", "casamento", "treino", "estudos", "atendimento", "lugia", "musica", "games"), service.modulos());
+        assertEquals(List.of("conta", "financeiro", "caixinha", "casamento", "treino", "estudos", "atendimento", "lugia", "musica", "acessos", "notificacoes", "compartilhamentos", "obras",
+                "marketing", "equipe", "games"), service.modulos());
     }
 
     @Test
@@ -194,7 +195,8 @@ class ExportacaoDadosServiceImplTest {
         ExportacaoDadosServiceImpl.MODULOS.forEach((modulo, itens) -> itens.forEach(item -> {
             String sql = props.getProperty("EXP." + modulo + "." + item);
             assertTrue(sql != null && sql.contains(":idUsuario"), modulo + "." + item);
-            String baixo = sql.toLowerCase(java.util.Locale.ROOT);
+            // O nome da tabela integracao_token não é coluna: as colunas lidas dela são nomeadas e não incluem o hash.
+            String baixo = sql.toLowerCase(java.util.Locale.ROOT).replace("from integracao_token", "from integracao");
             assertFalse(baixo.contains("hash") || baixo.contains("token") || baixo.contains("bin_conteudo")
                     || baixo.contains("select *"), modulo + "." + item);
         }));
