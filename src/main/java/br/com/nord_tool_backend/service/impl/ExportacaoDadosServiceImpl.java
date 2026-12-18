@@ -1,0 +1,128 @@
+package br.com.nord_tool_backend.service.impl;
+
+import br.com.nord_tool_backend.dto.ExportacaoPreparadaDto;
+import br.com.nord_tool_backend.exception.EntradaInvalidaException;
+import br.com.nord_tool_backend.exception.LimiteRequisicoesException;
+import br.com.nord_tool_backend.repository.ExportacaoDadosRepository;
+import br.com.nord_tool_backend.service.AutorizacaoService;
+import br.com.nord_tool_backend.service.ExportacaoDadosService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.ObjectMapper;
+
+import java.io.FilterOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/**
+ * SPEC-20 E04. O ZIP é escrito direto na resposta, um JSON por item de cada módulo, sem montar o arquivo na memória
+ * nem no disco: o tamanho dos dados não impede a exportação. As queries ficam em {@code query/exportacao.properties}
+ * ({@code EXP.<MODULO>.<ITEM>}) e todas filtram pelo usuário logado.
+ */
+@Service
+@RequiredArgsConstructor
+public class ExportacaoDadosServiceImpl implements ExportacaoDadosService {
+
+    static final int HORAS_LIMITE = 24;
+    static final String CD_LIMITE = "EXPORTACAO_LIMITE";
+    static final DateTimeFormatter DATA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm");
+    /** Módulo → itens, na ordem em que entram no ZIP. Cada item tem a query EXP.<MODULO>.<ITEM>. */
+    static final Map<String, List<String>> MODULOS = catalogo();
+
+    private final ExportacaoDadosRepository repository;
+    private final AutorizacaoService autorizacao;
+    private final ObjectMapper mapper;
+    private final Clock clock;
+
+    private static Map<String, List<String>> catalogo() {
+        Map<String, List<String>> m = new LinkedHashMap<>();
+        m.put("CONTA", List.of("USUARIO", "ACEITES", "AVATAR", "MENU_FAVORITO", "NOTIFICACAO_PREFERENCIA"));
+        return m;
+    }
+
+    @Override
+    public List<String> modulos() {
+        return MODULOS.keySet().stream().map(m -> m.toLowerCase(Locale.ROOT)).toList();
+    }
+
+    @Override
+    public ExportacaoPreparadaDto preparar(String modulo) {
+        Long idUsuario = autorizacao.exigirAutenticado().getId();
+        String hoje = LocalDateTime.now(clock).toLocalDate().toString();
+        if (modulo == null || modulo.isBlank()) {
+            repository.ultimaConclusao(idUsuario)
+                    .map(ultima -> ultima.plusHours(HORAS_LIMITE))
+                    .filter(liberada -> liberada.isAfter(LocalDateTime.now(clock)))
+                    .ifPresent(liberada -> {
+                        throw new LimiteRequisicoesException(CD_LIMITE, "Você já exportou todos os seus dados nas últimas "
+                                + HORAS_LIMITE + " horas. A próxima exportação completa fica liberada em "
+                                + liberada.format(DATA_HORA) + ". Enquanto isso, baixe um módulo por vez.");
+                    });
+            return new ExportacaoPreparadaDto(idUsuario, null, "nordtool-meus-dados-" + hoje + ".zip");
+        }
+        String m = modulo.trim().toUpperCase(Locale.ROOT);
+        if (!MODULOS.containsKey(m)) throw new EntradaInvalidaException("Módulo inválido");
+        return new ExportacaoPreparadaDto(idUsuario, m, "nordtool-meus-dados-" + m.toLowerCase(Locale.ROOT) + "-" + hoje + ".zip");
+    }
+
+    @Override
+    public void escrever(ExportacaoPreparadaDto exportacao, OutputStream saida) throws IOException {
+        ZipOutputStream zip = new ZipOutputStream(saida, StandardCharsets.UTF_8);
+        zip.putNextEntry(new ZipEntry("leia-me.txt"));
+        zip.write(leiaMe(exportacao).getBytes(StandardCharsets.UTF_8));
+        zip.closeEntry();
+        for (Map.Entry<String, List<String>> modulo : MODULOS.entrySet()) {
+            if (!exportacao.completa() && !modulo.getKey().equals(exportacao.modulo())) continue;
+            for (String item : modulo.getValue()) {
+                zip.putNextEntry(new ZipEntry(modulo.getKey().toLowerCase(Locale.ROOT) + "/" + item.toLowerCase(Locale.ROOT) + ".json"));
+                escreverItem("EXP." + modulo.getKey() + "." + item, exportacao.idUsuario(), zip);
+                zip.closeEntry();
+            }
+        }
+        zip.finish();
+        zip.flush();
+        // Só depois do último byte: um download que caiu no meio não conta para o limite.
+        if (exportacao.completa()) repository.registrarConclusao(exportacao.idUsuario(), LocalDateTime.now(clock));
+    }
+
+    private void escreverItem(String chave, Long idUsuario, OutputStream zip) {
+        try (JsonGenerator json = mapper.createGenerator(naoFechar(zip))) {
+            json.writeStartArray();
+            repository.percorrer(chave, idUsuario, json::writePOJO);
+            json.writeEndArray();
+        }
+    }
+
+    private String leiaMe(ExportacaoPreparadaDto exportacao) {
+        return "Exportação dos seus dados no NordTool, gerada em " + LocalDateTime.now(clock).format(DATA_HORA) + ".\n"
+                + (exportacao.completa() ? "Contém todos os módulos." : "Contém só o módulo " + exportacao.modulo().toLowerCase(Locale.ROOT) + ".")
+                + "\nCada pasta é um módulo e cada arquivo .json é uma lista com os seus registros.\n"
+                + "Senhas, códigos de acesso e chaves de integração não são exportados.\n";
+    }
+
+    /** O gerador JSON fecha a saída ao terminar; aqui fechar só esvazia o buffer e o ZIP continua aberto. */
+    private static OutputStream naoFechar(OutputStream saida) {
+        return new FilterOutputStream(saida) {
+            @Override
+            public void write(byte[] b, int off, int len) throws IOException {
+                out.write(b, off, len);
+            }
+
+            @Override
+            public void close() throws IOException {
+                flush();
+            }
+        };
+    }
+}
