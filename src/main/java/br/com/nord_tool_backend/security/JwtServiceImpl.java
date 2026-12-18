@@ -5,8 +5,7 @@ import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.JwsHeader;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
-import io.jsonwebtoken.SigningKeyResolverAdapter;
+import io.jsonwebtoken.LocatorAdapter;
 import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.security.SignatureException;
 import lombok.extern.slf4j.Slf4j;
@@ -133,20 +132,20 @@ public class JwtServiceImpl implements JwtService {
                 .map(e -> e.getKey().name() + ":" + e.getValue().name())
                 .collect(Collectors.toList());
         String token = Jwts.builder()
-                .setHeaderParam("kid", kidAtivo)
-                .setHeaderParam("typ", TIPO)
-                .setIssuer(EMISSOR)
-                .setAudience(PUBLICO)
-                .setSubject(String.valueOf(usuario.getId()))
-                .setId(UUID.randomUUID().toString())
+                .header().keyId(kidAtivo).type(TIPO).and()
+                .issuer(EMISSOR)
+                .audience().add(PUBLICO).and()
+                .subject(String.valueOf(usuario.getId()))
+                .id(UUID.randomUUID().toString())
                 .claim("email", usuario.getEmail())
                 .claim("perfil", usuario.getPerfil())
                 .claim("permissoes", permissoes)
                 .claim("sv", usuario.getVersaoSessao())
                 .claim("auth_time", usuario.getInicioSessao().getEpochSecond())
-                .setIssuedAt(Date.from(agora))
-                .setExpiration(Date.from(expira))
-                .signWith(chaves.get(kidAtivo), SignatureAlgorithm.HS256)
+                .issuedAt(Date.from(agora))
+                .expiration(Date.from(expira))
+                // HS256 explícito: signWith(chave) escolheria o algoritmo pelo tamanho da chave (HS512 com 64 bytes).
+                .signWith(chaves.get(kidAtivo), Jwts.SIG.HS256)
                 .compact();
         return new TokenEmitido(token, expira);
     }
@@ -154,10 +153,10 @@ public class JwtServiceImpl implements JwtService {
     @Override
     public Optional<UsuarioAutenticado> validar(String token) {
         try {
-            Jws<Claims> jws = Jwts.parserBuilder()
-                    .setSigningKeyResolver(new SigningKeyResolverAdapter() {
+            Jws<Claims> jws = Jwts.parser()
+                    .keyLocator(new LocatorAdapter<Key>() {
                         @Override
-                        public Key resolveSigningKey(JwsHeader header, Claims claims) {
+                        protected Key locate(JwsHeader header) {
                             SecretKey chave = header.getKeyId() == null ? null : chaves.get(header.getKeyId());
                             if (chave == null) throw new SignatureException("kid desconhecido");
                             return chave;
@@ -166,9 +165,9 @@ public class JwtServiceImpl implements JwtService {
                     .requireIssuer(EMISSOR)
                     .requireAudience(PUBLICO)
                     .build()
-                    .parseClaimsJws(token);
+                    .parseSignedClaims(token);
             if (!TIPO.equals(jws.getHeader().getType())) return Optional.empty();
-            Claims claims = jws.getBody();
+            Claims claims = jws.getPayload();
             Number inicio = claims.get("auth_time", Number.class);
             Number versao = claims.get("sv", Number.class);
             if (inicio == null || versao == null || claims.getSubject() == null) return Optional.empty();
