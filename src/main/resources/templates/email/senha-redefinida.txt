@@ -1,0 +1,12 @@
+Olá, [(${nome})].
+
+A administração redefiniu a sua senha do NordTool.
+
+Senha provisória: [(${senhaProvisoria})]
+Ela vale por [(${horas})] horas.
+
+Entre com o seu e-mail e essa senha provisória: na mesma hora você cria a sua senha nova. [(${appUrl})]
+
+Você recebeu este e-mail porque a administração do NordTool redefiniu a sua senha. Se não reconhece o pedido, fale com quem administra a sua conta.
+
+[# th:insert="~{rodape}" /]

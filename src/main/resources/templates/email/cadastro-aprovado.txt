@@ -1,0 +1,7 @@
+Olá, [(${nome})].
+
+Seu cadastro no NordTool foi aprovado. Já pode entrar com o seu e-mail e senha: [(${appUrl})]
+
+Você recebeu este e-mail porque pediu cadastro no NordTool e ele foi aprovado.
+
+[# th:insert="~{rodape}" /]

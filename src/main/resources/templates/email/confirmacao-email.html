@@ -1,0 +1,12 @@
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{base :: layout(~{::#conteudo}, ~{::#motivo})}">
+<body>
+<div id="conteudo">
+      <p style="margin:0 0 16px 0;">Olá, <span th:text="${nome}">nome</span>.</p>
+      <p style="margin:0 0 16px 0;">Sua conta no NordTool foi criada. Confirme que este e-mail é seu:</p>
+      <p style="margin:24px 0;"><a th:href="${link}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px;">Confirmar e-mail</a></p>
+      <p style="margin:0 0 16px 0;font-size:14px;color:#475569;">Se o botão não abrir, copie este endereço no navegador:<br><a th:href="${link}" th:text="${link}" style="color:#2563eb;word-break:break-all;">link</a></p>
+      <p style="margin:0;">O link vale <span th:text="${dias}">7</span> dias e só pode ser usado uma vez. Sem a confirmação, a conta continua entrando por <span th:text="${diasSemConfirmar}">7</span> dias.</p>
+</div>
+<p id="motivo" style="margin:0 0 8px 0;">Você recebeu este e-mail porque uma conta do NordTool foi criada com este endereço. Se não foi você, ignore: sem a confirmação, ninguém usa o seu e-mail.</p>
+</body>
+</html>

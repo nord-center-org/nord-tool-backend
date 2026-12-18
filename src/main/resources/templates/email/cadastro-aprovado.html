@@ -1,0 +1,10 @@
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{base :: layout(~{::#conteudo}, ~{::#motivo})}">
+<body>
+<div id="conteudo">
+      <p style="margin:0 0 16px 0;">Olá, <span th:text="${nome}">nome</span>.</p>
+      <p style="margin:0 0 24px 0;">Seu cadastro no NordTool foi aprovado. Já pode entrar com o seu e-mail e senha.</p>
+      <p style="margin:0;"><a th:href="${appUrl}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px;">Entrar no NordTool</a></p>
+</div>
+<p id="motivo" style="margin:0 0 8px 0;">Você recebeu este e-mail porque pediu cadastro no NordTool e ele foi aprovado.</p>
+</body>
+</html>

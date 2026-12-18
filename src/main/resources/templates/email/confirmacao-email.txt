@@ -1,0 +1,11 @@
+Olá, [(${nome})].
+
+Sua conta no NordTool foi criada. Para confirmar que este e-mail é seu, abra o link abaixo (vale [(${dias})] dias e só pode ser usado uma vez):
+
+[(${link})]
+
+Sem a confirmação, a conta continua entrando por [(${diasSemConfirmar})] dias.
+
+Você recebeu este e-mail porque uma conta do NordTool foi criada com este endereço. Se não foi você, ignore: sem a confirmação, ninguém usa o seu e-mail.
+
+[# th:insert="~{rodape}" /]

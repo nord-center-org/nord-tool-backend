@@ -1,0 +1,9 @@
+Olá, [(${nome})].
+
+Para criar uma nova senha no NordTool, abra o link abaixo (vale [(${minutos})] minutos e só pode ser usado uma vez; um novo pedido cancela este link):
+
+[(${link})]
+
+Você recebeu este e-mail porque alguém pediu uma nova senha para esta conta. Se não foi você, ignore: a sua senha continua a mesma.
+
+[# th:insert="~{rodape}" /]
