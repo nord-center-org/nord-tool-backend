@@ -117,6 +117,9 @@ nord-tool:
       redirect-url: ${NORD_GITHUB_OAUTH_REDIRECT_URL:}
       return-url: ${NORD_GITHUB_OAUTH_RETURN_URL:}
       login: ${NORD_GITHUB_OAUTH_LOGIN:}
+  # SPEC-38: quem envia os e-mails. SMTP (spring.mail acima) é o padrão; o provedor por API vem na E04.
+  email:
+    provedor: ${NORD_EMAIL_PROVEDOR:SMTP}
   mail:
     # Remetente exibido; padrão = NORD_MAIL_USERNAME.
     from: ${NORD_MAIL_FROM:${NORD_MAIL_USERNAME:}}
