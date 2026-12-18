@@ -1,0 +1,12 @@
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{base :: layout(~{::#conteudo}, ~{::#motivo})}">
+<body>
+<div id="conteudo">
+      <p style="margin:0 0 16px 0;">Olá, <span th:text="${nome}">nome</span>.</p>
+      <p style="margin:0 0 16px 0;">Para criar uma nova senha no NordTool, use o botão abaixo:</p>
+      <p style="margin:24px 0;"><a th:href="${link}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px;">Criar nova senha</a></p>
+      <p style="margin:0 0 16px 0;font-size:14px;color:#475569;">Se o botão não abrir, copie este endereço no navegador:<br><a th:href="${link}" th:text="${link}" style="color:#2563eb;word-break:break-all;">link</a></p>
+      <p style="margin:0;">O link vale <span th:text="${minutos}">30</span> minutos e só pode ser usado uma vez. Um novo pedido cancela este link.</p>
+</div>
+<p id="motivo" style="margin:0 0 8px 0;">Você recebeu este e-mail porque alguém pediu uma nova senha para esta conta. Se não foi você, ignore: a sua senha continua a mesma.</p>
+</body>
+</html>

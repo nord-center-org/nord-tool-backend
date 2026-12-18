@@ -1,0 +1,2 @@
+--
+Este e-mail é automático e não recebe respostas. Para falar com a equipe, use o Atendimento dentro do NordTool: [(${appUrl})]

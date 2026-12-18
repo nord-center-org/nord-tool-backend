@@ -1,0 +1,9 @@
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{base :: layout(~{::#conteudo}, ~{::#motivo})}">
+<body>
+<div id="conteudo">
+      <p style="margin:0 0 16px 0;">Alguém tentou criar uma conta no NordTool com este e-mail, que já está cadastrado.</p>
+      <p style="margin:0;">Se foi você e esqueceu a senha, use <strong>Esqueci a senha</strong> na tela de entrada do <a th:href="${appUrl}" style="color:#2563eb;">NordTool</a>.</p>
+</div>
+<p id="motivo" style="margin:0 0 8px 0;">Você recebeu este e-mail porque houve uma tentativa de cadastro com o seu endereço. Se não foi você, ignore: nada mudou na sua conta.</p>
+</body>
+</html>

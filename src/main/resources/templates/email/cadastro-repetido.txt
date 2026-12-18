@@ -1,0 +1,6 @@
+Alguém tentou criar uma conta no NordTool com este e-mail, que já está cadastrado.
+Se foi você e esqueceu a senha, use "Esqueci a senha" na tela de entrada: [(${appUrl})]
+
+Você recebeu este e-mail porque houve uma tentativa de cadastro com o seu endereço. Se não foi você, ignore: nada mudou na sua conta.
+
+[# th:insert="~{rodape}" /]

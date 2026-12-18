@@ -1,0 +1,11 @@
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{base :: layout(~{::#conteudo}, ~{::#motivo})}">
+<body>
+<div id="conteudo">
+      <p style="margin:0 0 16px 0;">Olá, <span th:text="${nome}">nome</span>.</p>
+      <p style="margin:0 0 16px 0;">Recebemos o pedido para excluir a sua conta no NordTool.</p>
+      <p style="margin:0 0 16px 0;">Até <strong th:text="${ate}">data</strong> você pode cancelar em Configurações, Meus dados. Depois disso, os seus dados pessoais serão apagados.</p>
+      <p style="margin:0;">Se não foi você, entre no <a th:href="${appUrl}" style="color:#2563eb;">NordTool</a>, cancele o pedido e troque a sua senha.</p>
+</div>
+<p id="motivo" style="margin:0 0 8px 0;">Você recebeu este e-mail porque a exclusão desta conta foi pedida.</p>
+</body>
+</html>

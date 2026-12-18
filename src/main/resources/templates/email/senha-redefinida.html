@@ -1,0 +1,11 @@
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{base :: layout(~{::#conteudo}, ~{::#motivo})}">
+<body>
+<div id="conteudo">
+      <p style="margin:0 0 16px 0;">Olá, <span th:text="${nome}">nome</span>.</p>
+      <p style="margin:0 0 16px 0;">A administração redefiniu a sua senha do NordTool. Sua senha provisória é:</p>
+      <p style="margin:0 0 16px 0;font-size:20px;font-weight:bold;letter-spacing:1px;" th:text="${senhaProvisoria}">senha</p>
+      <p style="margin:0;">Ela vale por <span th:text="${horas}">24</span> horas. Entre no <a th:href="${appUrl}" style="color:#2563eb;">NordTool</a> com o seu e-mail e essa senha: na mesma hora você cria a sua senha nova.</p>
+</div>
+<p id="motivo" style="margin:0 0 8px 0;">Você recebeu este e-mail porque a administração do NordTool redefiniu a sua senha. Se não reconhece o pedido, fale com quem administra a sua conta.</p>
+</body>
+</html>

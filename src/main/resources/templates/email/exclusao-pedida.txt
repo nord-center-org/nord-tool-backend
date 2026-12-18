@@ -1,0 +1,9 @@
+Olá, [(${nome})].
+
+Recebemos o pedido para excluir a sua conta no NordTool. Até [(${ate})] você pode cancelar em Configurações, Meus dados. Depois disso, os seus dados pessoais serão apagados.
+
+Se não foi você, entre no NordTool, cancele o pedido e troque a sua senha: [(${appUrl})]
+
+Você recebeu este e-mail porque a exclusão desta conta foi pedida.
+
+[# th:insert="~{rodape}" /]

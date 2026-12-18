@@ -1,0 +1,7 @@
+Olá.
+
+Como você pediu, os seus dados pessoais foram apagados do NordTool. Os registros feitos para a empresa ficaram sem o seu nome, e os registros de acesso ficam guardados só pelo prazo da lei.
+
+Você recebeu este e-mail porque pediu a exclusão da sua conta no NordTool. Este é o último aviso enviado para este endereço.
+
+[# th:insert="~{rodape}" /]
