@@ -18,7 +18,7 @@
     </parent>
 
     <properties>
-        <java.version>11</java.version>
+        <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- O SDK da Anthropic (Lugia) exige Kotlin 1.9 e OkHttp 4.12; o Spring Boot 2.7 gerencia versões mais antigas. -->
         <kotlin.version>1.9.25</kotlin.version>
@@ -236,7 +236,7 @@
                 <artifactId>maven-pmd-plugin</artifactId>
                 <version>3.28.0</version>
                 <configuration>
-                    <targetJdk>11</targetJdk>
+                    <targetJdk>21</targetJdk>
                     <printFailingErrors>true</printFailingErrors>
                     <failurePriority>4</failurePriority>
                     <!-- Padrão do plugin + regras próprias (SPEC-01 E10). Prioridade 5 só entra no relatório. -->

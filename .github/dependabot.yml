@@ -27,9 +27,9 @@ updates:
     schedule:
       interval: weekly
     ignore:
-      # Imagens presas ao Java 11 (AGENTS.md): só atualização de digest da mesma tag.
+      # Imagens no Java 21, o LTS da SPEC-03: o Dependabot atualiza o digest da mesma tag, não o major do JDK.
       - dependency-name: "eclipse-temurin"
         update-types: ["version-update:semver-major"]
-      # A tag do maven carrega o JDK no sufixo (ex.: -eclipse-temurin-26), que o Dependabot não trata como major.
+      # A tag do maven carrega o JDK no sufixo (ex.: -eclipse-temurin-25), que o Dependabot não trata como major.
       - dependency-name: "maven"
-        versions: ["> 3.9.9-eclipse-temurin-11"]
+        versions: ["> 3.9.16-eclipse-temurin-21"]

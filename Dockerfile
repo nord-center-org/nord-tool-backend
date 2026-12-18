@@ -1,5 +1,5 @@
 # Imagens base fixadas por digest (atualize com o Dependabot ou conferindo o digest no Docker Hub).
-FROM maven:3.9.9-eclipse-temurin-11@sha256:8d3b35643e52d707b16a3e9b52698be1b75c2b45beb5d0e37d35e881f0a18ced AS build
+FROM maven:3.9.16-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 AS build
 WORKDIR /build
 COPY pom.xml .
 RUN mvn -B -q dependency:go-offline
@@ -8,7 +8,7 @@ COPY src ./src
 # Os testes rodam no CI (pipeline-dev.yml); a imagem só empacota.
 RUN mvn -B -q clean package -DskipTests
 
-FROM eclipse-temurin:11-jre-jammy@sha256:ee9a1cf7847cb4b1f8176f4e96167f89a1148497500b75032575cb43dc69b42d
+FROM eclipse-temurin:21-jre-jammy@sha256:c49679030e6d840bd2ec87f6f0fe4bef44f788db4b80128c2b09f71563aa1a7f
 RUN groupadd --system --gid 10001 nord && useradd --system --uid 10001 --gid nord --no-create-home nord
 WORKDIR /app
 COPY --from=build --chown=nord:nord /build/target/*.jar app.jar

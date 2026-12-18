@@ -45,7 +45,7 @@ jobs:
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'temurin'
-          java-version: '11'
+          java-version: '21'
           cache: maven
 
       - name: Política de testes e convenção de serviços
@@ -83,7 +83,7 @@ jobs:
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'temurin'
-          java-version: '11'
+          java-version: '21'
           cache: maven
 
       # Bloqueante: PMD com prioridade 1 a 4 (config/pmd/regras.xml; as métricas de design, em 5, só aparecem no
