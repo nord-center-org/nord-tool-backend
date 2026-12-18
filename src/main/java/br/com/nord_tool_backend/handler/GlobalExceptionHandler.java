@@ -5,6 +5,8 @@ import br.com.nord_tool_backend.controller.response.NordHttpEnum;
 import br.com.nord_tool_backend.exception.FalhaInternaException;
 import br.com.nord_tool_backend.exception.LimiteRequisicoesException;
 import br.com.nord_tool_backend.exception.NordException;
+import br.com.nord_tool_backend.service.ErroMonitoradoService;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -17,11 +19,13 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import tools.jackson.databind.DatabindException;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import java.util.stream.Collectors;
@@ -30,21 +34,26 @@ import java.util.stream.StreamSupport;
 /**
  * Converte exceções em respostas padronizadas ({@link ApiResponseBody#erro}). A causa técnica (mensagem do
  * banco, do Jackson, de I/O, stack trace) vai somente para o log, com o mesmo {@code idCorrelacao} da resposta;
- * o cliente recebe a mensagem pública e um {@code cdErro} estável.
+ * o cliente recebe a mensagem pública e um {@code cdErro} estável. Os 5xx também vão à captura de erros
+ * (SPEC-06 E03), sem dados pessoais.
  */
 @Slf4j
 @RestControllerAdvice
+@RequiredArgsConstructor
 public class GlobalExceptionHandler {
 
     static final String MSG_CORPO_INVALIDO = "Corpo da requisição inválido";
     static final String CD_ENTRADA_INVALIDA = "ENTRADA_INVALIDA";
     private static final String PACOTE_APLICACAO = "br.com.nord_tool_backend.";
 
+    private final ErroMonitoradoService erros;
+
     @ExceptionHandler(NordException.class)
-    public ResponseEntity<ApiResponseBody<String>> handleNordException(NordException ex) {
+    public ResponseEntity<ApiResponseBody<String>> handleNordException(NordException ex, HttpServletRequest request) {
         NordHttpEnum status = ex.getStatus();
         if (status.getStatus().is5xxServerError()) {
             log.error("{} [{}]", ex.getMessage(), status.getStatus().value(), ex);
+            registrar(ex, status.getStatus().value(), request);
         } else if (ex.getCause() != null) {
             log.warn("{} ({})", ex.getMessage(), status.getStatus().value(), ex.getCause());
         }
@@ -125,9 +134,16 @@ public class GlobalExceptionHandler {
 
     /** Qualquer outra falha: 500 com mensagem genérica; o detalhe fica no log. */
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponseBody<String>> handleInesperada(Exception ex) {
+    public ResponseEntity<ApiResponseBody<String>> handleInesperada(Exception ex, HttpServletRequest request) {
         log.error("Erro não tratado", ex);
+        registrar(ex, NordHttpEnum.HTTP_500.getStatus().value(), request);
         return responder(NordHttpEnum.HTTP_500, FalhaInternaException.CD_ERRO, NordHttpEnum.HTTP_500.getMensagem());
+    }
+
+    /** A rota vai como padrão ({@code /obras/{id}}), nunca com os valores da URL. */
+    private void registrar(Throwable erro, int status, HttpServletRequest request) {
+        Object padrao = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        erros.registrar(erro, status, request.getMethod(), padrao == null ? null : padrao.toString());
     }
 
     private static ResponseEntity<ApiResponseBody<String>> responder(NordHttpEnum status, String cdErro, String mensagem) {

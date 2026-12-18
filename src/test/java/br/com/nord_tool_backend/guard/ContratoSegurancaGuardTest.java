@@ -91,6 +91,7 @@ class ContratoSegurancaGuardTest {
     @Autowired JwtService jwt;
     @MockitoBean AuthService authService;
     @MockitoBean br.com.nord_tool_backend.service.CadastroService cadastroService;
+    @MockitoBean br.com.nord_tool_backend.service.ErroMonitoradoService erroMonitoradoService;
     @MockitoBean SessaoService sessaoService;
     @MockitoBean ProntidaoService prontidao;
 

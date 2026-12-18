@@ -63,6 +63,7 @@ class RotasProtegidasGuardTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean SessaoService sessaoService;
+    @MockitoBean br.com.nord_tool_backend.service.ErroMonitoradoService erroMonitoradoService;
 
     @Test
     void todasAsRotasDosControllersExigemToken() throws Exception {
