@@ -8,14 +8,14 @@ import br.com.nord_tool_backend.dto.LugiaParteDto;
 import br.com.nord_tool_backend.repository.LugiaRepository;
 import br.com.nord_tool_backend.repository.jdbc.JdbcExecutor;
 import br.com.nord_tool_backend.repository.jdbc.SqlQueries;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 
 import java.sql.Types;
 import java.util.List;
@@ -200,7 +200,7 @@ public class LugiaRepositoryImpl implements LugiaRepository {
     private List<LugiaParteDto> lerPartes(String texto) {
         try {
             return json.readValue(texto, PARTES);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Partes da mensagem ilegíveis", e);
         }
     }
@@ -208,7 +208,7 @@ public class LugiaRepositoryImpl implements LugiaRepository {
     private String escrever(List<LugiaParteDto> partes) {
         try {
             return json.writeValueAsString(partes);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Não foi possível gravar as partes da mensagem", e);
         }
     }

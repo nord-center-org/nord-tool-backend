@@ -13,12 +13,12 @@ import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.MapaMentalService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -94,7 +94,7 @@ public class MapaMentalServiceImpl implements MapaMentalService {
         try {
             JsonNode no = mapper.readTree(json);
             if (no == null || !no.isObject() || !no.path("raiz").isObject()) throw new EntradaInvalidaException("Mapa inválido.");
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new EntradaInvalidaException("Mapa inválido.", e);
         }
         return json;
@@ -182,7 +182,7 @@ public class MapaMentalServiceImpl implements MapaMentalService {
         JsonNode raiz;
         try {
             raiz = mapper.readTree(json).path("raiz");
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return List.of();
         }
         List<EtapaCronograma> etapas = new ArrayList<>();
@@ -192,17 +192,17 @@ public class MapaMentalServiceImpl implements MapaMentalService {
         while (!fila.isEmpty() && etapas.size() < MAX_ETAPAS_CRONOGRAMA) {
             JsonNode n = fila.poll();
             n.path("filhos").forEach(fila::add);
-            String cdNo = n.path("id").asText("");
-            LocalDate prazo = data(n.path("prazo").asText(""));
+            String cdNo = n.path("id").asString("");
+            LocalDate prazo = data(n.path("prazo").asString(""));
             if (cdNo.isEmpty() || cdNo.length() > 40 || prazo == null) continue;
-            String texto = n.path("texto").asText("").replaceAll("\\s+", " ").trim();
-            String responsavel = n.path("responsavel").asText("").trim();
-            String nota = n.path("nota").asText("").trim();
+            String texto = n.path("texto").asString("").replaceAll("\\s+", " ").trim();
+            String responsavel = n.path("responsavel").asString("").trim();
+            String nota = n.path("nota").asString("").trim();
             StringBuilder obs = new StringBuilder("Fluxo de atividades: ").append(titulo);
             if (!responsavel.isEmpty()) obs.append(" · Responsável: ").append(responsavel);
             if (!nota.isEmpty()) obs.append(" · ").append(nota);
             etapas.add(new EtapaCronograma(cdNo, corta(texto.isEmpty() ? "Etapa" : texto, 200), prazo,
-                    STATUS_CRONOGRAMA.getOrDefault(n.path("status").asText(""), "pendentes"), corta(obs.toString(), 1000), tag));
+                    STATUS_CRONOGRAMA.getOrDefault(n.path("status").asString(""), "pendentes"), corta(obs.toString(), 1000), tag));
         }
         return etapas;
     }

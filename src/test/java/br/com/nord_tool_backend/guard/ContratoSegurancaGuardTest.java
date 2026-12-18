@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.guard;
 
+import org.springframework.boot.cache.test.autoconfigure.AutoConfigureCache;
 import br.com.nord_tool_backend.config.CorrelacaoFilter;
 import br.com.nord_tool_backend.controller.read.AuthReadController;
 import br.com.nord_tool_backend.controller.read.HealthReadController;
@@ -23,11 +24,11 @@ import br.com.nord_tool_backend.service.impl.AutorizacaoServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -57,6 +58,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 403 sem permissão do módulo, rotas públicas, idCorrelacao, cabeçalhos de segurança e corpo de erro sem
  * detalhes internos. Regras de negócio ficam nos *ServiceImplTest.
  */
+@AutoConfigureCache
 @WebMvcTest(controllers = {ContratoSegurancaGuardTest.RotaProtegida.class, HealthReadController.class,
         AuthReadController.class, AuthWriteController.class})
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtServiceImpl.class, SecurityProperties.class,
@@ -86,9 +88,9 @@ class ContratoSegurancaGuardTest {
 
     @Autowired MockMvc mvc;
     @Autowired JwtService jwt;
-    @MockBean AuthService authService;
-    @MockBean br.com.nord_tool_backend.service.CadastroService cadastroService;
-    @MockBean SessaoService sessaoService;
+    @MockitoBean AuthService authService;
+    @MockitoBean br.com.nord_tool_backend.service.CadastroService cadastroService;
+    @MockitoBean SessaoService sessaoService;
 
     @BeforeEach
     void sessaoValidaPorPadrao() {

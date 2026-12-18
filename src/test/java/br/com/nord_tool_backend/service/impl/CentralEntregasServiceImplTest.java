@@ -9,8 +9,9 @@ import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.GithubOAuthService;
 import br.com.nord_tool_backend.service.github.GithubCliente;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -47,7 +48,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class CentralEntregasServiceImplTest {
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = new JsonMapper();
     private static final Instant AGORA = Instant.parse("2026-12-05T13:00:00Z");
     private static final String ORG = "nord-center-org";
     private static final String REPO = "nord-tool-scripts-sql";
@@ -346,8 +347,8 @@ class CentralEntregasServiceImplTest {
                 .andExpect(header(HttpHeaders.IF_NONE_MATCH, "\"v1\""))
                 .andRespond(withStatus(HttpStatus.NOT_MODIFIED));
 
-        assertEquals("app", cliente.get("/orgs/org/repos").get(0).path("name").asText());
-        assertEquals("app", cliente.get("/orgs/org/repos").get(0).path("name").asText());
+        assertEquals("app", cliente.get("/orgs/org/repos").get(0).path("name").asString());
+        assertEquals("app", cliente.get("/orgs/org/repos").get(0).path("name").asString());
         servidor.verify();
     }
 

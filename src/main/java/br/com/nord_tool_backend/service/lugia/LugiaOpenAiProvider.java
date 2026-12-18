@@ -2,10 +2,10 @@ package br.com.nord_tool_backend.service.lugia;
 
 import br.com.nord_tool_backend.dto.LugiaMensagemDto;
 import br.com.nord_tool_backend.dto.LugiaParteDto;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -55,20 +55,20 @@ public class LugiaOpenAiProvider implements LugiaIaProvider {
             LugiaSseHttp.postarComRetentativa(URL, Collections.singletonMap("Authorization", "Bearer " + props.getOpenaiApiKey()),
                     json.writeValueAsString(corpo), dado -> {
                         JsonNode ev = ler(dado);
-                        String tipo = ev.path("type").asText();
+                        String tipo = ev.path("type").asString();
                         if ("response.output_text.delta".equals(tipo)) {
-                            String delta = ev.path("delta").asText("");
+                            String delta = ev.path("delta").asString("");
                             texto.append(delta);
                             aoTexto.accept(delta);
                         } else if ("response.completed".equals(tipo) || "response.incomplete".equals(tipo)) {
-                            motivo[0] = ev.path("response").path("status").asText(motivo[0]);
+                            motivo[0] = ev.path("response").path("status").asString(motivo[0]);
                             JsonNode u = ev.path("response").path("usage");
                             if (u.isObject()) {
                                 uso[0] = u.path("input_tokens").asInt();
                                 uso[1] = u.path("output_tokens").asInt();
                             }
                         } else if ("response.failed".equals(tipo) || "error".equals(tipo)) {
-                            falha[0] = ev.path("response").path("error").path("message").asText(ev.path("message").asText("falha"));
+                            falha[0] = ev.path("response").path("error").path("message").asString(ev.path("message").asString("falha"));
                         }
                     });
         } catch (InterruptedException e) {

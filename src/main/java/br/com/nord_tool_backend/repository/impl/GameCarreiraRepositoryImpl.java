@@ -4,13 +4,13 @@ import br.com.nord_tool_backend.dto.GameCarreiraDto;
 import br.com.nord_tool_backend.repository.GameCarreiraRepository;
 import br.com.nord_tool_backend.repository.jdbc.JdbcExecutor;
 import br.com.nord_tool_backend.repository.jdbc.SqlQueries;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 
 import java.util.Optional;
 
@@ -48,7 +48,7 @@ public class GameCarreiraRepositoryImpl implements GameCarreiraRepository {
             GameCarreiraDto carreira = mapper.readValue(estado, GameCarreiraDto.class);
             if (carreira.getRevisao() != revisao) throw new IllegalStateException("Revisão da carreira inconsistente");
             return carreira;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Estado de carreira inválido", e);
         }
     }
@@ -56,7 +56,7 @@ public class GameCarreiraRepositoryImpl implements GameCarreiraRepository {
     private String serializar(GameCarreiraDto carreira) {
         try {
             return mapper.writeValueAsString(carreira);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Não foi possível preparar a carreira", e);
         }
     }

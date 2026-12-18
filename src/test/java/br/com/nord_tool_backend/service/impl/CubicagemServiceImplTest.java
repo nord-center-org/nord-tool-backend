@@ -9,9 +9,10 @@ import br.com.nord_tool_backend.form.CubicagemForm;
 import br.com.nord_tool_backend.repository.CubicagemRepository;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -41,7 +42,7 @@ class CubicagemServiceImplTest {
     private CubicagemRepository repository;
     private CubicagemServiceImpl service;
     private AutorizacaoService autorizacao;
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new JsonMapper();
 
     @BeforeEach
     void setUp() {
@@ -80,7 +81,7 @@ class CubicagemServiceImplTest {
     @Test
     void abreComAsPecasEmJsonSemOTextoCru() {
         CubicagemDto c = service.abrir(1L);
-        assertEquals("V12", c.getPecas().get(0).get("codigo").asText());
+        assertEquals("V12", c.getPecas().get(0).get("codigo").asString());
         assertNull(c.getTxPecas());
     }
 

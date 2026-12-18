@@ -12,12 +12,12 @@ import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.CubicagemService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -118,7 +118,7 @@ public class CubicagemServiceImpl implements CubicagemService {
     private CubicagemDto comPecas(CubicagemDto c) {
         try {
             c.setPecas(mapper.readTree(c.getTxPecas() == null ? VAZIA : c.getTxPecas()));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             c.setPecas(mapper.createArrayNode());
         }
         c.setTxPecas(null);

@@ -13,12 +13,12 @@ import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.GameService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -140,7 +140,7 @@ public class GameServiceImpl implements GameService {
         if (rodadas != 3 && rodadas != 5 && rodadas != 7) throw new EntradaInvalidaException("A Copa tem 3, 5 ou 7 rodadas");
         try {
             mapper.readTree(copa.getTxResultado());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new EntradaInvalidaException("Resultado da Copa inválido", e);
         }
         Long id = repository.registrarCopa(eu, rodadas, copa.getNrColocacao(), copa.getTxResultado());
@@ -180,7 +180,7 @@ public class GameServiceImpl implements GameService {
     private String json(List<String> lista) {
         try {
             return mapper.writeValueAsString(lista);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new EntradaInvalidaException("Favoritos inválidos", e);
         }
     }
@@ -189,7 +189,7 @@ public class GameServiceImpl implements GameService {
         try {
             List<String> l = mapper.readValue(json, LISTA);
             return l == null ? Collections.emptyList() : l;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return Collections.emptyList();
         }
     }

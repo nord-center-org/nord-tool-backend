@@ -14,16 +14,16 @@ import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.GameSalaService;
 import br.com.nord_tool_backend.websocket.CanalSala;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
 
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -411,7 +411,7 @@ public class GameSalaServiceImpl implements GameSalaService {
         JsonNode no;
         try {
             no = mapper.readTree(mensagem);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             canal.enviar(erro("Mensagem inválida"));
             return;
         }
@@ -420,7 +420,7 @@ public class GameSalaServiceImpl implements GameSalaService {
             return;
         }
         sala.ultimaAtividade = clock.instant();
-        String tipo = no.path(TIPO).asText("");
+        String tipo = no.path(TIPO).asString("");
         if ("ping".equals(tipo)) {
             canal.enviar(mapper.createObjectNode().put(TIPO, "pong").toString());
         } else if (sala.snes != null) {

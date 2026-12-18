@@ -1,6 +1,6 @@
 package br.com.nord_tool_backend.form;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import lombok.Data;
 
 import jakarta.validation.constraints.DecimalMax;

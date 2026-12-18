@@ -21,10 +21,10 @@ import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.ContextoFaseService;
 import br.com.nord_tool_backend.service.EscadinhaService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -148,7 +148,7 @@ public class EscadinhaServiceImpl implements EscadinhaService {
             if (status.isEmpty()) { validas.add(new String[]{c.getChave(), null}); continue; }
             if (!STATUS_CELULA.contains(status)) throw new EntradaInvalidaException("Status inválido: " + c.getStatus());
             String data = dataValida(c.getData(), agora.toLocalDate());
-            com.fasterxml.jackson.databind.node.ObjectNode v = json.createObjectNode();
+            tools.jackson.databind.node.ObjectNode v = json.createObjectNode();
             v.put("s", status);
             v.put("d", data);
             v.put("u", u.getId());
@@ -270,7 +270,7 @@ public class EscadinhaServiceImpl implements EscadinhaService {
         String texto;
         try {
             texto = json.writeValueAsString(no);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new EntradaInvalidaException("Formato inválido em " + rotulo);
         }
         if (texto.length() > MAX_JSON) throw new EntradaInvalidaException("Dados grandes demais em " + rotulo);
@@ -289,7 +289,7 @@ public class EscadinhaServiceImpl implements EscadinhaService {
         if (texto == null) return null;
         try {
             return json.readTree(texto);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new FalhaInternaException(e);
         }
     }

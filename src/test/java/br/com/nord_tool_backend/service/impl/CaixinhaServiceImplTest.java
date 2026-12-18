@@ -15,6 +15,7 @@ import br.com.nord_tool_backend.form.CaixinhaMarcacaoForm;
 import br.com.nord_tool_backend.form.CaixinhaResponsavelForm;
 import br.com.nord_tool_backend.repository.CaixinhaRepository;
 import br.com.nord_tool_backend.storage.ArmazenamentoService;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -35,7 +36,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import br.com.nord_tool_backend.dto.*;
@@ -396,7 +397,7 @@ class CaixinhaServiceImplTest {
 
         @Test
         void resumoSerializaOsNomesQueOFrontendLe() throws Exception {
-            String json = new ObjectMapper().writeValueAsString(
+            String json = new JsonMapper().writeValueAsString(
                     new CaixinhaResumoDto(BigDecimal.TEN, BigDecimal.ONE, new BigDecimal("9"), 2, 1, 1));
             for (String campo : new String[]{"total", "pago", "aPagar", "qtLancamentos", "qtPagos", "qtPendentes"}) {
                 assertTrue(json.contains("\"" + campo + "\":"), "falta o campo " + campo + " em " + json);
@@ -406,7 +407,9 @@ class CaixinhaServiceImplTest {
 
         @Test
         void lancamentoSerializaOsNomesQueOFrontendLe() throws Exception {
-            String json = new ObjectMapper().findAndRegisterModules().writeValueAsString(
+            String json = JsonMapper.builder()
+                    .findAndAddModules()
+                    .build().writeValueAsString(
                     new CaixinhaLancamentoDto(1L, java.time.LocalDate.of(2026, 10, 1), 1L, "Ana", "x", BigDecimal.TEN, true, false, 1, 0));
             for (String campo : new String[]{"idLancamento", "dtLancamento", "idResponsavel", "nmResponsavel", "txInsumo", "vlValor",
                     "inLancado", "inPago", "nrVersao", "qtComprovantes"}) {

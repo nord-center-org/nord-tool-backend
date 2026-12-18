@@ -13,16 +13,16 @@ import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.DrumcamService;
 import br.com.nord_tool_backend.websocket.CanalSala;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -289,11 +289,11 @@ public class DrumcamServiceImpl implements DrumcamService {
         JsonNode m;
         try {
             m = mapper.readTree(mensagem);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return;
         }
         if (m == null || !m.isObject()) return;
-        String tipo = m.path(TIPO).asText("");
+        String tipo = m.path(TIPO).asString("");
         if (CONTROLE.equals(c.papel) && "req".equals(tipo)) repassarPedido(c, (ObjectNode) m);
         else if (CAMERA.equals(c.papel) && "resp".equals(tipo)) repassarResposta(c, (ObjectNode) m);
         else if ("sinal".equals(tipo) && mensagem.length() <= MAX_SINAL) repassarSinal(c, (ObjectNode) m);
@@ -304,7 +304,7 @@ public class DrumcamServiceImpl implements DrumcamService {
 
     /** Controle → câmera: a câmera tem de ser da mesma pessoa; se sumiu, o controle recebe o erro na hora. */
     private void repassarPedido(Conexao de, ObjectNode m) {
-        String idCamera = m.path(CAMERA).asText("");
+        String idCamera = m.path(CAMERA).asString("");
         Conexao camera = conexoes.get(idCamera);
         if (camera == null || !CAMERA.equals(camera.papel) || !camera.idUsuario.equals(de.idUsuario)) {
             ObjectNode erro = mapper.createObjectNode().put(TIPO, "resp").put("s", 503)
@@ -320,7 +320,7 @@ public class DrumcamServiceImpl implements DrumcamService {
 
     /** Câmera → controle: só para um controle da mesma pessoa. */
     private void repassarResposta(Conexao camera, ObjectNode m) {
-        Conexao para = conexoes.get(m.path("para").asText(""));
+        Conexao para = conexoes.get(m.path("para").asString(""));
         if (para == null || !CONTROLE.equals(para.papel) || !para.idUsuario.equals(camera.idUsuario)) return;
         m.remove("para");
         m.put(CAMERA, camera.canal.id());
@@ -333,14 +333,14 @@ public class DrumcamServiceImpl implements DrumcamService {
      */
     private void repassarSinal(Conexao de, ObjectNode m) {
         if (CONTROLE.equals(de.papel)) {
-            Conexao camera = conexoes.get(m.path(CAMERA).asText(""));
+            Conexao camera = conexoes.get(m.path(CAMERA).asString(""));
             if (camera == null || !CAMERA.equals(camera.papel) || !camera.idUsuario.equals(de.idUsuario)) return;
             m.remove(CAMERA);
             m.put("de", de.canal.id());
             camera.canal.enviar(m.toString());
             return;
         }
-        String para = m.path("para").asText("");
+        String para = m.path("para").asString("");
         m.remove("para");
         m.put(CAMERA, de.canal.id());
         String texto = m.toString();
@@ -352,8 +352,8 @@ public class DrumcamServiceImpl implements DrumcamService {
 
     /** A câmera troca o nome (renomear pelo painel) e diz o tipo; os painéis recebem a lista nova. */
     private void atualizarInfo(Conexao camera, JsonNode m) {
-        if (m.hasNonNull("nome")) camera.nome = nomeLimpo(m.path("nome").asText(""));
-        String tipo = m.path("tipo").asText("");
+        if (m.hasNonNull("nome")) camera.nome = nomeLimpo(m.path("nome").asString(""));
+        String tipo = m.path("tipo").asString("");
         if ("app".equals(tipo) || "aovivo".equals(tipo)) camera.tipo = tipo;
         camera.suportaPrevia = "aovivo".equals(camera.tipo) && m.path("previaTemporaria").asBoolean(false);
         if (!camera.suportaPrevia) {
@@ -491,7 +491,7 @@ public class DrumcamServiceImpl implements DrumcamService {
             return;
         }
         if (agora.isBefore(camera.quadroEm.plusMillis(INTERVALO_QUADRO_MS))) return;
-        String jpeg = m.path("jpeg").asText("");
+        String jpeg = m.path("jpeg").asString("");
         if (!jpeg.startsWith("/9j/") || jpeg.length() > MAX_JPEG || !jpeg.matches("[A-Za-z0-9+/]+={0,2}")) return;
         camera.jpeg = jpeg;
         camera.quadroEm = agora;

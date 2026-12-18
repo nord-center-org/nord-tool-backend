@@ -12,7 +12,8 @@ import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.ContextoFaseService;
 import br.com.nord_tool_backend.storage.ArmazenamentoService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -55,7 +56,7 @@ class PendenciaApartamentoServiceImplTest {
         ContextoFaseService contexto = mock(ContextoFaseService.class);
         // 03/12/2026 01:00 UTC = 02/12 22:00 em São Paulo.
         Clock relogio = Clock.fixed(Instant.parse("2026-12-03T01:00:00Z"), ZoneOffset.UTC);
-        service = new PendenciaApartamentoServiceImpl(repository, escadinha, autorizacao, contexto, armazenamento, new ObjectMapper(), relogio);
+        service = new PendenciaApartamentoServiceImpl(repository, escadinha, autorizacao, contexto, armazenamento, new JsonMapper(), relogio);
         when(autorizacao.exigir(any(), any())).thenReturn(u);
         when(contexto.obraEscolhida()).thenReturn(7L);
         when(repository.apartamentoDaObra(10L, 7L)).thenReturn(true);

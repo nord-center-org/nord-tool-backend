@@ -5,11 +5,11 @@ import br.com.nord_tool_backend.dto.CentralIntegranteDto;
 import br.com.nord_tool_backend.repository.CentralEquipeRepository;
 import br.com.nord_tool_backend.repository.jdbc.JdbcExecutor;
 import br.com.nord_tool_backend.repository.jdbc.SqlQueries;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import tools.jackson.core.JacksonException;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -95,8 +95,8 @@ public class CentralEquipeRepositoryImpl implements CentralEquipeRepository {
         List<String> etiquetas = new ArrayList<>();
         if (valor != null && valor.isArray()) {
             for (JsonNode etiqueta : valor) {
-                if (etiqueta.isTextual()) {
-                    etiquetas.add(etiqueta.textValue());
+                if (etiqueta.isString()) {
+                    etiquetas.add(etiqueta.stringValue());
                 }
             }
         }
@@ -114,7 +114,7 @@ public class CentralEquipeRepositoryImpl implements CentralEquipeRepository {
         }
         try {
             return json.readTree(texto);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             // Os metadados opcionais inválidos não impedem que a interface use o fallback.
             return null;
         }

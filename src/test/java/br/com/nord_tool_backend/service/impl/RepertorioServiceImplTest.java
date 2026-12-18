@@ -18,7 +18,8 @@ import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.storage.ArmazenamentoService;
 import br.com.nord_tool_backend.storage.ArquivoConteudo;
 import br.com.nord_tool_backend.storage.ArquivoDownload;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -65,7 +66,7 @@ class RepertorioServiceImplTest {
         autorizacao = mock(AutorizacaoService.class);
         when(autorizacao.exigir(org.mockito.ArgumentMatchers.any(br.com.nord_tool_backend.security.Modulo.class), org.mockito.ArgumentMatchers.any(br.com.nord_tool_backend.security.Acao.class))).thenReturn(new UsuarioAutenticado(EU, "eu@obra.com", "USUARIO", Collections.emptyMap(), 0, Instant.now()));
         pessoas = mock(CronogramaSemanalRepository.class);
-        service = new RepertorioServiceImpl(repository, autorizacao, armazenamento, new ObjectMapper(), pessoas, Clock.fixed(AGORA, ZoneOffset.UTC), 1);
+        service = new RepertorioServiceImpl(repository, autorizacao, armazenamento, new JsonMapper(), pessoas, Clock.fixed(AGORA, ZoneOffset.UTC), 1);
         when(repository.buscarMusica(EU, "m1")).thenReturn(Optional.of(musica("m1", null)));
         when(repository.buscarMusica(EU, "m2")).thenReturn(Optional.of(musica("m2", 50L)));
         when(repository.buscarProjeto(EU, "p1")).thenReturn(Optional.of(projeto("p1")));
@@ -300,7 +301,7 @@ class RepertorioServiceImplTest {
     void cotaNegativaViraZeroETextoSemControle() {
         AutorizacaoService autorizacao = mock(AutorizacaoService.class);
         when(autorizacao.exigir(org.mockito.ArgumentMatchers.any(br.com.nord_tool_backend.security.Modulo.class), org.mockito.ArgumentMatchers.any(br.com.nord_tool_backend.security.Acao.class))).thenReturn(new UsuarioAutenticado(EU, "eu@obra.com", "USUARIO", Collections.emptyMap(), 0, Instant.now()));
-        RepertorioServiceImpl s = new RepertorioServiceImpl(repository, autorizacao, armazenamento, new ObjectMapper(), pessoas, -5);
+        RepertorioServiceImpl s = new RepertorioServiceImpl(repository, autorizacao, armazenamento, new JsonMapper(), pessoas, -5);
         assertEquals(0L, s.uso().getBytesCota());
         assertEquals("x", RepertorioServiceImpl.texto("\u0001x\u0002", 10, "p"));
     }

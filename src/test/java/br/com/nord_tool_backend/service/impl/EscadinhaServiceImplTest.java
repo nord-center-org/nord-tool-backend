@@ -15,7 +15,8 @@ import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.ContextoFaseService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -46,7 +47,7 @@ class EscadinhaServiceImplTest {
     private EscadinhaRepository repository;
     private AutorizacaoService autorizacao;
     private ContextoFaseService contexto;
-    private final ObjectMapper json = new ObjectMapper();
+    private final ObjectMapper json = new JsonMapper();
     private EscadinhaServiceImpl service;
 
     @BeforeEach
@@ -93,7 +94,7 @@ class EscadinhaServiceImplTest {
         assertEquals(1, d.getTorres().size());
         assertEquals(10, d.getTorres().get(0).getConfig().get("contorno").get(1).get(0).asInt());
         assertTrue(d.getTorres().get(0).getTemPlanta());
-        assertEquals("Marcação", d.getModelo().get("atividades").get(0).asText());
+        assertEquals("Marcação", d.getModelo().get("atividades").get(0).asString());
     }
 
     @Test
@@ -198,13 +199,13 @@ class EscadinhaServiceImplTest {
 
         org.mockito.ArgumentCaptor<String> valor = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(repository).gravarCelula(eq(OBRA), eq(1L), eq("p2|A|c1a1"), valor.capture(), eq(9L));
-        com.fasterxml.jackson.databind.JsonNode v = json.readTree(valor.getValue());
-        assertEquals("E", v.get("s").asText());
-        assertEquals("2026-10-29", v.get("d").asText(), "sem data vale hoje (São Paulo)");
+        tools.jackson.databind.JsonNode v = json.readTree(valor.getValue());
+        assertEquals("E", v.get("s").asString());
+        assertEquals("2026-10-29", v.get("d").asString(), "sem data vale hoje (São Paulo)");
         assertEquals(9, v.get("u").asInt());
         verify(repository).gravarCelula(OBRA, 1L, "p2|B|c1a1", null, 9L);
         verify(repository).gravarCelula(eq(OBRA), eq(1L), eq("terreo|A|c1a1"), org.mockito.ArgumentMatchers.contains("2026-10-20"), eq(9L));
-        assertEquals("E", g.getGrade().get("p2|A|c1a1").get("s").asText());
+        assertEquals("E", g.getGrade().get("p2|A|c1a1").get("s").asString());
     }
 
     @Test
@@ -218,7 +219,7 @@ class EscadinhaServiceImplTest {
         org.mockito.ArgumentCaptor<String> valor = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(repository, org.mockito.Mockito.times(5)).gravarCelula(eq(OBRA), eq(1L), anyString(), valor.capture(), eq(9L));
         assertEquals(java.util.List.of("A", "O", "P", "D", "V"),
-                valor.getAllValues().stream().map(x -> { try { return json.readTree(x).get("s").asText(); } catch (Exception e) { throw new IllegalStateException(e); } }).collect(java.util.stream.Collectors.toList()));
+                valor.getAllValues().stream().map(x -> { try { return json.readTree(x).get("s").asString(); } catch (Exception e) { throw new IllegalStateException(e); } }).collect(java.util.stream.Collectors.toList()));
     }
 
     @Test

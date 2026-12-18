@@ -12,7 +12,8 @@ import br.com.nord_tool_backend.repository.CompartilhamentoRepository;
 import br.com.nord_tool_backend.service.BlocoVersaoGuardaService;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -51,7 +52,7 @@ class BlocoArquivoServiceImplTest {
                 Collections.emptyMap(), 0, Instant.now()));
         compartilhamentos = mock(CompartilhamentoRepository.class);
         versoes = mock(BlocoVersaoGuardaService.class);
-        service = new BlocoArquivoServiceImpl(repository, autorizacao, new ObjectMapper(), compartilhamentos, versoes);
+        service = new BlocoArquivoServiceImpl(repository, autorizacao, new JsonMapper(), compartilhamentos, versoes);
         when(repository.buscar(1L, EU)).thenReturn(Optional.of(arquivo(1L, "PLANILHA")));
         when(repository.buscar(2L, EU)).thenReturn(Optional.of(arquivo(2L, "DOCUMENTO")));
         when(repository.dono(1L)).thenReturn(Optional.of(EU));

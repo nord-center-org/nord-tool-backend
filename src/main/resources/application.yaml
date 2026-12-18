@@ -21,13 +21,15 @@ spring:
       max-file-size: 16MB
       max-request-size: 17MB
 
-server:
-  # O contrato de erro é do GlobalExceptionHandler; a página de erro padrão nunca expõe detalhes.
-  error:
-    include-message: never
-    include-stacktrace: never
-    include-binding-errors: never
-    include-exception: false
+  web:
+    error:
+      include-binding-errors: never
+
+      include-exception: false
+
+      include-message: never
+
+      include-stacktrace: never
 
 logging:
   pattern:
