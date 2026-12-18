@@ -5,7 +5,7 @@ import br.com.nord_tool_backend.controller.response.BaseResponse;
 import br.com.nord_tool_backend.dto.GameSalaDto;
 import br.com.nord_tool_backend.dto.GameSalaSnesResumoDto;
 import java.util.List;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;

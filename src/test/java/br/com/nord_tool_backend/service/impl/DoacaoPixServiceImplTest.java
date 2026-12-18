@@ -9,7 +9,8 @@ import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -42,7 +43,7 @@ class DoacaoPixServiceImplTest {
         UsuarioAutenticado adm = new UsuarioAutenticado(1L, "adm@obra.com", "ADMIN", Collections.emptyMap(), 0, Instant.now());
         when(autorizacao.exigirAutenticado()).thenReturn(adm);
         when(autorizacao.exigir(Modulo.ADMINISTRACAO, Acao.ADMIN)).thenReturn(adm);
-        service = new DoacaoPixServiceImpl(repository, autorizacao, new ObjectMapper());
+        service = new DoacaoPixServiceImpl(repository, autorizacao, new JsonMapper());
     }
 
     private static DoacaoPixForm form(String chave, String nome, String cidade) {

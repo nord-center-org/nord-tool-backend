@@ -13,7 +13,8 @@ import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -57,7 +58,7 @@ class GameServiceImplTest {
         autorizacao = mock(AutorizacaoService.class);
         when(autorizacao.exigir(any(), any())).thenReturn(new UsuarioAutenticado(EU, "eu@obra.com", "USUARIO",
                 Collections.emptyMap(), 0, Instant.now()));
-        service = new GameServiceImpl(repository, autorizacao, new ObjectMapper());
+        service = new GameServiceImpl(repository, autorizacao, new JsonMapper());
     }
 
     private static GameTotaisDto totais(long partidas, long vitorias, long recorde, long jogos, long dificil, long oito) {

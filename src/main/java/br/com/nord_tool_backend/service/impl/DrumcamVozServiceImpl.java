@@ -9,14 +9,14 @@ import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.DrumcamVozService;
 import br.com.nord_tool_backend.websocket.CanalSala;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
 
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -248,11 +248,11 @@ public class DrumcamVozServiceImpl implements DrumcamVozService {
         JsonNode m;
         try {
             m = mapper.readTree(mensagem);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return;
         }
         if (m == null || !m.isObject()) return;
-        String tipo = m.path(TIPO).asText("");
+        String tipo = m.path(TIPO).asString("");
         if ("sair".equals(tipo)) {
             sair(lugar);
             return;
@@ -260,7 +260,7 @@ public class DrumcamVozServiceImpl implements DrumcamVozService {
         if (!"sinal".equals(tipo)) return; // "ping" só mantém viva.
         JsonNode dados = m.path("dados");
         if (!dados.isObject()) return;
-        Participante para = lugar.sala.participantes.get(m.path("para").asText(""));
+        Participante para = lugar.sala.participantes.get(m.path("para").asString(""));
         if (para == null || para == lugar.participante || !para.conectado()) return;
         ObjectNode saida = mapper.createObjectNode().put(TIPO, "sinal").put("de", lugar.participante.id);
         saida.set("dados", dados);

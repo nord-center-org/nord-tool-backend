@@ -7,7 +7,8 @@ import br.com.nord_tool_backend.repository.NotificacaoRepository;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.push.PushEnviador;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import br.com.nord_tool_backend.service.push.WebPushCripto;
 import javax.crypto.Cipher;
 import javax.crypto.KeyAgreement;
@@ -74,7 +75,7 @@ class NotificacaoServiceImplTest {
 
     private NotificacaoServiceImpl servico(LocalDateTime agora) {
         Clock c = Clock.fixed(agora.atZone(SP).toInstant(), SP);
-        return new NotificacaoServiceImpl(repository, mock(AutorizacaoService.class), enviador, new ObjectMapper(), acessos, c);
+        return new NotificacaoServiceImpl(repository, mock(AutorizacaoService.class), enviador, new JsonMapper(), acessos, c);
     }
 
     private static NotificacaoPreferenciaDto pref(long id) {
@@ -180,7 +181,7 @@ class NotificacaoServiceImplTest {
     private NotificacaoServiceImpl servicoLogado() {
         AutorizacaoService aut = mock(AutorizacaoService.class);
         when(aut.exigirAutenticado()).thenReturn(nick);
-        return new NotificacaoServiceImpl(repository, aut, enviador, new ObjectMapper(), acessos, Clock.fixed(java.time.Instant.now(), SP));
+        return new NotificacaoServiceImpl(repository, aut, enviador, new JsonMapper(), acessos, Clock.fixed(java.time.Instant.now(), SP));
     }
 
     @Test

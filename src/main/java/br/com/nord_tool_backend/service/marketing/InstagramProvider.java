@@ -1,9 +1,9 @@
 package br.com.nord_tool_backend.service.marketing;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
@@ -77,15 +77,15 @@ public class InstagramProvider extends ProviderHttp {
         f.put("code", codigo);
         JsonNode curto = postForm(TOKEN, f);
         if (curto.path("data").isArray() && curto.path("data").size() > 0) curto = curto.path("data").get(0);
-        String tokenCurto = curto.path("access_token").asText("");
+        String tokenCurto = curto.path("access_token").asString("");
         if (tokenCurto.isEmpty()) throw new FalhaRedeException("Instagram não devolveu o acesso. Tente conectar de novo.");
         // Troca pelo token de 60 dias.
         JsonNode longo = get(GRAPH + "/access_token?grant_type=ig_exchange_token&client_secret=" + enc(appSecret)
                 + "&access_token=" + enc(tokenCurto), null);
-        String token = longo.path("access_token").asText(tokenCurto);
+        String token = longo.path("access_token").asString(tokenCurto);
         JsonNode eu = get(api("/me?fields=user_id,username,name,profile_picture_url&access_token=" + enc(token)), null);
-        String id = eu.path("user_id").asText(eu.path("id").asText(""));
-        String nome = eu.path("username").asText(eu.path("name").asText("Instagram"));
+        String id = eu.path("user_id").asString(eu.path("id").asString(""));
+        String nome = eu.path("username").asString(eu.path("name").asString("Instagram"));
         return new TokensRede(token, null, expira(longo, "expires_in"), id, "@" + nome, texto(eu.path("profile_picture_url")));
     }
 
@@ -93,7 +93,7 @@ public class InstagramProvider extends ProviderHttp {
     @Override
     public TokensRede renovar(TokensRede atual) {
         JsonNode r = get(GRAPH + "/refresh_access_token?grant_type=ig_refresh_token&access_token=" + enc(atual.getTokenAcesso()), null);
-        String token = r.path("access_token").asText("");
+        String token = r.path("access_token").asString("");
         if (token.isEmpty()) throw new FalhaRedeException("O acesso ao Instagram venceu. Conecte a conta de novo.");
         LocalDateTime vence = expira(r, "expires_in");
         return new TokensRede(token, null, vence, atual.getIdExterno(), atual.getNome(), atual.getFoto());
@@ -108,15 +108,15 @@ public class InstagramProvider extends ProviderHttp {
         long total = 0;
         boolean temViews = false;
         for (JsonNode m : midias) {
-            String id = m.path("id").asText();
+            String id = m.path("id").asString();
             Long views = views(id, token);
             if (views != null) {
                 total += views;
                 temViews = true;
             }
             String miniatura = texto(m.path("thumbnail_url"));
-            if (miniatura == null && !"VIDEO".equals(m.path("media_type").asText())) miniatura = texto(m.path("media_url"));
-            posts.add(new PostRede(id, legendaCurta(m.path("caption").asText("")), miniatura, texto(m.path("permalink")),
+            if (miniatura == null && !"VIDEO".equals(m.path("media_type").asString())) miniatura = texto(m.path("media_url"));
+            posts.add(new PostRede(id, legendaCurta(m.path("caption").asString("")), miniatura, texto(m.path("permalink")),
                     texto(m.path("timestamp")), views, numero(m.path("like_count")), numero(m.path("comments_count"))));
         }
         return new PainelRede(numero(eu.path("followers_count")), temViews ? total : null, posts);
@@ -149,13 +149,13 @@ public class InstagramProvider extends ProviderHttp {
         f.put("caption", legenda(video));
         f.put("share_to_feed", "true");
         f.put("access_token", token);
-        String container = postForm(api("/" + idExterno + "/media"), f).path("id").asText("");
+        String container = postForm(api("/" + idExterno + "/media"), f).path("id").asString("");
         if (container.isEmpty()) throw new FalhaRedeException("Instagram não aceitou o vídeo.");
         esperarProcessar(container, token);
         Map<String, String> p = new LinkedHashMap<>();
         p.put("creation_id", container);
         p.put("access_token", token);
-        String id = postForm(api("/" + idExterno + "/media_publish"), p).path("id").asText("");
+        String id = postForm(api("/" + idExterno + "/media_publish"), p).path("id").asString("");
         if (id.isEmpty()) throw new FalhaRedeException("Instagram não confirmou a publicação.");
         String link = permalink(id, token);
         String aviso = video.isPublico() ? null : "O Instagram não tem post privado pela API: o Reel saiu público.";
@@ -174,10 +174,10 @@ public class InstagramProvider extends ProviderHttp {
     private void esperarProcessar(String container, String token) {
         for (int i = 0; i < TENTATIVAS; i++) {
             JsonNode s = get(api("/" + container + "?fields=status_code,status&access_token=" + enc(token)), null);
-            String codigo = s.path("status_code").asText("");
+            String codigo = s.path("status_code").asString("");
             if ("FINISHED".equals(codigo)) return;
             if ("ERROR".equals(codigo) || "EXPIRED".equals(codigo)) {
-                throw new FalhaRedeException("Instagram não conseguiu processar o vídeo (" + corta(s.path("status").asText(codigo))
+                throw new FalhaRedeException("Instagram não conseguiu processar o vídeo (" + corta(s.path("status").asString(codigo))
                         + "). Use MP4 (H.264), vertical 9:16, de 3 s a 15 min.");
             }
             esperar(PAUSA_MS);

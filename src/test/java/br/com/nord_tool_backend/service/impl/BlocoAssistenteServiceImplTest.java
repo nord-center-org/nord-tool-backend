@@ -4,7 +4,8 @@ import br.com.nord_tool_backend.dto.BlocoTrechoDto;
 import br.com.nord_tool_backend.repository.BlocoAssistenteRepository;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -36,7 +37,7 @@ class BlocoAssistenteServiceImplTest {
         AutorizacaoService autorizacao = mock(AutorizacaoService.class);
         when(autorizacao.exigir(org.mockito.ArgumentMatchers.any(br.com.nord_tool_backend.security.Modulo.class), org.mockito.ArgumentMatchers.any(br.com.nord_tool_backend.security.Acao.class))).thenReturn(new UsuarioAutenticado(EU, "eu@obra.com", "USUARIO",
                 Collections.emptyMap(), 0, Instant.now()));
-        service = new BlocoAssistenteServiceImpl(repository, autorizacao, new ObjectMapper());
+        service = new BlocoAssistenteServiceImpl(repository, autorizacao, new JsonMapper());
         when(repository.catalogo(eq(EU), anyInt())).thenReturn(Collections.emptyList());
         when(repository.trechos(eq(EU), anyInt())).thenReturn(Collections.emptyList());
     }

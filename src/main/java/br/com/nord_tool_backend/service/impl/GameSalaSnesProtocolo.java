@@ -1,9 +1,9 @@
 package br.com.nord_tool_backend.service.impl;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import java.util.Arrays;
 import java.util.regex.Pattern;
 
@@ -60,11 +60,11 @@ final class GameSalaSnesProtocolo {
     }
 
     boolean pronto(int vaga, JsonNode no) {
-        String hash = no.path("motor").asText("");
-        if (vaga < 0 || vaga >= VAGAS || !rom.equals(no.path("sha256").asText("")) || !HASH.matcher(hash).matches()
+        String hash = no.path("motor").asString("");
+        if (vaga < 0 || vaga >= VAGAS || !rom.equals(no.path("sha256").asString("")) || !HASH.matcher(hash).matches()
                 || !no.path("pal").isBoolean()) return false;
         if (estadoInicial != null && (!estadoInicial.motor.equals(hash)
-                || !estadoInicial.digest.equals(no.path("shaEstado").asText("")))) return false;
+                || !estadoInicial.digest.equals(no.path("shaEstado").asString("")))) return false;
         if (iniciou && (!hash.equals(motores[lider]) || no.path("pal").booleanValue() != pal[lider])) return false;
         motores[vaga] = hash;
         aceitaRelogio[vaga] = no.path("relogioServidor").isBoolean() && no.path("relogioServidor").booleanValue();

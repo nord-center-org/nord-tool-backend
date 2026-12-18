@@ -1,4 +1,7 @@
 spring:
+  # Jackson 3 com os mesmos padrões que o Boot usava no Jackson 2: a API devolve o mesmo JSON (SPEC-03 E04).
+  jackson:
+    use-jackson2-defaults: true
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
   # E-mail (recuperação de senha e avisos de cadastro). Sem NORD_MAIL_USERNAME o envio fica desligado (só log).
@@ -21,13 +24,15 @@ spring:
       max-file-size: 16MB
       max-request-size: 17MB
 
-server:
-  # O contrato de erro é do GlobalExceptionHandler; a página de erro padrão nunca expõe detalhes.
-  error:
-    include-message: never
-    include-stacktrace: never
-    include-binding-errors: never
-    include-exception: false
+  web:
+    error:
+      include-binding-errors: never
+
+      include-exception: false
+
+      include-message: never
+
+      include-stacktrace: never
 
 logging:
   pattern:

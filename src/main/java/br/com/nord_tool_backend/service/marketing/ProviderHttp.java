@@ -1,7 +1,8 @@
 package br.com.nord_tool_backend.service.marketing;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -12,6 +13,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.client.RestTemplate;
+import tools.jackson.core.JacksonException;
 
 import java.io.IOException;
 import java.net.URI;
@@ -22,7 +24,7 @@ import java.util.Map;
 abstract class ProviderHttp implements RedeSocialProvider {
 
     protected final RestTemplate http;
-    protected final ObjectMapper json = new ObjectMapper();
+    protected final ObjectMapper json = new JsonMapper();
 
     protected ProviderHttp(RestTemplate http) {
         this.http = http;
@@ -157,7 +159,7 @@ abstract class ProviderHttp implements RedeSocialProvider {
         if (corpo == null || corpo.isBlank()) return json.createObjectNode();
         try {
             return json.readTree(corpo);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             return json.createObjectNode();
         }
     }
@@ -168,10 +170,10 @@ abstract class ProviderHttp implements RedeSocialProvider {
         String[] caminhos = {"/error/message", "/error_description", "/error/errors/0/message", "/error/error_user_msg", "/error/code", "/message"};
         for (String c : caminhos) {
             JsonNode v = n.at(c);
-            if (v.isTextual() && !v.asText().isBlank()) return corta(v.asText());
+            if (v.isString() && !v.asString().isBlank()) return corta(v.asString());
         }
         JsonNode e = n.path("error");
-        if (e.isTextual()) return corta(e.asText());
+        if (e.isString()) return corta(e.asString());
         return "HTTP " + status;
     }
 
@@ -187,9 +189,9 @@ abstract class ProviderHttp implements RedeSocialProvider {
     protected static Long numero(JsonNode n) {
         if (n == null || n.isMissingNode() || n.isNull()) return null;
         if (n.isNumber()) return n.asLong();
-        if (n.isTextual()) {
+        if (n.isString()) {
             try {
-                return Long.parseLong(n.asText());
+                return Long.parseLong(n.asString());
             } catch (NumberFormatException e) {
                 return null;
             }
@@ -198,7 +200,7 @@ abstract class ProviderHttp implements RedeSocialProvider {
     }
 
     protected static String texto(JsonNode n) {
-        return n == null || n.isMissingNode() || n.isNull() ? null : n.asText();
+        return n == null || n.isMissingNode() || n.isNull() ? null : n.asString();
     }
 
     protected static String enc(String s) {

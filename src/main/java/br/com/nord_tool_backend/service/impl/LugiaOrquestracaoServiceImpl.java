@@ -6,9 +6,9 @@ import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.LugiaOrquestracaoService;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -209,7 +209,7 @@ public class LugiaOrquestracaoServiceImpl implements LugiaOrquestracaoService {
         JsonNode n = json.readTree(p.toFile());
         Pedido pedido = json.treeToValue(n.get("pedido"), Pedido.class);
         JsonNode segredos = n.path("reservas");
-        pedido.getEtapas().forEach(e -> e.setSegredo(segredos.path(e.getProvedor()).asText(null)));
+        pedido.getEtapas().forEach(e -> e.setSegredo(segredos.path(e.getProvedor()).asString(null)));
         return pedido;
     }
 

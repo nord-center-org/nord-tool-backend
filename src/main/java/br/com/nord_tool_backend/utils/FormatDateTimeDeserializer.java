@@ -1,16 +1,15 @@
 package br.com.nord_tool_backend.utils;
 
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonDeserializer;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
 
-import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 
-public class FormatDateTimeDeserializer extends JsonDeserializer<LocalDateTime> {
+public class FormatDateTimeDeserializer extends ValueDeserializer<LocalDateTime> {
 
     private static final DateTimeFormatter DATA =
             DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -23,9 +22,9 @@ public class FormatDateTimeDeserializer extends JsonDeserializer<LocalDateTime> 
 
     @Override
     public LocalDateTime deserialize(JsonParser parser,
-                                     DeserializationContext context) throws IOException {
+                                     DeserializationContext context) {
 
-        String value = parser.getText();
+        String value = parser.getString();
 
         if (value == null || value.isBlank()) {
             return null;

@@ -5,7 +5,6 @@ import br.com.nord_tool_backend.controller.response.NordHttpEnum;
 import br.com.nord_tool_backend.exception.FalhaInternaException;
 import br.com.nord_tool_backend.exception.LimiteRequisicoesException;
 import br.com.nord_tool_backend.exception.NordException;
-import com.fasterxml.jackson.databind.JsonMappingException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +20,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import tools.jackson.databind.DatabindException;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
@@ -150,9 +150,9 @@ public class GlobalExceptionHandler {
         if (causa instanceof IllegalArgumentException && lancadaPelaAplicacao(causa) && causa.getMessage() != null) {
             return causa.getMessage();
         }
-        if (ex.getCause() instanceof JsonMappingException) {
-            String campo = ((JsonMappingException) ex.getCause()).getPath().stream()
-                    .map(ref -> ref.getFieldName() != null ? ref.getFieldName() : "[" + ref.getIndex() + "]")
+        if (ex.getCause() instanceof DatabindException) {
+            String campo = ((DatabindException) ex.getCause()).getPath().stream()
+                    .map(ref -> ref.getPropertyName() != null ? ref.getPropertyName() : "[" + ref.getIndex() + "]")
                     .collect(Collectors.joining("."))
                     .replace(".[", "[");
             if (!campo.isEmpty()) {

@@ -3,7 +3,7 @@ package br.com.nord_tool_backend.service;
 import br.com.nord_tool_backend.dto.GameSalaDto;
 import br.com.nord_tool_backend.dto.GameSalaSnesResumoDto;
 import java.util.List;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.ObjectNode;
 import br.com.nord_tool_backend.websocket.CanalSala;
 
 public interface GameSalaService {

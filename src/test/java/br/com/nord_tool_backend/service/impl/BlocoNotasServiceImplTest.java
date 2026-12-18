@@ -14,7 +14,8 @@ import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.storage.ArmazenamentoService;
 import br.com.nord_tool_backend.storage.ArquivoConteudo;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -50,7 +51,7 @@ class BlocoNotasServiceImplTest {
     private AutorizacaoService autorizacao;
     private br.com.nord_tool_backend.repository.CompartilhamentoRepository compartilhamentos;
     private br.com.nord_tool_backend.service.BlocoVersaoGuardaService versoes;
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new JsonMapper();
 
     @BeforeEach
     void setUp() {
@@ -153,7 +154,7 @@ class BlocoNotasServiceImplTest {
     void abrePaginaComODesenho() {
         when(repository.pagina(10L, EU)).thenReturn(Optional.of(pagina(10L, null)));
         when(repository.conteudo(10L, EU)).thenReturn(Optional.of("{\"itens\":[{\"t\":\"tr\"}]}"));
-        assertEquals("tr", service.pagina(10L).getConteudo().path("itens").get(0).path("t").asText());
+        assertEquals("tr", service.pagina(10L).getConteudo().path("itens").get(0).path("t").asString());
         when(repository.conteudo(10L, EU)).thenReturn(Optional.of("quebrado"));
         assertTrue(service.pagina(10L).getConteudo().path("itens").isArray());
     }

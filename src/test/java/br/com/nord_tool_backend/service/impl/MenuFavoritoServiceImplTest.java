@@ -4,7 +4,8 @@ import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.repository.MenuFavoritoRepository;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -37,7 +38,7 @@ class MenuFavoritoServiceImplTest {
         AutorizacaoService autorizacao = mock(AutorizacaoService.class);
         when(autorizacao.exigirAutenticado()).thenReturn(new UsuarioAutenticado(EU, "eu@obra.com", "USUARIO",
                 Collections.emptyMap(), 0, Instant.now()));
-        service = new MenuFavoritoServiceImpl(repository, autorizacao, new ObjectMapper());
+        service = new MenuFavoritoServiceImpl(repository, autorizacao, new JsonMapper());
     }
 
     @Test

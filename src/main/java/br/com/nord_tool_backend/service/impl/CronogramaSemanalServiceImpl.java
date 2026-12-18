@@ -15,14 +15,15 @@ import br.com.nord_tool_backend.form.CronogramaInterpretarForm;
 import br.com.nord_tool_backend.repository.CronogramaSemanalRepository;
 import br.com.nord_tool_backend.service.CronogramaSemanalService;
 import br.com.nord_tool_backend.service.LugiaService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 
 import java.text.Normalizer;
 import java.time.LocalDate;
@@ -215,7 +216,7 @@ public class CronogramaSemanalServiceImpl implements CronogramaSemanalService {
     /** Ids de dia_semana: 1 = segunda … 5 = sexta, 7 = sábado (6 é "Sem agendamento" e não há domingo). */
     static final List<Integer> DIAS_VALIDOS = Arrays.asList(1, 2, 3, 4, 5, 7);
     static final int MAX_DEMANDAS = 10;
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = new JsonMapper();
     private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
     private static final DateTimeFormatter AGENDAMENTO = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
 
@@ -269,7 +270,7 @@ public class CronogramaSemanalServiceImpl implements CronogramaSemanalService {
         JsonNode raiz;
         try {
             raiz = ini >= 0 && fim > ini ? JSON.readTree(texto.substring(ini, fim + 1)) : null;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             raiz = null;
         }
         if (raiz == null || !raiz.isObject()) {
@@ -305,7 +306,7 @@ public class CronogramaSemanalServiceImpl implements CronogramaSemanalService {
 
     private static String textoOuNull(JsonNode n) {
         if (n == null || n.isNull() || !n.isValueNode()) return null;
-        String t = n.asText().trim();
+        String t = n.asString().trim();
         return t.isEmpty() || "null".equalsIgnoreCase(t) ? null : t;
     }
 

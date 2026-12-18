@@ -13,7 +13,8 @@ import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.ContextoFaseService;
 import br.com.nord_tool_backend.storage.ArmazenamentoService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -35,7 +36,7 @@ import static org.mockito.Mockito.when;
 
 class PlacaServiceImplTest {
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new JsonMapper();
     private PlacaRepository repository;
     private AutorizacaoService autorizacao;
     private ContextoFaseService contexto;
@@ -81,7 +82,7 @@ class PlacaServiceImplTest {
         salva.setTxValores("{\"cabecalho\":\"NEXT GUARULHOS\"}");
         when(repository.placa(20L)).thenReturn(Optional.of(salva));
         PlacaDto p = service.criar(form());
-        assertEquals("NEXT GUARULHOS", p.getValores().get("cabecalho").asText());
+        assertEquals("NEXT GUARULHOS", p.getValores().get("cabecalho").asString());
         verify(autorizacao).exigir(Modulo.PLACAS, Acao.ESCRITA);
     }
 
@@ -155,9 +156,9 @@ class PlacaServiceImplTest {
         salva.setTxValores("{}");
         when(repository.placa(20L)).thenReturn(Optional.of(salva));
         PlacaForm f = form();
-        com.fasterxml.jackson.databind.node.ObjectNode v = mapper.createObjectNode();
+        tools.jackson.databind.node.ObjectNode v = mapper.createObjectNode();
         v.put("livre", true);
-        com.fasterxml.jackson.databind.node.ArrayNode els = v.putObject("design").putArray("elementos");
+        tools.jackson.databind.node.ArrayNode els = v.putObject("design").putArray("elementos");
         for (int i = 0; i < 150; i++) els.addObject().put("id", "e" + i).put("texto", "x".repeat(200));
         f.setValores(v);
         service.criar(f);

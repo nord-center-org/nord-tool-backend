@@ -8,7 +8,8 @@ import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.MarketingRenderService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -32,7 +33,7 @@ class MarketingRenderServiceImplTest {
         when(auth.exigir(Modulo.MARKETING, Acao.LEITURA)).thenReturn(pessoa);
         when(pessoa.getId()).thenReturn(72L);
         Clock clock = Clock.fixed(Instant.parse("2026-12-04T18:00:00Z"), ZoneOffset.UTC);
-        servico = new MarketingRenderServiceImpl(spool.toString(), new ObjectMapper(), auth, clock);
+        servico = new MarketingRenderServiceImpl(spool.toString(), new JsonMapper(), auth, clock);
         form.setGancho("Menos copia e cola?");
         form.setCta("Solicite acesso");
         form.setRoteiro("Confira como funciona a Caixinha do NordTool.");

@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.guard;
 
+import org.springframework.boot.cache.test.autoconfigure.AutoConfigureCache;
 import br.com.nord_tool_backend.handler.GlobalExceptionHandler;
 import br.com.nord_tool_backend.security.JwtAuthenticationFilter;
 import br.com.nord_tool_backend.security.JwtServiceImpl;
@@ -9,14 +10,14 @@ import br.com.nord_tool_backend.service.SessaoService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.BeanDefinition;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.type.filter.AnnotationTypeFilter;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * arquivos, fotos e PDFs) e exige 401 sem token, exceto as rotas públicas explicitamente listadas.
  * Se alguém criar uma rota nova, ela entra na varredura automaticamente.
  */
+@AutoConfigureCache
 @WebMvcTest(controllers = RotasProtegidasGuardTest.Rota.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtServiceImpl.class, SecurityProperties.class, GlobalExceptionHandler.class})
 @TestPropertySource(properties = "nord-tool.security.jwt-secret=segredo-de-teste-com-mais-de-32-bytes!!")
@@ -60,7 +62,7 @@ class RotasProtegidasGuardTest {
             "GET /api/v1/nord-tool/central-equipe/entregas/github/callback"));
 
     @Autowired MockMvc mvc;
-    @MockBean SessaoService sessaoService;
+    @MockitoBean SessaoService sessaoService;
 
     @Test
     void todasAsRotasDosControllersExigemToken() throws Exception {

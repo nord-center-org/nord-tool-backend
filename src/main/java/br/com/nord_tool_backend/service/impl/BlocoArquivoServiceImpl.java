@@ -17,12 +17,12 @@ import br.com.nord_tool_backend.service.BlocoArquivoService;
 import br.com.nord_tool_backend.service.BlocoVersaoGuardaService;
 import br.com.nord_tool_backend.service.compartilhamento.NivelArquivo;
 import br.com.nord_tool_backend.service.compartilhamento.RecursoCompartilhado;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -195,7 +195,7 @@ public class BlocoArquivoServiceImpl implements BlocoArquivoService {
             try {
                 JsonNode n = mapper.readTree(conteudo);
                 if (n == null || !(n.isArray() || n.isObject())) throw new EntradaInvalidaException("Planilha inválida");
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 throw new EntradaInvalidaException("Planilha inválida", e);
             }
             return conteudo;
