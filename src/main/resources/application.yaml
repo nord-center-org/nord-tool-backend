@@ -1,7 +1,4 @@
 spring:
-  mvc:
-    pathmatch:
-      matching-strategy: ant_path_matcher
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
   # E-mail (recuperação de senha e avisos de cadastro). Sem NORD_MAIL_USERNAME o envio fica desligado (só log).

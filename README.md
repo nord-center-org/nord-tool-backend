@@ -1,5 +1,5 @@
 ## **Tecnologia**
-Java 21 · Spring Boot 2.7 · Spring JDBC (NamedParameterJdbcTemplate) · PostgreSQL · Spring Security (JWT) · Docker
+Java 21 · Spring Boot 3.5 · Spring JDBC (NamedParameterJdbcTemplate) · PostgreSQL · Spring Security (JWT) · Docker
 
 ## **Módulos da API** (prefixo `/api/v1/nord-tool`)
 Apartamentos (vistorias, termos de reprova e fotos) · Controle de chaves · Cronograma semanal · Casamento · Caixinha · Financeiro · Autenticação.

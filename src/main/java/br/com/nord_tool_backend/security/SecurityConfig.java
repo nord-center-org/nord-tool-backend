@@ -17,6 +17,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
 
@@ -56,8 +57,8 @@ public class SecurityConfig {
                                 escreverErro(mapper, res, NordHttpEnum.HTTP_403, "ACESSO_NEGADO", "Acesso negado")));
 
         http.headers(headers -> headers
-                .frameOptions(options -> options.deny()
-                        .referrerPolicy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+                .frameOptions(options -> options.deny())
+                .referrerPolicy(policy -> policy.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
                 .httpStrictTransportSecurity(security -> security.includeSubDomains(true).maxAgeInSeconds(31_536_000)));
         if (!local) {
             // A API só devolve JSON e arquivos: nenhuma origem pode carregar script ou embutir as respostas.
@@ -65,6 +66,9 @@ public class SecurityConfig {
         }
 
         http.authorizeHttpRequests(requests -> requests
+                // Spring Security 6 autoriza também os despachos ASYNC (SSE do Lugia) e ERROR; o filtro JWT
+                // (OncePerRequestFilter) não roda neles, então a requisição original já foi autorizada.
+                .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(HttpMethod.POST, API + "/auth/login", API + "/auth/cadastro", API + "/auth/esqueci-senha", API + "/auth/redefinir-senha", API + "/auth/definir-senha", API + "/auth/confirmar-email", API + "/auth/reenviar-confirmacao", API + "/auth/aparelho/entrar", API + "/auth/aparelho/sair").permitAll()
                 .requestMatchers(HttpMethod.GET, API + "/health", "/nord-tool/health").permitAll()
