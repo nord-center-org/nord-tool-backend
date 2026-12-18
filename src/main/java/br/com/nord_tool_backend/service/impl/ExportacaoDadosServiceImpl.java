@@ -48,6 +48,15 @@ public class ExportacaoDadosServiceImpl implements ExportacaoDadosService {
     private static Map<String, List<String>> catalogo() {
         Map<String, List<String>> m = new LinkedHashMap<>();
         m.put("CONTA", List.of("USUARIO", "ACEITES", "AVATAR", "MENU_FAVORITO", "NOTIFICACAO_PREFERENCIA"));
+        m.put("FINANCEIRO", List.of("PESSOAS", "LANCAMENTOS", "LEITURAS_FATURA", "INVESTIMENTOS", "OPERACOES", "PROVENTOS"));
+        m.put("CAIXINHA", List.of("RESPONSAVEIS", "LANCAMENTOS"));
+        m.put("CASAMENTO", List.of("CONVIDADOS", "FORNECEDORES", "MARCOS", "CONFIGURACAO", "ARTES"));
+        m.put("TREINO", List.of("TREINOS", "EXERCICIOS", "SESSOES", "SESSOES_EXERCICIOS", "MEDIDAS", "DIETA_PERFIL",
+                "DIETA_PRATOS", "DIETA_RECEITAS"));
+        m.put("ESTUDOS", List.of("CURSOS", "MATERIAS", "AVALIACOES", "CADERNOS", "PAGINAS", "ARQUIVOS_TEXTO", "MAPAS_MENTAIS"));
+        m.put("ATENDIMENTO", List.of("CHAMADOS", "MENSAGENS"));
+        m.put("LUGIA", List.of("CONVERSAS", "MENSAGENS"));
+        m.put("GAMES", List.of("PARTIDAS", "CONQUISTAS", "COPAS", "CARREIRA", "FAVORITOS", "PONTOS_DAVI_JOB"));
         return m;
     }
 

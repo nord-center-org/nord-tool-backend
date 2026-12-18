@@ -76,7 +76,7 @@ class ExportacaoDadosServiceImplTest {
 
     @Test
     void modulosListaOsQuePodemSerBaixadosSozinhos() {
-        assertEquals(List.of("conta"), service.modulos());
+        assertEquals(List.of("conta", "financeiro", "caixinha", "casamento", "treino", "estudos", "atendimento", "lugia", "games"), service.modulos());
     }
 
     @Test
@@ -94,7 +94,8 @@ class ExportacaoDadosServiceImplTest {
 
         Map<String, String> zip = abrir(saida.toByteArray());
         assertEquals(List.of("leia-me.txt", "conta/usuario.json", "conta/aceites.json", "conta/avatar.json",
-                "conta/menu_favorito.json", "conta/notificacao_preferencia.json"), List.copyOf(zip.keySet()));
+                "conta/menu_favorito.json", "conta/notificacao_preferencia.json"), List.copyOf(zip.keySet()).subList(0, 6));
+        assertTrue(zip.containsKey("financeiro/lancamentos.json") && zip.containsKey("casamento/convidados.json"));
         assertEquals("[{\"nome\":\"Ana\",\"celular\":null}]", zip.get("conta/usuario.json"));
         assertTrue(zip.get("conta/aceites.json").contains("TERMOS_USO"));
         assertEquals("[]", zip.get("conta/avatar.json"));
@@ -112,6 +113,7 @@ class ExportacaoDadosServiceImplTest {
         service.escrever(p, saida);
         Map<String, String> zip = abrir(saida.toByteArray());
         assertTrue(zip.containsKey("conta/usuario.json"));
+        assertFalse(zip.containsKey("financeiro/lancamentos.json"));
         assertTrue(zip.get("leia-me.txt").contains("só o módulo conta"));
         verify(repository, never()).registrarConclusao(any(), any());
         verify(repository, never()).ultimaConclusao(any());
