@@ -10,9 +10,9 @@ updates:
       jjwt:
         patterns: ["io.jsonwebtoken:*"]
     ignore:
-      # Linha Spring Boot fixada em 3.5.x (SPEC-03 E03; a 4.x é a E04): só patches.
+      # Spring Boot 4.x (SPEC-03 E04): minor e patch chegam pelo Dependabot; a próxima major é migração planejada.
       - dependency-name: "org.springframework.boot:spring-boot-starter-parent"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: "/"
     target-branch: develop

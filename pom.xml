@@ -13,16 +13,13 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.11</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
     <properties>
         <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <!-- O SDK da Anthropic (Lugia) exige Kotlin 1.9 e OkHttp 4.12; o Spring Boot 2.7 gerencia versões mais antigas. -->
-        <kotlin.version>1.9.25</kotlin.version>
-        <okhttp.version>4.12.0</okhttp.version>
         <!-- Cobertura mínima de linhas dos *ServiceImpl (gate do jacoco:check no mvn verify). -->
         <cobertura.minima>0.90</cobertura.minima>
     </properties>
@@ -93,7 +90,7 @@
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-            <version>3.0.3</version>
+            <version>3.3.0</version>
         </dependency>
 
         <!-- Exception / Commons Lang3 (gerenciado pelo parent do Spring Boot) -->
@@ -174,7 +171,7 @@
         <dependency>
             <groupId>com.anthropic</groupId>
             <artifactId>anthropic-java</artifactId>
-            <version>3.19.0</version>
+            <version>3.24.0</version>
         </dependency>
     </dependencies>
 
