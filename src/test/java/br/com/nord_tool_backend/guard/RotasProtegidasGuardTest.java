@@ -9,14 +9,14 @@ import br.com.nord_tool_backend.service.SessaoService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.BeanDefinition;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.type.filter.AnnotationTypeFilter;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -60,7 +60,7 @@ class RotasProtegidasGuardTest {
             "GET /api/v1/nord-tool/central-equipe/entregas/github/callback"));
 
     @Autowired MockMvc mvc;
-    @MockBean SessaoService sessaoService;
+    @MockitoBean SessaoService sessaoService;
 
     @Test
     void todasAsRotasDosControllersExigemToken() throws Exception {

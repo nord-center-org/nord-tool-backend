@@ -7,7 +7,8 @@ import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.LugiaOrquestracaoService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -33,7 +34,9 @@ class LugiaOrquestracaoServiceImplTest {
     private final AutorizacaoService auth = mock(AutorizacaoService.class);
     private final UsuarioAutenticado user = mock(UsuarioAutenticado.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-04T19:00:00Z"), ZoneOffset.UTC);
-    private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper json = JsonMapper.builder()
+            .findAndAddModules()
+            .build();
     private LugiaOrquestracaoService servico;
 
     @BeforeEach void iniciar() {
@@ -92,7 +95,7 @@ class LugiaOrquestracaoServiceImplTest {
         String novo = json.writeValueAsString(Map.of("tarefa", marcador, "provedores", List.of("codex")));
         var criacao = web.perform(post(base).contentType(MediaType.APPLICATION_JSON).content(novo))
                 .andExpect(status().isCreated()).andReturn();
-        String id = json.readTree(criacao.getResponse().getContentAsByteArray()).path("body").path("id").asText();
+        String id = json.readTree(criacao.getResponse().getContentAsByteArray()).path("body").path("id").asString();
         assertFalse(id.isBlank());
         String pedidoReserva = json.writeValueAsString(Map.of("provedor", "codex"));
         web.perform(post(base + "/executor/reservar").contentType(MediaType.APPLICATION_JSON).content(pedidoReserva))
@@ -103,7 +106,7 @@ class LugiaOrquestracaoServiceImplTest {
                         .content(pedidoReserva)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.body.id").value(id)).andExpect(jsonPath("$.body.tarefa").value(marcador))
                 .andReturn();
-        String reserva = json.readTree(executavel.getResponse().getContentAsByteArray()).path("body").path("reserva").asText();
+        String reserva = json.readTree(executavel.getResponse().getContentAsByteArray()).path("body").path("reserva").asString();
         String diff = String.join("\n", "Proposta para revisão.", "diff --git a/index.html b/index.html",
                 "--- a/index.html", "+++ b/index.html", "@@ -7 +7 @@",
                 "-Descrição antiga", "+Organize obras, rotina e projetos com o NordTool.");

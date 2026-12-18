@@ -5,11 +5,11 @@ import br.com.nord_tool_backend.repository.BlocoAssistenteRepository;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.BlocoAssistenteService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
 
-import java.io.IOException;
 import java.text.Normalizer;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -94,14 +94,14 @@ public class BlocoAssistenteServiceImpl implements BlocoAssistenteService {
         if (raiz == null) return "";
         List<String> linhas = new ArrayList<>();
         for (JsonNode item : raiz.path("itens")) {
-            if (!"tx".equals(item.path("t").asText())) continue;
+            if (!"tx".equals(item.path("t").asString())) continue;
             String texto;
             if (item.path("r").isArray() && item.path("r").size() > 0) {
                 StringBuilder sb = new StringBuilder();
-                for (JsonNode trecho : item.path("r")) sb.append(trecho.path("t").asText(""));
+                for (JsonNode trecho : item.path("r")) sb.append(trecho.path("t").asString(""));
                 texto = sb.toString();
             } else {
-                texto = item.path("txt").asText("");
+                texto = item.path("txt").asString("");
             }
             if (!texto.trim().isEmpty()) linhas.add(texto.trim());
         }
@@ -121,7 +121,7 @@ public class BlocoAssistenteServiceImpl implements BlocoAssistenteService {
                 linhas.computeIfAbsent(cel.path("r").asInt(), k -> new TreeMap<>()).put(cel.path("c").asInt(), valor);
             }
             if (linhas.isEmpty()) continue;
-            String nome = aba.path("name").asText("Aba");
+            String nome = aba.path("name").asString("Aba");
             linhas.forEach((r, colunas) -> {
                 List<String> celulas = new ArrayList<>();
                 colunas.forEach((c, v) -> celulas.add(coluna(c) + (r + 1) + "=" + v));
@@ -133,16 +133,16 @@ public class BlocoAssistenteServiceImpl implements BlocoAssistenteService {
 
     private static String valorDaCelula(JsonNode v) {
         if (v.isMissingNode() || v.isNull()) return "";
-        if (v.isValueNode()) return v.asText("").trim();
-        String texto = v.path("m").isValueNode() ? v.path("m").asText("") : "";
-        if (texto.isEmpty() && v.path("v").isValueNode()) texto = v.path("v").asText("");
+        if (v.isValueNode()) return v.asString("").trim();
+        String texto = v.path("m").isValueNode() ? v.path("m").asString("") : "";
+        if (texto.isEmpty() && v.path("v").isValueNode()) texto = v.path("v").asString("");
         if (texto.isEmpty() && v.path("ct").path("s").isArray()) {
             StringBuilder sb = new StringBuilder();
-            for (JsonNode s : v.path("ct").path("s")) sb.append(s.path("v").asText(""));
+            for (JsonNode s : v.path("ct").path("s")) sb.append(s.path("v").asString(""));
             texto = sb.toString();
         }
         texto = texto.trim();
-        String formula = v.path("f").asText("");
+        String formula = v.path("f").asString("");
         return formula.isEmpty() || texto.isEmpty() ? texto : texto + " (" + formula + ")";
     }
 
@@ -167,7 +167,7 @@ public class BlocoAssistenteServiceImpl implements BlocoAssistenteService {
         if (conteudo == null || conteudo.trim().isEmpty()) return null;
         try {
             return json.readTree(conteudo);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             // Conteúdo estragado não impede o chat: o item só fica sem texto.
             return null;
         }

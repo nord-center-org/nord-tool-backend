@@ -1,10 +1,10 @@
 package br.com.nord_tool_backend.service.investimento;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -54,7 +54,7 @@ public class BrapiCotacaoProvider implements CotacaoProvider {
         JsonNode preco = resultado.path("regularMarketPrice");
         if (!preco.isNumber() || preco.decimalValue().signum() <= 0) return Optional.empty();
         Instant momento = Instant.now();
-        String hora = resultado.path("regularMarketTime").asText("");
+        String hora = resultado.path("regularMarketTime").asString("");
         if (!hora.isEmpty()) {
             try {
                 momento = Instant.parse(hora);
@@ -96,7 +96,7 @@ public class BrapiCotacaoProvider implements CotacaoProvider {
     }
 
     private static LocalDate data(JsonNode no) {
-        String texto = no.asText("");
+        String texto = no.asString("");
         if (texto.length() < 10) return null;
         try {
             return LocalDate.parse(texto.substring(0, 10));

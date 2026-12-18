@@ -1,6 +1,6 @@
 package br.com.nord_tool_backend.service.lugia;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 

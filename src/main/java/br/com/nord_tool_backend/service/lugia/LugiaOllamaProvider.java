@@ -2,10 +2,10 @@ package br.com.nord_tool_backend.service.lugia;
 
 import br.com.nord_tool_backend.dto.LugiaMensagemDto;
 import br.com.nord_tool_backend.dto.LugiaParteDto;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.annotation.Order;
@@ -71,14 +71,14 @@ public class LugiaOllamaProvider implements LugiaIaProvider {
                     Duration.ofMillis(props.getPrimeiroPedacoMs()), linha -> {
                         if (relogio.getAsLong() > limite) throw new TempoEsgotado();
                         JsonNode ev = ler(linha);
-                        if (ev.hasNonNull("error")) throw new ErroDoModelo(ev.path("error").asText());
-                        String delta = ev.path("message").path("content").asText("");
+                        if (ev.hasNonNull("error")) throw new ErroDoModelo(ev.path("error").asString());
+                        String delta = ev.path("message").path("content").asString("");
                         if (!delta.isEmpty()) {
                             texto.append(delta);
                             aoTexto.accept(delta);
                         }
                         if (ev.path("done").asBoolean(false)) {
-                            motivo[0] = ev.path("done_reason").asText("stop");
+                            motivo[0] = ev.path("done_reason").asString("stop");
                             uso[0] = ev.path("prompt_eval_count").asInt();
                             uso[1] = ev.path("eval_count").asInt();
                         }

@@ -4,12 +4,12 @@ import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.repository.MenuFavoritoRepository;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.MenuFavoritoService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -54,7 +54,7 @@ public class MenuFavoritoServiceImpl implements MenuFavoritoService {
         List<String> lista = new ArrayList<>(unicos);
         try {
             repository.salvar(eu, mapper.writeValueAsString(lista));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new EntradaInvalidaException("Favoritos inválidos", e);
         }
         return lista;
@@ -64,7 +64,7 @@ public class MenuFavoritoServiceImpl implements MenuFavoritoService {
         try {
             List<String> l = mapper.readValue(json, LISTA);
             return l == null ? Collections.emptyList() : l;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return Collections.emptyList();
         }
     }

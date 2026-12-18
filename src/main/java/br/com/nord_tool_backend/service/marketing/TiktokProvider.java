@@ -1,10 +1,10 @@
 package br.com.nord_tool_backend.service.marketing;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
@@ -84,17 +84,17 @@ public class TiktokProvider extends ProviderHttp {
     }
 
     private TokensRede tokens(JsonNode t, TokensRede atual) {
-        String acesso = t.path("access_token").asText("");
+        String acesso = t.path("access_token").asString("");
         if (acesso.isEmpty()) {
-            throw new FalhaRedeException("TikTok recusou: " + t.path("error_description").asText(t.path("error").asText("sem acesso")));
+            throw new FalhaRedeException("TikTok recusou: " + t.path("error_description").asString(t.path("error").asString("sem acesso")));
         }
-        String renovacao = t.path("refresh_token").asText(atual == null ? null : atual.getTokenRenovacao());
+        String renovacao = t.path("refresh_token").asString(atual == null ? null : atual.getTokenRenovacao());
         if (atual != null) {
             return new TokensRede(acesso, renovacao, expira(t, "expires_in"), atual.getIdExterno(), atual.getNome(), atual.getFoto());
         }
         JsonNode u = usuario(acesso);
-        return new TokensRede(acesso, renovacao, expira(t, "expires_in"), t.path("open_id").asText(u.path("open_id").asText("")),
-                u.path("display_name").asText("TikTok"), texto(u.path("avatar_url")));
+        return new TokensRede(acesso, renovacao, expira(t, "expires_in"), t.path("open_id").asString(u.path("open_id").asString("")),
+                u.path("display_name").asString("TikTok"), texto(u.path("avatar_url")));
     }
 
     private JsonNode usuario(String acesso) {
@@ -105,8 +105,8 @@ public class TiktokProvider extends ProviderHttp {
 
     /** O TikTok responde 200 com {@code error.code} diferente de "ok" em alguns erros. */
     private void verificar(JsonNode r) {
-        String codigo = r.at("/error/code").asText("ok");
-        if (!"ok".equals(codigo)) throw new FalhaRedeException("TikTok recusou: " + corta(r.at("/error/message").asText(codigo)));
+        String codigo = r.at("/error/code").asString("ok");
+        if (!"ok".equals(codigo)) throw new FalhaRedeException("TikTok recusou: " + corta(r.at("/error/message").asString(codigo)));
     }
 
     @Override
@@ -121,9 +121,9 @@ public class TiktokProvider extends ProviderHttp {
         for (JsonNode v : r.at("/data/videos")) {
             Long views = numero(v.path("view_count"));
             if (views != null) total += views;
-            String titulo = v.path("title").asText(v.path("video_description").asText(""));
+            String titulo = v.path("title").asString(v.path("video_description").asString(""));
             long criado = v.path("create_time").asLong(0);
-            posts.add(new PostRede(v.path("id").asText(), titulo, texto(v.path("cover_image_url")), texto(v.path("share_url")),
+            posts.add(new PostRede(v.path("id").asString(), titulo, texto(v.path("cover_image_url")), texto(v.path("share_url")),
                     criado > 0 ? java.time.Instant.ofEpochSecond(criado).toString() : null, views, numero(v.path("like_count")),
                     numero(v.path("comment_count"))));
         }
@@ -143,7 +143,7 @@ public class TiktokProvider extends ProviderHttp {
     public Map<String, Object> contaFilaPrivada(String acesso) {
         JsonNode info = infoCriador(acesso);
         Map<String, Object> r = new LinkedHashMap<>();
-        r.put("apelido", info.path("creator_nickname").asText(""));
+        r.put("apelido", info.path("creator_nickname").asString(""));
         r.put("privado", visibilidades(info).contains(PRIVADO));
         r.put("duracaoMaximaSegundos", info.path("max_video_post_duration_sec").asInt(0));
         return r;
@@ -181,7 +181,7 @@ public class TiktokProvider extends ProviderHttp {
 
     private static List<String> visibilidades(JsonNode dados) {
         List<String> opcoes = new ArrayList<>();
-        dados.path("privacy_level_options").forEach(o -> opcoes.add(o.asText()));
+        dados.path("privacy_level_options").forEach(o -> opcoes.add(o.asString()));
         return opcoes;
     }
 
@@ -212,8 +212,8 @@ public class TiktokProvider extends ProviderHttp {
         fonte.put("total_chunk_count", partes[1]);
         JsonNode r = postJson(API + "/post/publish/video/init/", acesso, corpo.toString());
         verificar(r);
-        String publishId = r.at("/data/publish_id").asText("");
-        String uploadUrl = r.at("/data/upload_url").asText("");
+        String publishId = r.at("/data/publish_id").asString("");
+        String uploadUrl = r.at("/data/upload_url").asString("");
         if (publishId.isEmpty() || publishId.length() > 64 || uploadUrl.isEmpty()) {
             throw new FalhaRedeException("TikTok não confirmou a abertura do envio.");
         }
@@ -248,7 +248,7 @@ public class TiktokProvider extends ProviderHttp {
         ObjectNode corpo = json.createObjectNode().put("publish_id", publishId);
         JsonNode r = postJson(API + "/post/publish/status/fetch/", acesso, corpo.toString());
         verificar(r);
-        String status = r.at("/data/status").asText("");
+        String status = r.at("/data/status").asString("");
         if ("PUBLISH_COMPLETE".equals(status)) return "PRIVADO";
         if ("FAILED".equals(status)) return "ERRO";
         return "PROCESSANDO";
@@ -260,13 +260,13 @@ public class TiktokProvider extends ProviderHttp {
         for (int i = 0; i < TENTATIVAS; i++) {
             JsonNode r = postJson(API + "/post/publish/status/fetch/", acesso, corpo.toString());
             verificar(r);
-            String status = r.at("/data/status").asText("");
+            String status = r.at("/data/status").asString("");
             if ("PUBLISH_COMPLETE".equals(status)) {
                 JsonNode ids = r.at("/data/publicaly_available_post_id");
-                return ids.isArray() && ids.size() > 0 ? ids.get(0).asText() : null;
+                return ids.isArray() && ids.size() > 0 ? ids.get(0).asString() : null;
             }
             if ("FAILED".equals(status)) {
-                throw new FalhaRedeException("TikTok não publicou: " + corta(r.at("/data/fail_reason").asText("falhou")));
+                throw new FalhaRedeException("TikTok não publicou: " + corta(r.at("/data/fail_reason").asString("falhou")));
             }
             esperar(PAUSA_MS);
         }

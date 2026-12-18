@@ -12,7 +12,8 @@ import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -51,7 +52,7 @@ class MapaMentalServiceImplTest {
         UsuarioAutenticado u = mock(UsuarioAutenticado.class);
         when(u.getId()).thenReturn(EU);
         when(autorizacao.exigir(any(Modulo.class), any(Acao.class))).thenReturn(u);
-        service = new MapaMentalServiceImpl(repository, autorizacao, new ObjectMapper());
+        service = new MapaMentalServiceImpl(repository, autorizacao, new JsonMapper());
     }
 
     private static MapaMentalDto mapa(Long id, String tipo, Long dono) {

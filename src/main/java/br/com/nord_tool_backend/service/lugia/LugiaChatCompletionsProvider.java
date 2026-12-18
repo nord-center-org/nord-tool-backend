@@ -2,10 +2,10 @@ package br.com.nord_tool_backend.service.lugia;
 
 import br.com.nord_tool_backend.dto.LugiaMensagemDto;
 import br.com.nord_tool_backend.dto.LugiaParteDto;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Collections;
@@ -51,12 +51,12 @@ abstract class LugiaChatCompletionsProvider implements LugiaIaProvider {
                     json.writeValueAsString(corpo), dado -> {
                         JsonNode ev = ler(dado);
                         JsonNode escolha = ev.path("choices").path(0);
-                        String delta = escolha.path("delta").path("content").asText("");
+                        String delta = escolha.path("delta").path("content").asString("");
                         if (!delta.isEmpty()) {
                             texto.append(delta);
                             aoTexto.accept(delta);
                         }
-                        if (escolha.hasNonNull("finish_reason")) motivo[0] = escolha.path("finish_reason").asText();
+                        if (escolha.hasNonNull("finish_reason")) motivo[0] = escolha.path("finish_reason").asString();
                         JsonNode u = ev.path("usage");
                         if (u.isObject()) {
                             uso[0] = u.path("prompt_tokens").asInt();

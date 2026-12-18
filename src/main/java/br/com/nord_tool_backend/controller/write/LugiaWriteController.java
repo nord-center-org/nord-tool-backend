@@ -8,7 +8,7 @@ import br.com.nord_tool_backend.form.LugiaChatForm;
 import br.com.nord_tool_backend.form.LugiaTituloForm;
 import br.com.nord_tool_backend.service.LugiaService;
 import br.com.nord_tool_backend.service.lugia.LugiaSaida;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.core.JacksonException;
 
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -122,7 +123,7 @@ public class LugiaWriteController implements BaseResponse {
                 escritor.write("event: " + evento + "\ndata: " + json.writeValueAsString(dados) + "\n\n");
                 escritor.flush();
                 if (escritor.checkError()) desconectado = true;
-            } catch (IOException e) {
+            } catch (JacksonException e) {
                 desconectado = true;
             }
         }

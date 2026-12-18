@@ -10,7 +10,7 @@ import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.CentralEntregasService;
 import br.com.nord_tool_backend.service.GithubOAuthService;
 import br.com.nord_tool_backend.service.github.GithubCliente;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -183,15 +183,15 @@ public class CentralEntregasServiceImpl implements CentralEntregasService {
     private CentralEntregasDto.Job detalharJob(JsonNode item) {
         CentralEntregasDto.Job job = new CentralEntregasDto.Job();
         job.setId(item.path("id").asLong());
-        job.setNome(item.path("name").asText(""));
-        job.setStatus(item.path("status").asText(null));
-        job.setConclusao(item.path("conclusion").asText(null));
-        job.setUrl(linkGithub(item.path("html_url").asText(null)));
+        job.setNome(item.path("name").asString(""));
+        job.setStatus(item.path("status").asString(null));
+        job.setConclusao(item.path("conclusion").asString(null));
+        job.setUrl(linkGithub(item.path("html_url").asString(null)));
         for (JsonNode passo : item.path("steps")) {
             CentralEntregasDto.Etapa etapa = new CentralEntregasDto.Etapa();
-            etapa.setNome(passo.path("name").asText(""));
-            etapa.setStatus(passo.path("status").asText(null));
-            etapa.setConclusao(passo.path("conclusion").asText(null));
+            etapa.setNome(passo.path("name").asString(""));
+            etapa.setStatus(passo.path("status").asString(null));
+            etapa.setConclusao(passo.path("conclusion").asString(null));
             job.getEtapas().add(etapa);
         }
         return job;
@@ -223,7 +223,7 @@ public class CentralEntregasServiceImpl implements CentralEntregasService {
                 }
                 JsonNode resultado = github.merge(caminho, revisao, conexao.token());
                 log.info("Merge confirmado pela Central: github={}, repo={}, pr={}.", conexao.login(), repo, numero);
-                return new CentralEntregasDto.ResultadoMerge(true, resultado.path("sha").asText(null));
+                return new CentralEntregasDto.ResultadoMerge(true, resultado.path("sha").asString(null));
             } catch (GithubCliente.GithubFalha e) {
                 throw new ConflitoException(e.getMessage());
             } finally {
@@ -234,20 +234,20 @@ public class CentralEntregasServiceImpl implements CentralEntregasService {
 
     private static String validarPr(JsonNode pr, String repo, String revisao) {
         String destino = ORG_NORD + "/" + repo;
-        if (!revisao.equals(pr.path("head").path("sha").asText())) {
+        if (!revisao.equals(pr.path("head").path("sha").asString())) {
             throw new ConflitoException("O PR recebeu novos commits. Atualize e confira a revisão.");
         }
-        if (!"open".equals(pr.path("state").asText()) || pr.path("merged").asBoolean(true)
+        if (!"open".equals(pr.path("state").asString()) || pr.path("merged").asBoolean(true)
                 || pr.path("draft").asBoolean(true)
-                || !"develop".equals(pr.path("base").path("ref").asText())
-                || !destino.equals(pr.path("base").path("repo").path("full_name").asText())
-                || !destino.equals(pr.path("head").path("repo").path("full_name").asText())) {
+                || !"develop".equals(pr.path("base").path("ref").asString())
+                || !destino.equals(pr.path("base").path("repo").path("full_name").asString())
+                || !destino.equals(pr.path("head").path("repo").path("full_name").asString())) {
             throw new ConflitoException("Só é possível mesclar PRs abertos, fora de rascunho, do mesmo repositório para develop.");
         }
-        if (!pr.path("mergeable").asBoolean(false) || !"clean".equals(pr.path("mergeable_state").asText())) {
+        if (!pr.path("mergeable").asBoolean(false) || !"clean".equals(pr.path("mergeable_state").asString())) {
             throw new ConflitoException("O GitHub ainda não confirmou um merge limpo. Confira conflitos, branch atrasada e verificações.");
         }
-        String base = pr.path("base").path("sha").asText();
+        String base = pr.path("base").path("sha").asString();
         if (!base.matches("[a-f0-9]{40}")) throw new ConflitoException("Não foi possível confirmar a revisão da branch de destino.");
         return base;
     }
@@ -258,12 +258,12 @@ public class CentralEntregasServiceImpl implements CentralEntregasService {
         Set<String> verificados = new HashSet<>();
         // O endpoint retorna primeiro as execuções mais recentes; nunca use o sucesso de uma execução anterior.
         for (JsonNode execucao : execucoes) {
-            String arquivo = execucao.path("path").asText("");
-            if (!obrigatorios.containsKey(arquivo) || !revisao.equals(execucao.path("head_sha").asText())
-                    || !"pull_request".equals(execucao.path("event").asText()) || !verificados.add(arquivo)) continue;
+            String arquivo = execucao.path("path").asString("");
+            if (!obrigatorios.containsKey(arquivo) || !revisao.equals(execucao.path("head_sha").asString())
+                    || !"pull_request".equals(execucao.path("event").asString()) || !verificados.add(arquivo)) continue;
             long id = execucao.path("id").asLong();
-            if (id <= 0 || !"completed".equals(execucao.path("status").asText())
-                    || !"success".equals(execucao.path("conclusion").asText())) {
+            if (id <= 0 || !"completed".equals(execucao.path("status").asString())
+                    || !"success".equals(execucao.path("conclusion").asString())) {
                 throw new ConflitoException("O pipeline obrigatório ainda não passou nesta revisão.");
             }
             validarJobs(github.getComUsuario(base + "/actions/runs/" + id + "/jobs?per_page=100", token), obrigatorios.get(arquivo));
@@ -280,11 +280,11 @@ public class CentralEntregasServiceImpl implements CentralEntregasService {
             throw new ConflitoException("O GitHub não retornou todos os jobs do pipeline.");
         }
         for (JsonNode job : jobs) {
-            String nome = job.path("name").asText();
-            String conclusao = job.path("conclusion").asText();
+            String nome = job.path("name").asString();
+            String conclusao = job.path("conclusion").asString();
             boolean sucesso = "success".equals(conclusao);
             boolean opcionalSemFalha = !obrigatorios.contains(nome) && Set.of("skipped", "neutral").contains(conclusao);
-            if (!"completed".equals(job.path("status").asText()) || !(sucesso || opcionalSemFalha)) {
+            if (!"completed".equals(job.path("status").asString()) || !(sucesso || opcionalSemFalha)) {
                 throw new ConflitoException("Ainda há jobs pendentes ou com falha. Confira a execução no GitHub.");
             }
             if (sucesso) passou.add(nome);
@@ -309,7 +309,7 @@ public class CentralEntregasServiceImpl implements CentralEntregasService {
         try {
             for (JsonNode p : consulta.apply(base + "/pulls?state=open&sort=updated&direction=desc&per_page=" + MAX_ABERTOS)) {
                 CentralEntregasDto.Pr pr = pr(p);
-                pr.setCi(ci(base, p.path("head").path("sha").asText(""), consulta));
+                pr.setCi(ci(base, p.path("head").path("sha").asString(""), consulta));
                 repo.getAbertos().add(pr);
             }
         } catch (GithubCliente.GithubFalha e) {
@@ -318,7 +318,7 @@ public class CentralEntregasServiceImpl implements CentralEntregasService {
         try {
             Instant limite = agora.minus(JANELA_MESCLADOS);
             for (JsonNode p : consulta.apply(base + "/pulls?state=closed&sort=updated&direction=desc&per_page=30")) {
-                String mescladoEm = p.path("merged_at").asText(null);
+                String mescladoEm = p.path("merged_at").asString(null);
                 if (mescladoEm == null || mescladoEm.isEmpty() || "null".equals(mescladoEm)) continue;
                 if (Instant.parse(mescladoEm).isBefore(limite)) continue;
                 CentralEntregasDto.Pr pr = pr(p);
@@ -345,17 +345,17 @@ public class CentralEntregasServiceImpl implements CentralEntregasService {
     private CentralEntregasDto.Pr pr(JsonNode p) {
         CentralEntregasDto.Pr pr = new CentralEntregasDto.Pr();
         pr.setNumero(p.path("number").asInt());
-        pr.setTitulo(p.path("title").asText(""));
-        pr.setAutor(p.path("user").path("login").asText(null));
-        pr.setBranch(p.path("head").path("ref").asText(null));
+        pr.setTitulo(p.path("title").asString(""));
+        pr.setAutor(p.path("user").path("login").asString(null));
+        pr.setBranch(p.path("head").path("ref").asString(null));
         pr.setOrigem(pr.getBranch());
-        pr.setDestino(p.path("base").path("ref").asText(null));
-        pr.setHeadSha(p.path("head").path("sha").asText(null));
+        pr.setDestino(p.path("base").path("ref").asString(null));
+        pr.setHeadSha(p.path("head").path("sha").asString(null));
         JsonNode mergeavel = p.path("mergeable");
         pr.setMergeavel(mergeavel.isBoolean() ? mergeavel.asBoolean() : null);
-        pr.setUrl(linkGithub(p.path("html_url").asText(null)));
+        pr.setUrl(linkGithub(p.path("html_url").asString(null)));
         pr.setRascunho(p.path("draft").asBoolean(false));
-        pr.setAtualizadoEm(p.path("updated_at").asText(null));
+        pr.setAtualizadoEm(p.path("updated_at").asString(null));
         return pr;
     }
 
@@ -377,8 +377,8 @@ public class CentralEntregasServiceImpl implements CentralEntregasService {
         boolean sucesso = false;
         boolean inconclusivo = false;
         for (JsonNode c : runs) {
-            String conclusao = c.path("conclusion").asText("");
-            if (!"completed".equals(c.path("status").asText())) rodando = true;
+            String conclusao = c.path("conclusion").asString("");
+            if (!"completed".equals(c.path("status").asString())) rodando = true;
             else if (FALHAS.contains(conclusao)) return "FALHA";
             else if ("success".equals(conclusao)) sucesso = true;
             else if (!Set.of("skipped", "neutral").contains(conclusao)) inconclusivo = true;
@@ -389,18 +389,18 @@ public class CentralEntregasServiceImpl implements CentralEntregasService {
     private CentralEntregasDto.Execucao execucao(JsonNode e) {
         CentralEntregasDto.Execucao x = new CentralEntregasDto.Execucao();
         x.setId(e.path("id").asLong());
-        x.setNome(e.path("name").asText(""));
-        x.setBranch(e.path("head_branch").asText(null));
-        x.setEvento(e.path("event").asText(null));
-        x.setStatus(e.path("status").asText(null));
-        String conclusao = e.path("conclusion").asText(null);
+        x.setNome(e.path("name").asString(""));
+        x.setBranch(e.path("head_branch").asString(null));
+        x.setEvento(e.path("event").asString(null));
+        x.setStatus(e.path("status").asString(null));
+        String conclusao = e.path("conclusion").asString(null);
         x.setConclusao(conclusao == null || "null".equals(conclusao) ? null : conclusao);
-        String msg = e.path("head_commit").path("message").asText("");
+        String msg = e.path("head_commit").path("message").asString("");
         int quebra = msg.indexOf('\n');
         x.setCommit(quebra >= 0 ? msg.substring(0, quebra) : msg);
-        x.setIniciadoEm(e.path("run_started_at").asText(null));
-        x.setAtualizadoEm(e.path("updated_at").asText(null));
-        x.setUrl(linkGithub(e.path("html_url").asText(null)));
+        x.setIniciadoEm(e.path("run_started_at").asString(null));
+        x.setAtualizadoEm(e.path("updated_at").asString(null));
+        x.setUrl(linkGithub(e.path("html_url").asString(null)));
         return x;
     }
 

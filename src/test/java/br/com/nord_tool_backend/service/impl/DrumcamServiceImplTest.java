@@ -12,8 +12,9 @@ import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.websocket.CanalSala;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -88,7 +89,7 @@ class DrumcamServiceImplTest {
         }
     }
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new JsonMapper();
     private Relogio relogio;
     private DrumcamServiceImpl service;
     private long usuarioAtual = 1L;
@@ -161,7 +162,7 @@ class DrumcamServiceImplTest {
         assertFalse(recebido.isEnviado());
         assertEquals("", recebido.getConta());
         assertEquals("", service.previaCompartilhada(convite.getId()).getJpeg());
-        assertEquals("pedido-previa-camera", ultima(camera).path("t").asText());
+        assertEquals("pedido-previa-camera", ultima(camera).path("t").asString());
         assertTrue(ultima(camera).path("ativo").asBoolean());
 
         int mensagens = camera.recebidas.size();
@@ -326,14 +327,14 @@ class DrumcamServiceImplTest {
     void controleVeAsCamerasDaPessoaEAListaAtualiza() throws Exception {
         Canal controle = conectar(1, "controle", null, "ctl");
         JsonNode lista = ultima(controle);
-        assertEquals("cameras", lista.path("t").asText());
+        assertEquals("cameras", lista.path("t").asString());
         assertEquals(0, lista.path("lista").size());
         Canal camera = conectar(1, "camera", "Igreja <b>\u0001", "cam");
-        assertEquals("ok", mapper.readTree(camera.recebidas.get(0)).path("t").asText());
+        assertEquals("ok", mapper.readTree(camera.recebidas.get(0)).path("t").asString());
         lista = ultima(controle);
         assertEquals(1, lista.path("lista").size());
-        assertEquals("cam", lista.path("lista").get(0).path("id").asText());
-        assertEquals("Igreja b", lista.path("lista").get(0).path("nome").asText());
+        assertEquals("cam", lista.path("lista").get(0).path("id").asString());
+        assertEquals("Igreja b", lista.path("lista").get(0).path("nome").asString());
         // A câmera de outra pessoa não aparece.
         conectar(2, "camera", "", "cam2");
         assertEquals(1, ultima(controle).path("lista").size());
@@ -348,14 +349,14 @@ class DrumcamServiceImplTest {
         Canal intruso = conectar(2, "controle", null, "ctl2");
         service.receber(controle, "{\"t\":\"req\",\"camera\":\"cam\",\"id\":7,\"m\":\"GET\",\"c\":\"estado\"}");
         JsonNode pedido = ultima(camera);
-        assertEquals("req", pedido.path("t").asText());
-        assertEquals("ctl", pedido.path("de").asText());
-        assertEquals("estado", pedido.path("c").asText());
+        assertEquals("req", pedido.path("t").asString());
+        assertEquals("ctl", pedido.path("de").asString());
+        assertEquals("estado", pedido.path("c").asString());
         assertTrue(pedido.path("camera").isMissingNode());
         service.receber(camera, "{\"t\":\"resp\",\"para\":\"ctl\",\"id\":7,\"s\":200,\"b\":\"e30=\"}");
         JsonNode resposta = ultima(controle);
         assertEquals(200, resposta.path("s").asInt());
-        assertEquals("cam", resposta.path("camera").asText());
+        assertEquals("cam", resposta.path("camera").asString());
         assertTrue(resposta.path("para").isMissingNode());
         // O controle de outra pessoa não alcança a câmera, e a câmera não responde para ele.
         int antes = camera.recebidas.size();
@@ -424,23 +425,23 @@ class DrumcamServiceImplTest {
         // Controle → câmera.
         service.receber(controle, "{\"t\":\"sinal\",\"camera\":\"cam\",\"dados\":{\"tipo\":\"quero\"}}");
         JsonNode recebido = ultima(camera);
-        assertEquals("sinal", recebido.path("t").asText());
-        assertEquals("ctl", recebido.path("de").asText());
-        assertEquals("quero", recebido.path("dados").path("tipo").asText());
+        assertEquals("sinal", recebido.path("t").asString());
+        assertEquals("ctl", recebido.path("de").asString());
+        assertEquals("quero", recebido.path("dados").path("tipo").asString());
         assertTrue(recebido.path("camera").isMissingNode());
         // Câmera → um controle.
         int doOutro = outro.recebidas.size();
         service.receber(camera, "{\"t\":\"sinal\",\"para\":\"ctl\",\"dados\":{\"tipo\":\"oferta\",\"sdp\":\"v=0\"}}");
         JsonNode oferta = ultima(controle);
-        assertEquals("cam", oferta.path("camera").asText());
-        assertEquals("oferta", oferta.path("dados").path("tipo").asText());
+        assertEquals("cam", oferta.path("camera").asString());
+        assertEquals("oferta", oferta.path("dados").path("tipo").asString());
         assertTrue(oferta.path("para").isMissingNode());
         assertEquals(doOutro, outro.recebidas.size());
         // Câmera → todos os controles da pessoa ("*"), nunca o de outra pessoa.
         int doIntruso = intruso.recebidas.size();
         service.receber(camera, "{\"t\":\"sinal\",\"para\":\"*\",\"dados\":{\"tipo\":\"movimento\"}}");
-        assertEquals("movimento", ultima(controle).path("dados").path("tipo").asText());
-        assertEquals("movimento", ultima(outro).path("dados").path("tipo").asText());
+        assertEquals("movimento", ultima(controle).path("dados").path("tipo").asString());
+        assertEquals("movimento", ultima(outro).path("dados").path("tipo").asString());
         assertEquals(doIntruso, intruso.recebidas.size());
         // O intruso não alcança a câmera; câmera sumida não quebra.
         int daCamera = camera.recebidas.size();
@@ -460,15 +461,15 @@ class DrumcamServiceImplTest {
     void cameraTrocaNomeETipoEAListaAtualiza() throws Exception {
         Canal controle = conectar(1, "controle", null, "ctl");
         Canal camera = conectar(1, "camera", "Celular", "cam");
-        assertEquals("app", ultima(controle).path("lista").get(0).path("tipo").asText());
+        assertEquals("app", ultima(controle).path("lista").get(0).path("tipo").asString());
         service.receber(camera, "{\"t\":\"info\",\"nome\":\"Bateria <lado>\",\"tipo\":\"aovivo\"}");
         JsonNode lista = ultima(controle);
-        assertEquals("Bateria lado", lista.path("lista").get(0).path("nome").asText());
-        assertEquals("aovivo", lista.path("lista").get(0).path("tipo").asText());
+        assertEquals("Bateria lado", lista.path("lista").get(0).path("nome").asString());
+        assertEquals("aovivo", lista.path("lista").get(0).path("tipo").asString());
         // Tipo desconhecido é ignorado; sem nome, o nome fica.
         service.receber(camera, "{\"t\":\"info\",\"tipo\":\"hacker\"}");
-        assertEquals("aovivo", ultima(controle).path("lista").get(0).path("tipo").asText());
-        assertEquals("Bateria lado", ultima(controle).path("lista").get(0).path("nome").asText());
+        assertEquals("aovivo", ultima(controle).path("lista").get(0).path("tipo").asString());
+        assertEquals("Bateria lado", ultima(controle).path("lista").get(0).path("nome").asString());
         // Controle não manda "info".
         int k = controle.recebidas.size();
         service.receber(controle, "{\"t\":\"info\",\"nome\":\"x\"}");
@@ -479,8 +480,8 @@ class DrumcamServiceImplTest {
     void cameraVoltaDepoisDoDeployComOPasseDeRetomadaSemLogin() throws Exception {
         Canal cam = conectar(5L, "camera", "Bateria", "cam1");
         JsonNode ok = mapper.readTree(cam.recebidas.get(0));
-        assertEquals("ok", ok.path("t").asText());
-        String passe = ok.path("retomar").asText();
+        assertEquals("ok", ok.path("t").asString());
+        String passe = ok.path("retomar").asString();
         assertTrue(passe.startsWith("r1.5."), "a câmera recebe o passe de retomada");
         Canal painel = conectar(5L, "controle", null, "painel");
         assertTrue(painel.recebidas.isEmpty() || !mapper.readTree(painel.recebidas.get(0)).has("retomar"), "painel não recebe passe");
@@ -492,8 +493,8 @@ class DrumcamServiceImplTest {
         novo.conectar(passe, volta);
         assertNull(volta.fechadoPor, "o passe reconecta sem bilhete nem login");
         JsonNode ok2 = mapper.readTree(volta.recebidas.get(0));
-        assertEquals("camera", ok2.path("papel").asText());
-        assertNotEquals(passe, ok2.path("retomar").asText(), "um passe novo a cada conexão");
+        assertEquals("camera", ok2.path("papel").asString());
+        assertNotEquals(passe, ok2.path("retomar").asString(), "um passe novo a cada conexão");
         // O passe serve de novo (várias quedas) enquanto vale.
         Canal denovo = new Canal("cam3");
         novo.conectar(passe, denovo);

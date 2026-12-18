@@ -3,9 +3,9 @@ package br.com.nord_tool_backend.service.impl;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.exception.NaoEncontradoException;
 import br.com.nord_tool_backend.form.MarketingRenderForm;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.service.AutorizacaoService;
@@ -98,8 +98,8 @@ public class MarketingRenderServiceImpl implements MarketingRenderService {
             if (!arquivo(arq)) continue;
             JsonNode n = json.readTree(arq.toFile());
             String id = caminho.getFileName().toString();
-            trabalhos.add(new Trabalho(id, estado(id), n.path("gancho").asText(),
-                    Instant.parse(n.path("criadoEm").asText())));
+            trabalhos.add(new Trabalho(id, estado(id), n.path("gancho").asString(),
+                    Instant.parse(n.path("criadoEm").asString())));
         }
         return trabalhos.stream().sorted(Comparator.comparing(Trabalho::getCriadoEm).reversed())
                 .limit(75).collect(Collectors.toList());

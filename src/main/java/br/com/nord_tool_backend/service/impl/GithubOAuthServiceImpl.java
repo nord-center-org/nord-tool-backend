@@ -8,11 +8,12 @@ import br.com.nord_tool_backend.security.UsuarioAtualProvider;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.GithubOAuthService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -48,7 +49,7 @@ public class GithubOAuthServiceImpl implements GithubOAuthService {
     private final UsuarioAtualProvider usuarioAtual;
     private final AutorizacaoService autorizacao;
     private final RestTemplate http;
-    private final ObjectMapper json = new ObjectMapper();
+    private final ObjectMapper json = new JsonMapper();
     private final Clock relogio;
     private final String clientId;
     private final String clientSecret;
@@ -191,14 +192,14 @@ public class GithubOAuthServiceImpl implements GithubOAuthService {
                 requisicao.getBody().write(dados);
             }, resposta -> json.readTree(resposta.getBody()));
             if (jd == null || jd.hasNonNull("error")) throw falha();
-            String token = jd.path("access_token").asText("");
+            String token = jd.path("access_token").asString("");
             long segundos = jd.path("expires_in").asLong();
             if (!token.startsWith("ghu_") || segundos <= 0) throw falha();
             HttpHeaders api = new HttpHeaders();
             api.setBearerAuth(token);
             api.set("X-GitHub-Api-Version", "2022-11-28");
             JsonNode identidade = http.exchange(USUARIO, HttpMethod.GET, new HttpEntity<>(api), JsonNode.class).getBody();
-            String login = identidade == null ? "" : identidade.path("login").asText("");
+            String login = identidade == null ? "" : identidade.path("login").asString("");
             if (!loginEsperado.equalsIgnoreCase(login)) {
                 throw new AcessoNegadoException("Esta conta GitHub não corresponde à conta autorizada para a Central.");
             }

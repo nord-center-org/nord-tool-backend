@@ -7,12 +7,13 @@ import br.com.nord_tool_backend.form.AvatarForm;
 import br.com.nord_tool_backend.repository.AvatarRepository;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.AvatarService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 
 import java.util.Iterator;
 import java.util.List;
@@ -29,7 +30,7 @@ public class AvatarServiceImpl implements AvatarService {
     static final int LIMITE_EQUIPE = 40;
     static final int MAX_CHAVES = 30;
     static final int MAX_TEXTO = 40;
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = new JsonMapper();
 
     private final AvatarRepository repository;
     private final AutorizacaoService autorizacao;
@@ -87,15 +88,15 @@ public class AvatarServiceImpl implements AvatarService {
         JsonNode raiz;
         try {
             raiz = JSON.readTree(bruto == null ? "" : bruto);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new EntradaInvalidaException("A configuração do avatar não é um JSON válido.");
         }
         if (raiz == null || !raiz.isObject()) throw new EntradaInvalidaException("A configuração do avatar deve ser um objeto.");
         if (raiz.size() > MAX_CHAVES) throw new EntradaInvalidaException("A configuração do avatar tem itens demais.");
-        for (Iterator<Map.Entry<String, JsonNode>> it = raiz.fields(); it.hasNext(); ) {
+        for (Iterator<Map.Entry<String, JsonNode>> it = raiz.properties().iterator(); it.hasNext(); ) {
             Map.Entry<String, JsonNode> campo = it.next();
             JsonNode valor = campo.getValue();
-            boolean simples = valor.isBoolean() || valor.isNumber() || (valor.isTextual() && valor.asText().length() <= MAX_TEXTO);
+            boolean simples = valor.isBoolean() || valor.isNumber() || (valor.isString() && valor.asString().length() <= MAX_TEXTO);
             if (!campo.getKey().matches("^[a-zA-Z][a-zA-Z0-9]{0,29}$") || !simples) {
                 throw new EntradaInvalidaException("Item inválido na configuração do avatar: " + campo.getKey());
             }

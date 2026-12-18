@@ -12,12 +12,12 @@ import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.ContextoFaseService;
 import br.com.nord_tool_backend.service.TreinamentoService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 
 import java.text.Normalizer;
 import java.time.LocalDate;
@@ -89,7 +89,7 @@ public class TreinamentoServiceImpl implements TreinamentoService {
         String texto;
         try {
             texto = json.writeValueAsString(config);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             throw new EntradaInvalidaException("Modelo inválido", ex);
         }
         Long salvo = id;
@@ -210,7 +210,7 @@ public class TreinamentoServiceImpl implements TreinamentoService {
             Map<String, String> d = new LinkedHashMap<>();
             if (destinos instanceof Map<?, ?> map) map.forEach((k, v) -> d.put(String.valueOf(k), String.valueOf(v)));
             m.setDestinos(d);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             m.setDestinos(new LinkedHashMap<>());
         }
         return m;

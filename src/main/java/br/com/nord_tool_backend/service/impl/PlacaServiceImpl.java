@@ -16,12 +16,12 @@ import br.com.nord_tool_backend.service.PlacaService;
 import br.com.nord_tool_backend.storage.ArmazenamentoService;
 import br.com.nord_tool_backend.storage.ArquivoDownload;
 import br.com.nord_tool_backend.storage.ArquivoValidador;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 
 import java.util.List;
 
@@ -212,7 +212,7 @@ public class PlacaServiceImpl implements PlacaService {
     private JsonNode ler(String texto) {
         try {
             return texto == null ? mapper.createObjectNode() : mapper.readTree(texto);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return mapper.createObjectNode();
         }
     }
@@ -222,7 +222,7 @@ public class PlacaServiceImpl implements PlacaService {
         String texto;
         try {
             texto = mapper.writeValueAsString(no);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new EntradaInvalidaException("Formato inválido em " + rotulo, e);
         }
         if (texto.length() > MAX_JSON) throw new EntradaInvalidaException("Texto grande demais em " + rotulo);

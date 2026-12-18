@@ -22,12 +22,12 @@ import br.com.nord_tool_backend.service.RepertorioService;
 import br.com.nord_tool_backend.storage.ArmazenamentoService;
 import br.com.nord_tool_backend.storage.ArquivoDownload;
 import br.com.nord_tool_backend.storage.ArquivoValidador;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -325,7 +325,7 @@ public class RepertorioServiceImpl implements RepertorioService {
         try {
             JsonNode n = mapper.readTree(dados);
             if (n == null || !n.isObject()) throw new EntradaInvalidaException("Dados inválidos");
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new EntradaInvalidaException("Dados inválidos", e);
         }
         return dados;

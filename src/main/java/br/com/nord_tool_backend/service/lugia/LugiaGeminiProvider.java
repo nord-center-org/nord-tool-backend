@@ -2,10 +2,10 @@ package br.com.nord_tool_backend.service.lugia;
 
 import br.com.nord_tool_backend.dto.LugiaMensagemDto;
 import br.com.nord_tool_backend.dto.LugiaParteDto;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -68,12 +68,12 @@ public class LugiaGeminiProvider implements LugiaIaProvider {
                         JsonNode candidato = ev.path("candidates").path(0);
                         for (JsonNode parte : candidato.path("content").path("parts")) {
                             if (parte.has("text") && !parte.path("thought").asBoolean(false)) {
-                                String delta = parte.path("text").asText("");
+                                String delta = parte.path("text").asString("");
                                 texto.append(delta);
                                 aoTexto.accept(delta);
                             }
                         }
-                        if (candidato.has("finishReason")) motivo[0] = candidato.path("finishReason").asText();
+                        if (candidato.has("finishReason")) motivo[0] = candidato.path("finishReason").asString();
                         JsonNode u = ev.path("usageMetadata");
                         if (u.isObject()) {
                             uso[0] = u.path("promptTokenCount").asInt();

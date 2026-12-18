@@ -13,8 +13,9 @@ import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.websocket.CanalSala;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -97,7 +98,7 @@ class GameSalaServiceImplTest {
         }
     }
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new JsonMapper();
     private AutorizacaoService autorizacao;
     private Relogio relogio;
     private GameSalaServiceImpl service;
@@ -161,7 +162,7 @@ class GameSalaServiceImplTest {
         Canal tela = conectar(a, "t1");
         como(1, () -> service.criar("bombas"));
         assertEquals(1, service.salasAbertas());
-        assertEquals("fechada", ultima(tela).path("t").asText());
+        assertEquals("fechada", ultima(tela).path("t").asString());
         assertEquals("Quem hospeda abriu outra sala", tela.fechadoPor);
     }
 
@@ -173,8 +174,8 @@ class GameSalaServiceImplTest {
         assertEquals(1, p2.getVaga());
         assertFalse(p2.isAnfitriao());
         JsonNode lista = ultima(tela);
-        assertEquals("jogadores", lista.path("t").asText());
-        assertEquals("Pessoa 2", lista.path("jogadores").get(1).path("nome").asText());
+        assertEquals("jogadores", lista.path("t").asString());
+        assertEquals("Pessoa 2", lista.path("jogadores").get(1).path("nome").asString());
         assertFalse(lista.path("jogadores").get(1).path("conectado").asBoolean());
         GameSalaDto volta = como(2, () -> service.entrar(" " + sala.getCodigo() + " "));
         assertEquals(1, volta.getVaga());
@@ -199,10 +200,10 @@ class GameSalaServiceImplTest {
         GameSalaDto sala = como(99, () -> service.criar("bombas"));
         Canal tela = conectar(sala, "t");
         JsonNode boasVindas = mapper.readTree(tela.recebidas.get(0));
-        assertEquals("sala", boasVindas.path("t").asText());
-        assertEquals(sala.getCodigo(), boasVindas.path("codigo").asText());
+        assertEquals("sala", boasVindas.path("t").asString());
+        assertEquals(sala.getCodigo(), boasVindas.path("codigo").asString());
         assertTrue(boasVindas.path("anfitriao").asBoolean());
-        assertEquals("Jogador", boasVindas.path("jogadores").get(0).path("nome").asText());
+        assertEquals("Jogador", boasVindas.path("jogadores").get(0).path("nome").asString());
         assertTrue(boasVindas.path("jogadores").get(0).path("avatar").isNull());
     }
 
@@ -232,13 +233,13 @@ class GameSalaServiceImplTest {
 
         service.receber(p2, "{\"t\":\"entrada\",\"d\":{\"direcao\":\"cima\",\"a\":true}}");
         JsonNode entrada = ultima(tela);
-        assertEquals("entrada", entrada.path("t").asText());
+        assertEquals("entrada", entrada.path("t").asString());
         assertEquals(1, entrada.path("vaga").asInt());
-        assertEquals("cima", entrada.path("d").path("direcao").asText());
+        assertEquals("cima", entrada.path("d").path("direcao").asString());
 
         service.receber(tela, "{\"t\":\"todos\",\"d\":{\"fase\":\"jogando\"}}");
-        assertEquals("jogando", ultima(p2).path("d").path("fase").asText());
-        assertEquals("host", ultima(p3).path("t").asText());
+        assertEquals("jogando", ultima(p2).path("d").path("fase").asString());
+        assertEquals("host", ultima(p3).path("t").asString());
 
         int antes = p2.recebidas.size();
         service.receber(tela, "{\"t\":\"para\",\"vaga\":2,\"d\":{\"vibrar\":80}}");
@@ -248,7 +249,7 @@ class GameSalaServiceImplTest {
         service.receber(tela, "{\"t\":\"para\",\"vaga\":7,\"d\":{}}");
 
         service.receber(p2, "{\"t\":\"ping\"}");
-        assertEquals("pong", ultima(p2).path("t").asText());
+        assertEquals("pong", ultima(p2).path("t").asString());
     }
 
     @Test
@@ -257,17 +258,17 @@ class GameSalaServiceImplTest {
         Canal tela = conectar(sala, "t");
         Canal p2 = conectar(como(2, () -> service.entrar(sala.getCodigo())), "p2");
         service.receber(p2, "{\"t\":\"todos\",\"d\":{}}");
-        assertEquals("erro", ultima(p2).path("t").asText());
+        assertEquals("erro", ultima(p2).path("t").asString());
         service.receber(tela, "{\"t\":\"qualquer\"}");
-        assertEquals("erro", ultima(tela).path("t").asText());
+        assertEquals("erro", ultima(tela).path("t").asString());
         service.receber(p2, "{x");
-        assertEquals("Mensagem inválida", ultima(p2).path("m").asText());
+        assertEquals("Mensagem inválida", ultima(p2).path("m").asString());
         service.receber(p2, "[1]");
-        assertEquals("Mensagem inválida", ultima(p2).path("m").asText());
+        assertEquals("Mensagem inválida", ultima(p2).path("m").asString());
         char[] grande = new char[GameSalaServiceImpl.MAX_MENSAGEM + 1];
         java.util.Arrays.fill(grande, 'a');
         service.receber(p2, new String(grande));
-        assertEquals("Mensagem grande demais", ultima(p2).path("m").asText());
+        assertEquals("Mensagem grande demais", ultima(p2).path("m").asString());
         int antes = tela.recebidas.size();
         service.receber(new Canal("desconhecido"), "{\"t\":\"entrada\"}");
         service.receber(p2, null);
@@ -296,11 +297,11 @@ class GameSalaServiceImplTest {
         int antes = p2.recebidas.size();
         service.receber(tela, "{\"t\":\"todos\",\"d\":{\"q\":\"" + recheio + "\"}}");
         assertEquals(antes + 1, p2.recebidas.size());
-        assertEquals(recheio, ultima(p2).path("d").path("q").asText());
+        assertEquals(recheio, ultima(p2).path("d").path("q").asString());
         char[] grande = new char[GameSalaServiceImpl.MAX_MENSAGEM_TELA + 1];
         java.util.Arrays.fill(grande, 'a');
         service.receber(tela, new String(grande));
-        assertEquals("Mensagem grande demais", ultima(tela).path("m").asText());
+        assertEquals("Mensagem grande demais", ultima(tela).path("m").asString());
         relogio.andar(Duration.ofSeconds(1));
         antes = p2.recebidas.size();
         for (int i = 0; i < GameSalaServiceImpl.MAX_POR_SEGUNDO_TELA + 10; i++) service.receber(tela, "{\"t\":\"para\",\"vaga\":1,\"d\":{}}");
@@ -316,9 +317,9 @@ class GameSalaServiceImplTest {
         int antes = p3.recebidas.size();
         service.receber(p2, "{\"t\":\"sinal\",\"d\":{\"tipo\":\"resposta\",\"sdp\":\"v=0\"}}");
         JsonNode u = ultima(tela);
-        assertEquals("sinal", u.path("t").asText());
+        assertEquals("sinal", u.path("t").asString());
         assertEquals(1, u.path("vaga").asInt());
-        assertEquals("resposta", u.path("d").path("tipo").asText());
+        assertEquals("resposta", u.path("d").path("tipo").asString());
         assertEquals(antes, p3.recebidas.size());
     }
 
@@ -366,7 +367,7 @@ class GameSalaServiceImplTest {
         Canal p2 = conectar(como(2, () -> service.entrar(sala.getCodigo())), "p2");
         como(3, () -> service.entrar(sala.getCodigo()));
         service.receber(tela, "{\"t\":\"fechar\"}");
-        assertEquals("fechada", ultima(p2).path("t").asText());
+        assertEquals("fechada", ultima(p2).path("t").asString());
         assertEquals("Quem hospeda fechou a sala", p2.fechadoPor);
         assertEquals(0, service.salasAbertas());
         assertTrue(service.bilhetesGuardados().isEmpty());
@@ -441,11 +442,11 @@ class GameSalaServiceImplTest {
         assertThrows(AcessoNegadoException.class, () -> como(1, () -> service.estadoInicialSnes(codigo, pc)));
         Canal host = conectar(ingresso, "host-save");
         JsonNode seed = como(1, () -> service.estadoInicialSnes(codigo, pc));
-        String digest = seed.path("shaEstado").asText();
+        String digest = seed.path("shaEstado").asString();
         assertEquals(64, digest.length());
-        assertEquals(ROM, seed.path("sha256").asText());
-        assertEquals(MOTOR, seed.path("motor").asText());
-        assertArrayEquals(salva, Base64.getDecoder().decode(seed.path("estado").asText()));
+        assertEquals(ROM, seed.path("sha256").asString());
+        assertEquals(MOTOR, seed.path("motor").asString());
+        assertArrayEquals(salva, Base64.getDecoder().decode(seed.path("estado").asString()));
         assertThrows(AcessoNegadoException.class, () -> como(1, () -> service.estadoInicialSnes(codigo, controle)));
         assertThrows(AcessoNegadoException.class, () -> como(2, () -> service.estadoInicialSnes(codigo, pc)));
         assertTrue(host.recebidas.stream().anyMatch(v -> v.contains(digest) && v.contains("\"t\":\"sala\"")));
@@ -453,8 +454,8 @@ class GameSalaServiceImplTest {
         Canal convidado = conectar(como(2, () -> service.entrarSnes(codigo, controle)), "guest-save");
         assertEquals(seed, como(2, () -> service.estadoInicialSnes(codigo, controle)));
         service.receber(host, pronto(MOTOR, false));
-        assertTrue(ultima(host).path("m").asText().contains("inválidos"));
-        String ack = ((com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(pronto(MOTOR, false)))
+        assertTrue(ultima(host).path("m").asString().contains("inválidos"));
+        String ack = ((tools.jackson.databind.node.ObjectNode) mapper.readTree(pronto(MOTOR, false)))
                 .put("shaEstado", digest).toString();
         service.receber(host, ack);
         service.receber(convidado, pronto(MOTOR, false));
@@ -462,8 +463,8 @@ class GameSalaServiceImplTest {
         assertFalse(ultima(host).path("podeComecar").asBoolean());
         service.receber(convidado, ack);
         service.receber(host, COMECAR_SNES);
-        assertEquals(digest, ultima(host).path("shaEstado").asText());
-        assertEquals(digest, ultima(convidado).path("shaEstado").asText());
+        assertEquals(digest, ultima(host).path("shaEstado").asString());
+        assertEquals(digest, ultima(convidado).path("shaEstado").asString());
         service.receber(host, "{\"t\":\"snes-quadros\",\"d\":[[0,1,5,0,0,0]]}");
         Canal atrasado = conectar(como(3, () -> service.entrarSnes(codigo, tardio)), "tardio-save");
         assertTrue(atrasado.recebidas.stream().anyMatch(v -> v.contains(digest) && v.contains("\"replay\":true")));
@@ -538,14 +539,14 @@ class GameSalaServiceImplTest {
         Canal host = dupla[0], convidado = dupla[1];
         service.receber(host, pronto(MOTOR, false));
         service.receber(host, COMECAR_SNES);
-        assertEquals("snes-lobby", ultima(host).path("t").asText());
+        assertEquals("snes-lobby", ultima(host).path("t").asString());
         assertFalse(ultima(host).path("podeComecar").asBoolean());
 
         service.receber(convidado, pronto(MOTOR, false));
         assertTrue(ultima(host).path("podeComecar").asBoolean());
         service.receber(host, COMECAR_SNES);
-        assertEquals("snes-iniciar", ultima(host).path("t").asText());
-        assertEquals("snes-iniciar", ultima(convidado).path("t").asText());
+        assertEquals("snes-iniciar", ultima(host).path("t").asString());
+        assertEquals("snes-iniciar", ultima(convidado).path("t").asString());
     }
 
     @Test
@@ -557,7 +558,7 @@ class GameSalaServiceImplTest {
         service.receber(convidado, pronto(MOTOR, false));
         service.receber(host, COMECAR_SNES);
         service.receber(convidado, "{\"t\":\"snes-pulso\",\"n\":0,\"q\":1,\"mask\":4095}");
-        assertEquals("snes-iniciar", ultima(host).path("t").asText());
+        assertEquals("snes-iniciar", ultima(host).path("t").asString());
         service.receber(host, "{\"t\":\"snes-pulso\",\"n\":0,\"q\":1,\"mask\":0}");
         int antes = host.recebidas.size();
         service.receber(convidado, "{\"t\":\"snes-entrada\",\"n\":0,\"mask\":8,\"vaga\":0}");
@@ -579,7 +580,7 @@ class GameSalaServiceImplTest {
         service.receber(convidado, direto);
         service.receber(host, pronto(MOTOR, false));
         service.receber(host, direto);
-        assertEquals("snes-iniciar", ultima(host).path("t").asText());
+        assertEquals("snes-iniciar", ultima(host).path("t").asString());
         assertFalse(ultima(host).path("replay").asBoolean());
         assertTrue(ultima(convidado).path("replay").asBoolean());
         service.receber(host, "{\"t\":\"snes-pulso\",\"n\":0,\"q\":1,\"mask\":0}");
@@ -611,8 +612,8 @@ class GameSalaServiceImplTest {
         service.receber(b, pronto(MOTOR, false));
         assertTrue(ultima(a).path("podeComecar").asBoolean());
         service.receber(a, COMECAR_SNES);
-        assertEquals("snes-iniciar", ultima(a).path("t").asText());
-        assertEquals("snes-iniciar", ultima(b).path("t").asText());
+        assertEquals("snes-iniciar", ultima(a).path("t").asString());
+        assertEquals("snes-iniciar", ultima(b).path("t").asString());
         service.receber(b, "{\"t\":\"snes-entrada\",\"n\":0,\"mask\":8}");
         assertEquals(8, ultima(a).path("mask").asInt());
         service.receber(b, "{\"t\":\"snes-entrada\",\"n\":0,\"mask\":1}");
@@ -620,9 +621,9 @@ class GameSalaServiceImplTest {
         service.receber(b, "{\"t\":\"snes-entrada\",\"n\":1,\"mask\":4096}");
         assertEquals(8, ultima(a).path("mask").asInt());
         service.receber(b, "{\"t\":\"snes-quadros\",\"d\":[[0,0,8]]}");
-        assertEquals("snes-iniciar", ultima(b).path("t").asText());
+        assertEquals("snes-iniciar", ultima(b).path("t").asString());
         service.receber(a, "{\"t\":\"snes-quadros\",\"d\":[[0,0,8],[1,1,8]]}");
-        assertEquals("snes-quadros", ultima(b).path("t").asText());
+        assertEquals("snes-quadros", ultima(b).path("t").asString());
         assertEquals(2, ultima(b).path("d").size());
         service.desconectar(b);
         assertTrue(a.recebidas.stream().anyMatch(msg -> msg.contains("snes-soltar")));
@@ -636,13 +637,13 @@ class GameSalaServiceImplTest {
         service.receber(dupla[0], pronto(MOTOR, true));
         service.receber(dupla[1], pronto(MOTOR, false));
         service.receber(dupla[0], COMECAR_SNES);
-        assertEquals("erro", ultima(dupla[0]).path("t").asText());
+        assertEquals("erro", ultima(dupla[0]).path("t").asString());
         Canal[] nova = partidaSnes();
         service.receber(nova[0], pronto(MOTOR, false));
         service.receber(nova[1], pronto(MOTOR, false));
         service.receber(nova[0], COMECAR_SNES);
         service.receber(nova[0], "{\"t\":\"snes-quadros\",\"d\":[[1,0,8]]}");
-        assertEquals("snes-pausa", ultima(nova[1]).path("t").asText());
+        assertEquals("snes-pausa", ultima(nova[1]).path("t").asString());
     }
 
     @Test
@@ -660,9 +661,9 @@ class GameSalaServiceImplTest {
             return null;
         }));
         service.receber(dupla[1], "{\"t\":\"fechar\"}");
-        assertEquals("erro", ultima(dupla[1]).path("t").asText());
+        assertEquals("erro", ultima(dupla[1]).path("t").asString());
         como(1, () -> { service.fecharSnes(sala.getCodigo()); return null; });
-        assertEquals("fechada", ultima(dupla[1]).path("t").asText());
+        assertEquals("fechada", ultima(dupla[1]).path("t").asString());
         assertTrue(como(5, service::salasSnes).isEmpty());
     }
 
@@ -819,7 +820,7 @@ class GameSalaServiceImplTest {
         service.receber(host, COMECAR_SNES);
         assertTrue(como(7, service::salasSnes).get(0).isEmPartida());
         for (int i = 0; i < convidados.length; i++) {
-            assertEquals("snes-iniciar", ultima(convidados[i]).path("t").asText());
+            assertEquals("snes-iniciar", ultima(convidados[i]).path("t").asString());
             // Todos podem emitir seq=0, não compartilham o contador e não podem escolher vaga.
             service.receber(convidados[i], "{\"t\":\"snes-entrada\",\"n\":0,\"mask\":8,\"vaga\":0}");
             assertEquals(i + 1, ultima(host).path("vaga").asInt());
@@ -842,7 +843,7 @@ class GameSalaServiceImplTest {
     void snesServidorEmiteQuadrosSemPulsoEAplicaControlesDeTodos() throws Exception {
         Canal[] dupla = partidaSnes();
         Canal host = dupla[0], convidado = dupla[1];
-        String prontoComRelogio = ((com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(pronto(MOTOR, false)))
+        String prontoComRelogio = ((tools.jackson.databind.node.ObjectNode) mapper.readTree(pronto(MOTOR, false)))
                 .put("relogioServidor", true).toString();
         assertTrue(mapper.readTree(host.recebidas.get(0)).path("snesRelogio").asBoolean());
         service.receber(host, prontoComRelogio);
@@ -850,7 +851,7 @@ class GameSalaServiceImplTest {
         service.receber(host, COMECAR_SNES);
         assertTrue(ultima(host).path("relogioServidor").asBoolean());
         service.receber(host, "{\"t\":\"snes-pulso\",\"n\":0,\"q\":1,\"mask\":4095}");
-        assertEquals("snes-iniciar", ultima(host).path("t").asText());
+        assertEquals("snes-iniciar", ultima(host).path("t").asString());
         service.receber(host, "{\"t\":\"snes-entrada\",\"n\":0,\"mask\":7}");
         service.receber(convidado, "{\"t\":\"snes-entrada\",\"n\":0,\"mask\":8}");
         service.marcarRitmoSnes(1_000_000_000L);
@@ -872,7 +873,7 @@ class GameSalaServiceImplTest {
     void snesVoltaAoPulsoAoTransferirSalaParaClienteAntigo() throws Exception {
         Canal[] dupla = partidaSnes();
         Canal host = dupla[0], convidado = dupla[1];
-        String prontoComRelogio = ((com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(pronto(MOTOR, true)))
+        String prontoComRelogio = ((tools.jackson.databind.node.ObjectNode) mapper.readTree(pronto(MOTOR, true)))
                 .put("relogioServidor", true).toString();
         service.receber(host, prontoComRelogio);
         service.receber(convidado, pronto(MOTOR, true));
@@ -886,7 +887,7 @@ class GameSalaServiceImplTest {
         JsonNode troca = null;
         for (String mensagem : convidado.recebidas) {
             JsonNode no = mapper.readTree(mensagem);
-            if ("snes-host".equals(no.path("t").asText())) troca = no;
+            if ("snes-host".equals(no.path("t").asString())) troca = no;
         }
         assertNotNull(troca);
         assertFalse(troca.path("relogioServidor").asBoolean());

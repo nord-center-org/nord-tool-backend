@@ -9,11 +9,11 @@ import br.com.nord_tool_backend.repository.ConfiguracaoSistemaRepository;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.DoacaoPixService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 
 import java.util.Locale;
 import java.util.Optional;
@@ -56,7 +56,7 @@ public class DoacaoPixServiceImpl implements DoacaoPixService {
                 texto(form.getCidade(), 15, "a cidade do recebedor"));
         try {
             repository.salvar(CHAVE, mapper.writeValueAsString(pix), eu.getId());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new EntradaInvalidaException("Pix inválido", e);
         }
         return Optional.of(pix);
@@ -85,7 +85,7 @@ public class DoacaoPixServiceImpl implements DoacaoPixService {
         try {
             DoacaoPixDto pix = mapper.readValue(json, DoacaoPixDto.class);
             return pix == null || pix.getChave() == null || pix.getChave().isEmpty() ? Optional.empty() : Optional.of(pix);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return Optional.empty();
         }
     }

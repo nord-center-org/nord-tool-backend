@@ -10,7 +10,8 @@ import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.ContextoFaseService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -49,7 +50,7 @@ class TreinamentoServiceImplTest {
         repository = mock(TreinamentoRepository.class);
         autorizacao = mock(AutorizacaoService.class);
         ContextoFaseService contexto = mock(ContextoFaseService.class);
-        service = new TreinamentoServiceImpl(repository, autorizacao, contexto, new ObjectMapper());
+        service = new TreinamentoServiceImpl(repository, autorizacao, contexto, new JsonMapper());
         when(autorizacao.exigir(any(), any())).thenReturn(u);
         when(contexto.obraEscolhida()).thenReturn(7L);
     }

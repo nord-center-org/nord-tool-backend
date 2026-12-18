@@ -8,8 +8,9 @@ import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.websocket.CanalSala;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -83,7 +84,7 @@ class DrumcamVozServiceImplTest {
         }
     }
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new JsonMapper();
     private Relogio relogio;
     private DrumcamVozServiceImpl service;
     private long usuarioAtual = 1L;
@@ -114,7 +115,7 @@ class DrumcamVozServiceImplTest {
     }
 
     private String eu(Canal c) throws Exception {
-        return ultima(c).path("eu").asText();
+        return ultima(c).path("eu").asString();
     }
 
     @Test
@@ -125,14 +126,14 @@ class DrumcamVozServiceImplTest {
         Canal um = abrir(sala.getBilhete());
         assertNull(um.fechadoPor);
         JsonNode roster = ultima(um);
-        assertEquals("roster", roster.path("t").asText());
+        assertEquals("roster", roster.path("t").asString());
         assertEquals(1, roster.path("participantes").size());
-        assertEquals("Nick", roster.path("participantes").get(0).path("nome").asText());
-        assertEquals(roster.path("eu").asText(), roster.path("participantes").get(0).path("id").asText());
+        assertEquals("Nick", roster.path("participantes").get(0).path("nome").asString());
+        assertEquals(roster.path("eu").asString(), roster.path("participantes").get(0).path("id").asString());
         assertTrue(roster.path("participantes").get(0).path("conectado").asBoolean());
         Canal dois = abrir(sala.getBilhete());
         assertNotNull(dois.fechadoPor, "o bilhete não serve duas vezes");
-        assertEquals("erro", ultima(dois).path("t").asText());
+        assertEquals("erro", ultima(dois).path("t").asString());
         assertNotNull(abrir(null).fechadoPor);
         assertNotNull(abrir("inventado").fechadoPor);
     }
@@ -153,8 +154,8 @@ class DrumcamVozServiceImplTest {
         JsonNode rBeto = ultima(beto);
         assertEquals(2, rAna.path("participantes").size());
         assertEquals(2, rBeto.path("participantes").size());
-        assertNotEquals(rAna.path("eu").asText(), rBeto.path("eu").asText());
-        assertEquals("Beto b", rBeto.path("participantes").get(1).path("nome").asText(), "nome sem < >");
+        assertNotEquals(rAna.path("eu").asString(), rBeto.path("eu").asString());
+        assertEquals("Beto b", rBeto.path("participantes").get(1).path("nome").asString(), "nome sem < >");
         assertThrows(NaoEncontradoException.class, () -> service.entrar("ZZZZZZ", "x", null));
     }
 
@@ -172,9 +173,9 @@ class DrumcamVozServiceImplTest {
 
         service.receber(ana, "{\"t\":\"sinal\",\"para\":\"" + idBeto + "\",\"dados\":{\"tipo\":\"oferta\",\"sdp\":\"v=0\"}}");
         JsonNode m = ultima(beto);
-        assertEquals("sinal", m.path("t").asText());
-        assertEquals(idAna, m.path("de").asText());
-        assertEquals("oferta", m.path("dados").path("tipo").asText());
+        assertEquals("sinal", m.path("t").asString());
+        assertEquals(idAna, m.path("de").asString());
+        assertEquals("oferta", m.path("dados").path("tipo").asString());
         assertFalse(m.has("para"));
 
         int antes = caio.recebidas.size();

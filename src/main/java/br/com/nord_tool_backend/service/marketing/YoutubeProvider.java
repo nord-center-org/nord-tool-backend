@@ -1,10 +1,10 @@
 package br.com.nord_tool_backend.service.marketing;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -76,11 +76,11 @@ public class YoutubeProvider extends ProviderHttp {
         f.put("redirect_uri", redirectUri);
         f.put("grant_type", "authorization_code");
         JsonNode t = postForm(TOKEN, f);
-        String acesso = t.path("access_token").asText("");
+        String acesso = t.path("access_token").asString("");
         if (acesso.isEmpty()) throw new FalhaRedeException("YouTube não devolveu o acesso. Tente conectar de novo.");
         JsonNode canal = canal(acesso);
-        return new TokensRede(acesso, texto(t.path("refresh_token")), expira(t, "expires_in"), canal.path("id").asText(),
-                canal.at("/snippet/title").asText("Canal do YouTube"), texto(canal.at("/snippet/thumbnails/default/url")));
+        return new TokensRede(acesso, texto(t.path("refresh_token")), expira(t, "expires_in"), canal.path("id").asString(),
+                canal.at("/snippet/title").asString("Canal do YouTube"), texto(canal.at("/snippet/thumbnails/default/url")));
     }
 
     private JsonNode canal(String acesso) {
@@ -100,25 +100,25 @@ public class YoutubeProvider extends ProviderHttp {
         f.put("refresh_token", atual.getTokenRenovacao());
         f.put("grant_type", "refresh_token");
         JsonNode t = postForm(TOKEN, f);
-        String novo = t.path("refresh_token").asText(atual.getTokenRenovacao());
-        return new TokensRede(t.path("access_token").asText(), novo, expira(t, "expires_in"), atual.getIdExterno(), atual.getNome(), atual.getFoto());
+        String novo = t.path("refresh_token").asString(atual.getTokenRenovacao());
+        return new TokensRede(t.path("access_token").asString(), novo, expira(t, "expires_in"), atual.getIdExterno(), atual.getNome(), atual.getFoto());
     }
 
     @Override
     public PainelRede painel(String acesso, String idExterno) {
         JsonNode canal = canal(acesso);
-        String uploads = canal.at("/contentDetails/relatedPlaylists/uploads").asText("");
+        String uploads = canal.at("/contentDetails/relatedPlaylists/uploads").asString("");
         List<PostRede> posts = new ArrayList<>();
         if (!uploads.isEmpty()) {
             List<String> ids = new ArrayList<>();
             for (JsonNode i : get(API + "/playlistItems?part=contentDetails&maxResults=12&playlistId=" + enc(uploads), acesso).path("items")) {
-                String id = i.at("/contentDetails/videoId").asText("");
+                String id = i.at("/contentDetails/videoId").asString("");
                 if (!id.isEmpty()) ids.add(id);
             }
             if (!ids.isEmpty()) {
                 for (JsonNode v : get(API + "/videos?part=snippet,statistics&id=" + enc(String.join(",", ids)), acesso).path("items")) {
-                    String id = v.path("id").asText();
-                    posts.add(new PostRede(id, v.at("/snippet/title").asText(""), texto(v.at("/snippet/thumbnails/medium/url")),
+                    String id = v.path("id").asString();
+                    posts.add(new PostRede(id, v.at("/snippet/title").asString(""), texto(v.at("/snippet/thumbnails/medium/url")),
                             "https://youtu.be/" + id, texto(v.at("/snippet/publishedAt")), numero(v.at("/statistics/viewCount")),
                             numero(v.at("/statistics/likeCount")), numero(v.at("/statistics/commentCount"))));
                 }
@@ -161,9 +161,9 @@ public class YoutubeProvider extends ProviderHttp {
             throw new FalhaRedeException("YouTube recusou o vídeo: " + motivo(envio.corpo, envio.status));
         }
         JsonNode v = ler(envio.corpo);
-        String id = v.path("id").asText("");
+        String id = v.path("id").asString("");
         if (id.isEmpty()) throw new FalhaRedeException("YouTube não confirmou o vídeo.");
-        boolean publico = "public".equals(v.at("/status/privacyStatus").asText("public"));
+        boolean publico = "public".equals(v.at("/status/privacyStatus").asString("public"));
         String aviso = video.isPublico() && !publico
                 ? "O YouTube deixou o vídeo privado: enquanto o projeto do Google não passa pela auditoria da API, os envios ficam privados. Dá para torná-lo público no YouTube Studio."
                 : null;
