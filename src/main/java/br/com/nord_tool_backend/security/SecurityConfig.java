@@ -24,7 +24,7 @@ import java.nio.charset.StandardCharsets;
 import static org.springframework.security.config.Customizer.withDefaults;
 
 /**
- * Autenticação obrigatória em todas as rotas, exceto login e health (e a documentação no perfil local).
+ * Autenticação obrigatória em todas as rotas, exceto login e health, inclusive os probes do Actuator (e a documentação no perfil local).
  * A autorização por módulo/ação é decidida nos serviços ({@code AutorizacaoService}).
  */
 @Configuration
@@ -72,6 +72,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(HttpMethod.POST, API + "/auth/login", API + "/auth/cadastro", API + "/auth/esqueci-senha", API + "/auth/redefinir-senha", API + "/auth/definir-senha", API + "/auth/confirmar-email", API + "/auth/reenviar-confirmacao", API + "/auth/aparelho/entrar", API + "/auth/aparelho/sair").permitAll()
                 .requestMatchers(HttpMethod.GET, API + "/health", "/nord-tool/health").permitAll()
+                // Probes do Actuator (SPEC-06 E01): só o resumo (UP/DOWN), sem componentes nem detalhes.
+                .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness").permitAll()
                 .requestMatchers(HttpMethod.GET, API + "/central-equipe/entregas/github/callback").permitAll()
                 // Link de integração (Gemini etc.): a chave secreta na URL é a credencial, só leitura do cronograma.
                 .requestMatchers(HttpMethod.GET, API + "/publico/cronograma/*").permitAll()
