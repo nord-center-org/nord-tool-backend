@@ -13,6 +13,7 @@ import br.com.nord_tool_backend.repository.UsuarioRepository;
 import br.com.nord_tool_backend.service.AceiteDocumentoService;
 import br.com.nord_tool_backend.service.CadastroService;
 import br.com.nord_tool_backend.service.EmailService;
+import br.com.nord_tool_backend.service.ModeloEmailService.Modelo;
 import br.com.nord_tool_backend.service.LimiteTentativasService;
 import br.com.nord_tool_backend.service.SessaoService;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Map;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -101,10 +103,7 @@ public class CadastroServiceImpl implements CadastroService {
         String mail = form.getNmEmail().trim().toLowerCase(Locale.ROOT);
         if (repository.emailExiste(mail)) {
             // Mesma resposta de um cadastro novo: não revela que o e-mail já existe. A pessoa é avisada por e-mail.
-            email.enfileirar(mail, "CADASTRO_REPETIDO", "NordTool — tentativa de cadastro",
-                    """
-                    Alguém tentou criar uma conta no NordTool com este e-mail, que já está cadastrado.
-                    Se foi você e esqueceu a senha, use "Esqueci a senha" na tela de login.""");
+            email.enfileirar(mail, Modelo.CADASTRO_REPETIDO, Map.of());
             return new MensagemDto(MSG_CADASTRO);
         }
         String celular = form.getNrCelular() == null || form.getNrCelular().isBlank() ? null : form.getNrCelular().trim();
@@ -153,13 +152,8 @@ public class CadastroServiceImpl implements CadastroService {
         }
         String token = gerarToken();
         repository.inserirConfirmacao(idUsuario, sha256(token), LocalDateTime.now(clock).plusDays(DIAS_VALIDADE_CONFIRMACAO));
-        email.enfileirar(mail, "CONFIRMACAO_EMAIL", "NordTool — confirme o seu e-mail",
-                "Olá, " + nome + ".\n\n"
-                        + "Sua conta no NordTool foi criada. Para confirmar que este e-mail é seu, abra o link abaixo "
-                        + "(vale " + DIAS_VALIDADE_CONFIRMACAO + " dias e só pode ser usado uma vez):\n\n"
-                        + urlApp + "/confirmar-email?token=" + token + "\n\n"
-                        + "Sem a confirmação, a conta continua entrando por " + DIAS_SEM_CONFIRMAR + " dias.\n"
-                        + "Se não foi você que criou a conta, ignore este e-mail.");
+        email.enfileirar(mail, Modelo.CONFIRMACAO_EMAIL, Map.of("nome", nome, "link", urlApp + "/confirmar-email?token=" + token,
+                "dias", String.valueOf(DIAS_VALIDADE_CONFIRMACAO), "diasSemConfirmar", String.valueOf(DIAS_SEM_CONFIRMAR)));
     }
 
     @Override
@@ -179,11 +173,8 @@ public class CadastroServiceImpl implements CadastroService {
         String token = gerarToken();
         repository.invalidarTokens(u.getId());
         repository.inserirToken(u.getId(), sha256(token), LocalDateTime.now(clock).plusMinutes(MINUTOS_VALIDADE_LINK));
-        email.enfileirar(u.getNmEmail(), "NOVA_SENHA", "NordTool — criar nova senha",
-                "Olá, " + u.getNmNome() + ".\n\n"
-                        + "Para criar uma nova senha no NordTool, abra o link abaixo (vale " + MINUTOS_VALIDADE_LINK + " minutos e só pode ser usado uma vez):\n\n"
-                        + urlApp + "/redefinir-senha?token=" + token + "\n\n"
-                        + "Se você não pediu, ignore este e-mail: sua senha continua a mesma.");
+        email.enfileirar(u.getNmEmail(), Modelo.NOVA_SENHA, Map.of("nome", u.getNmNome(),
+                "link", urlApp + "/redefinir-senha?token=" + token, "minutos", String.valueOf(MINUTOS_VALIDADE_LINK)));
         return new MensagemDto(MSG_ESQUECI);
     }
 

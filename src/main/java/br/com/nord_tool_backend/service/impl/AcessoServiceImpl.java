@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.service.impl;
 
+import br.com.nord_tool_backend.service.ModeloEmailService.Modelo;
 import br.com.nord_tool_backend.domain.Perfil;
 import br.com.nord_tool_backend.domain.PerfilPermissao;
 import br.com.nord_tool_backend.domain.Usuario;
@@ -190,12 +191,8 @@ public class AcessoServiceImpl implements AcessoService {
         // No banco fica só o hash; a senha antiga para de valer e as sessões abertas caem.
         repository.definirSenhaProvisoria(idUsuario, passwordEncoder.encode(provisoria), ate);
         sessao.invalidar(idUsuario);
-        boolean enviado = email.configurado() && email.enviar(u.getNmEmail(), "NordTool: sua senha foi redefinida",
-                "Olá, " + u.getNmNome() + "!\n\n"
-                        + "O administrador redefiniu a sua senha do NordTool.\n\n"
-                        + "Senha provisória: " + provisoria + "\n"
-                        + "Ela vale por " + HORAS_SENHA_PROVISORIA + " horas.\n\n"
-                        + "Entre com o seu e-mail e essa senha provisória: na mesma hora você cria a sua senha nova.\n");
+        boolean enviado = email.configurado() && email.enviar(u.getNmEmail(), Modelo.SENHA_REDEFINIDA,
+                Map.of("nome", u.getNmNome(), "senhaProvisoria", provisoria, "horas", String.valueOf(HORAS_SENHA_PROVISORIA)));
         return new br.com.nord_tool_backend.dto.SenhaProvisoriaDto(provisoria, ate, enviado);
     }
 
@@ -246,8 +243,7 @@ public class AcessoServiceImpl implements AcessoService {
         if (aprovar) repository.adicionarFases(idUsuario, fases);
         sessao.invalidar(idUsuario);
         if (aprovar) {
-            email.enfileirar(u.getNmEmail(), "CADASTRO_APROVADO", "NordTool — cadastro aprovado",
-                    "Olá, " + u.getNmNome() + ".\n\nSeu cadastro no NordTool foi aprovado. Já pode entrar com o seu e-mail e senha.");
+            email.enfileirar(u.getNmEmail(), Modelo.CADASTRO_APROVADO, Map.of("nome", u.getNmNome()));
         }
         Usuario atualizado = usuario(idUsuario);
         Map<Long, List<PerfilPermissao>> doPerfil = repository.permissoesPorPerfil();

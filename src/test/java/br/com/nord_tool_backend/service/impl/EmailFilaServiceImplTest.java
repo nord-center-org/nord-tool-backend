@@ -8,6 +8,8 @@ import br.com.nord_tool_backend.service.ProvedorEmailService.ResultadoEnvio;
 import br.com.nord_tool_backend.service.ProvedorEmailService.Situacao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -16,6 +18,8 @@ import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -37,7 +41,11 @@ class EmailFilaServiceImplTest {
         CifraParametrosService cifra = mock(CifraParametrosService.class);
         when(cifra.decifrar("c")).thenReturn("Assunto\u0000Texto");
         when(cifra.decifrar("ruim")).thenReturn(null);
-        service = new EmailFilaServiceImpl(fila, provedor, cifra, Clock.fixed(Instant.parse("2026-12-18T15:00:00Z"), ZoneOffset.UTC));
+        when(cifra.decifrar("json")).thenReturn("{\"nome\":\"Ana\"}");
+        when(cifra.decifrar("json-errado")).thenReturn("{\"outro\":\"x\"}");
+        when(cifra.decifrar("nao-json")).thenReturn("texto solto");
+        service = new EmailFilaServiceImpl(fila, provedor, cifra, new ModeloEmailServiceImpl("https://app.nord"),
+                JsonMapper.builder().build(), Clock.fixed(Instant.parse("2026-12-18T15:00:00Z"), ZoneOffset.UTC));
     }
 
     private void lote(Envio... envios) {
@@ -48,13 +56,13 @@ class EmailFilaServiceImplTest {
     void filaVaziaNaoFazNada() {
         lote();
         assertEquals(0, service.processar());
-        verify(provedor, never()).enviar(anyString(), anyString(), anyString());
+        verify(provedor, never()).enviar(anyString(), anyString(), anyString(), any());
     }
 
     @Test
     void enviaEApagaOConteudo() {
         lote(new Envio(1L, "a@b.com", "NOVA_SENHA", "c", 1));
-        when(provedor.enviar("a@b.com", "Assunto", "Texto")).thenReturn(ResultadoEnvio.ENVIADO);
+        when(provedor.enviar("a@b.com", "Assunto", "Texto", null)).thenReturn(ResultadoEnvio.ENVIADO);
         assertEquals(1, service.processar());
         verify(fila).marcarEnviado(1L, AGORA);
     }
@@ -62,7 +70,7 @@ class EmailFilaServiceImplTest {
     @Test
     void falhaTemporariaReagendaComEsperaCrescenteEEntregaNaQuarta() {
         ResultadoEnvio fora = new ResultadoEnvio(Situacao.FALHA_TEMPORARIA, "MailSendException");
-        when(provedor.enviar("a@b.com", "Assunto", "Texto")).thenReturn(fora, fora, fora, ResultadoEnvio.ENVIADO);
+        when(provedor.enviar("a@b.com", "Assunto", "Texto", null)).thenReturn(fora, fora, fora, ResultadoEnvio.ENVIADO);
         int[] espera = {1, 5, 15};
         for (int tentativa = 1; tentativa <= 3; tentativa++) {
             lote(new Envio(1L, "a@b.com", "NOVA_SENHA", "c", tentativa));
@@ -78,7 +86,7 @@ class EmailFilaServiceImplTest {
     @Test
     void desisteNaQuintaFalhaTemporaria() {
         lote(new Envio(1L, "a@b.com", "NOVA_SENHA", "c", 5));
-        when(provedor.enviar("a@b.com", "Assunto", "Texto")).thenReturn(new ResultadoEnvio(Situacao.FALHA_TEMPORARIA, "Timeout"));
+        when(provedor.enviar("a@b.com", "Assunto", "Texto", null)).thenReturn(new ResultadoEnvio(Situacao.FALHA_TEMPORARIA, "Timeout"));
         service.processar();
         verify(fila).marcarFalhou(1L, AGORA, "Timeout");
         verify(fila, never()).reagendar(any(), any(), any());
@@ -87,8 +95,8 @@ class EmailFilaServiceImplTest {
     @Test
     void falhaDefinitivaENaoConfiguradoParamNaHora() {
         lote(new Envio(1L, "x", "M", "c", 1), new Envio(2L, "y@b.com", "M", "c", 1));
-        when(provedor.enviar("x", "Assunto", "Texto")).thenReturn(new ResultadoEnvio(Situacao.FALHA_DEFINITIVA, "MailParseException"));
-        when(provedor.enviar("y@b.com", "Assunto", "Texto")).thenReturn(new ResultadoEnvio(Situacao.NAO_CONFIGURADO, null));
+        when(provedor.enviar("x", "Assunto", "Texto", null)).thenReturn(new ResultadoEnvio(Situacao.FALHA_DEFINITIVA, "MailParseException"));
+        when(provedor.enviar("y@b.com", "Assunto", "Texto", null)).thenReturn(new ResultadoEnvio(Situacao.NAO_CONFIGURADO, null));
         assertEquals(0, service.processar());
         verify(fila).marcarFalhou(1L, AGORA, "MailParseException");
         verify(fila).marcarFalhou(2L, AGORA, "NAO_CONFIGURADO");
@@ -99,14 +107,14 @@ class EmailFilaServiceImplTest {
         lote(new Envio(1L, "a@b.com", "M", "ruim", 1));
         service.processar();
         verify(fila).marcarFalhou(1L, AGORA, "ConteudoIlegivel");
-        verify(provedor, never()).enviar(anyString(), anyString(), anyString());
+        verify(provedor, never()).enviar(anyString(), anyString(), anyString(), any());
     }
 
     @Test
     void erroNumEnvioNaoParaOsOutrosNemOJob() {
         lote(new Envio(1L, "a@b.com", "M", "c", 1), new Envio(2L, "b@b.com", "M", "c", 1));
-        when(provedor.enviar("a@b.com", "Assunto", "Texto")).thenThrow(new IllegalStateException("x"));
-        when(provedor.enviar("b@b.com", "Assunto", "Texto")).thenReturn(ResultadoEnvio.ENVIADO);
+        when(provedor.enviar("a@b.com", "Assunto", "Texto", null)).thenThrow(new IllegalStateException("x"));
+        when(provedor.enviar("b@b.com", "Assunto", "Texto", null)).thenReturn(ResultadoEnvio.ENVIADO);
         assertEquals(1, service.processar());
         verify(fila).marcarEnviado(2L, AGORA);
     }
@@ -115,5 +123,28 @@ class EmailFilaServiceImplTest {
     void bancoForaNaReservaNaoDerrubaOJob() {
         when(fila.reservar(any(), any(), org.mockito.ArgumentMatchers.anyInt())).thenThrow(new IllegalStateException("db"));
         assertEquals(0, service.processar());
+    }
+
+    @Test
+    void modeloRenderizaNaHoraDoEnvioEmHtmlETexto() {
+        lote(new Envio(1L, "a@b.com", "CADASTRO_APROVADO", "json", 1));
+        ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
+        when(provedor.enviar(eq("a@b.com"), eq("NordTool — cadastro aprovado"), texto.capture(), html.capture()))
+                .thenReturn(ResultadoEnvio.ENVIADO);
+        assertEquals(1, service.processar());
+        assertTrue(html.getValue().contains("cid:logo") && html.getValue().contains("Ana"));
+        assertTrue(texto.getValue().contains("Ana") && texto.getValue().contains("https://app.nord"));
+    }
+
+    @Test
+    void modeloDesconhecidoOuParametrosErradosSaoDescartados() {
+        lote(new Envio(1L, "a@b.com", "NAO_EXISTE", "json", 1), new Envio(2L, "a@b.com", "CADASTRO_APROVADO", "json-errado", 1),
+                new Envio(3L, "a@b.com", "CADASTRO_APROVADO", "nao-json", 1));
+        service.processar();
+        verify(fila).marcarFalhou(1L, AGORA, "ConteudoIlegivel");
+        verify(fila).marcarFalhou(2L, AGORA, "ConteudoIlegivel");
+        verify(fila).marcarFalhou(3L, AGORA, "ConteudoIlegivel");
+        verify(provedor, never()).enviar(anyString(), anyString(), anyString(), any());
     }
 }

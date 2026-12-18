@@ -1,14 +1,19 @@
 package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.service.ProvedorEmailService;
+import jakarta.mail.MessagingException;
 import jakarta.mail.SendFailedException;
+import jakarta.mail.internet.AddressException;
+import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.MailParseException;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 /** Envio pelo SMTP configurado em spring.mail (hoje, o de sempre). Sem NORD_MAIL_USERNAME, fica desligado. */
@@ -16,6 +21,7 @@ import org.springframework.stereotype.Service;
 @ConditionalOnProperty(prefix = "nord-tool.email", name = "provedor", havingValue = "SMTP", matchIfMissing = true)
 public class ProvedorEmailSmtpServiceImpl implements ProvedorEmailService {
 
+    static final ClassPathResource LOGO = new ClassPathResource("templates/email/logo.png");
     private final ObjectProvider<JavaMailSender> sender;
     private final String usuario;
     private final String remetente;
@@ -34,16 +40,32 @@ public class ProvedorEmailSmtpServiceImpl implements ProvedorEmailService {
     }
 
     @Override
-    public ResultadoEnvio enviar(String para, String assunto, String texto) {
+    public ResultadoEnvio enviar(String para, String assunto, String texto, String html) {
         if (!configurado()) return new ResultadoEnvio(Situacao.NAO_CONFIGURADO, null);
         try {
-            SimpleMailMessage msg = new SimpleMailMessage();
-            msg.setFrom("NordTool <" + remetente + ">");
-            msg.setTo(para);
-            msg.setSubject(assunto);
-            msg.setText(texto);
-            sender.getObject().send(msg);
+            JavaMailSender smtp = sender.getObject();
+            if (html == null) {
+                SimpleMailMessage msg = new SimpleMailMessage();
+                msg.setFrom("NordTool <" + remetente + ">");
+                msg.setTo(para);
+                msg.setSubject(assunto);
+                msg.setText(texto);
+                smtp.send(msg);
+            } else {
+                MimeMessage mime = smtp.createMimeMessage();
+                MimeMessageHelper m = new MimeMessageHelper(mime, true, "UTF-8");
+                m.setFrom("NordTool <" + remetente + ">");
+                m.setTo(para);
+                m.setSubject(assunto);
+                m.setText(texto, html);
+                m.addInline("logo", LOGO, "image/png");
+                smtp.send(mime);
+            }
             return ResultadoEnvio.ENVIADO;
+        } catch (AddressException ex) {
+            return new ResultadoEnvio(Situacao.FALHA_DEFINITIVA, ex.getClass().getSimpleName());
+        } catch (MessagingException ex) {
+            return new ResultadoEnvio(Situacao.FALHA_TEMPORARIA, ex.getClass().getSimpleName());
         } catch (MailParseException ex) {
             return new ResultadoEnvio(Situacao.FALHA_DEFINITIVA, ex.getClass().getSimpleName());
         } catch (MailSendException ex) {

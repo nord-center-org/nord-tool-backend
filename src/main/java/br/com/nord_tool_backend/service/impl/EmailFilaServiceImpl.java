@@ -4,16 +4,21 @@ import br.com.nord_tool_backend.repository.EmailFilaRepository;
 import br.com.nord_tool_backend.repository.EmailFilaRepository.Envio;
 import br.com.nord_tool_backend.service.CifraParametrosService;
 import br.com.nord_tool_backend.service.EmailFilaService;
+import br.com.nord_tool_backend.service.ModeloEmailService;
+import br.com.nord_tool_backend.service.ModeloEmailService.EmailRenderizado;
 import br.com.nord_tool_backend.service.ProvedorEmailService;
 import br.com.nord_tool_backend.service.ProvedorEmailService.ResultadoEnvio;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Envia a fila fora de qualquer requisição. Cada passo grava na sua transação curta (no repositório), então a linha não
@@ -35,6 +40,8 @@ public class EmailFilaServiceImpl implements EmailFilaService {
     private final EmailFilaRepository fila;
     private final ProvedorEmailService provedor;
     private final CifraParametrosService cifra;
+    private final ModeloEmailService modelos;
+    private final ObjectMapper mapper;
     private final Clock clock;
 
     @Override
@@ -63,14 +70,13 @@ public class EmailFilaServiceImpl implements EmailFilaService {
     }
 
     private boolean enviar(Envio envio) {
-        String conteudo = cifra.decifrar(envio.parametros());
-        int corte = conteudo == null ? -1 : conteudo.indexOf(EmailServiceImpl.SEPARADOR);
-        if (corte < 0) {
+        EmailRenderizado email = montar(envio);
+        if (email == null) {
             fila.marcarFalhou(envio.id(), LocalDateTime.now(clock), "ConteudoIlegivel");
             log.warn("Fila de e-mail: envio {} ({}) descartado, conteúdo ilegível", envio.id(), envio.modelo());
             return false;
         }
-        ResultadoEnvio r = provedor.enviar(envio.para(), conteudo.substring(0, corte), conteudo.substring(corte + 1));
+        ResultadoEnvio r = provedor.enviar(envio.para(), email.assunto(), email.texto(), email.html());
         LocalDateTime agora = LocalDateTime.now(clock);
         switch (r.situacao()) {
             case ENVIADO -> {
@@ -94,5 +100,19 @@ public class EmailFilaServiceImpl implements EmailFilaService {
             }
         }
         return false;
+    }
+
+    /** Renderiza na hora do envio. Linha no formato da E01 (assunto e texto) sai só em texto. Null se não abrir. */
+    private EmailRenderizado montar(Envio envio) {
+        String conteudo = cifra.decifrar(envio.parametros());
+        if (conteudo == null) return null;
+        int corte = conteudo.indexOf(EmailServiceImpl.SEPARADOR);
+        if (corte >= 0) return new EmailRenderizado(conteudo.substring(0, corte), null, conteudo.substring(corte + 1));
+        try {
+            Map<String, String> parametros = mapper.readValue(conteudo, new TypeReference<Map<String, String>>() { });
+            return modelos.renderizar(ModeloEmailService.Modelo.valueOf(envio.modelo()), parametros);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 }

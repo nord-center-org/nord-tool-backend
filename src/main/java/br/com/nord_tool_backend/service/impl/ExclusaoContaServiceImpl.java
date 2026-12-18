@@ -12,6 +12,7 @@ import br.com.nord_tool_backend.repository.UsuarioRepository;
 import br.com.nord_tool_backend.service.AcessoService;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.EmailService;
+import br.com.nord_tool_backend.service.ModeloEmailService.Modelo;
 import br.com.nord_tool_backend.service.ExclusaoContaService;
 import br.com.nord_tool_backend.service.LimiteTentativasService;
 import br.com.nord_tool_backend.service.SessaoService;
@@ -22,6 +23,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Map;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -78,11 +80,8 @@ public class ExclusaoContaServiceImpl implements ExclusaoContaService {
         LocalDateTime agora = LocalDateTime.now(clock);
         LocalDateTime limiteCancelamento = agora.plusDays(DIAS_ARREPENDIMENTO);
         repository.inserir(id, agora, limiteCancelamento);
-        email.enfileirar(usuario.getNmEmail(), "EXCLUSAO_PEDIDA", "NordTool — pedido de exclusão da conta",
-                "Olá, " + usuario.getNmNome() + ".\n\n"
-                        + "Recebemos o pedido para excluir a sua conta no NordTool. Até " + limiteCancelamento.format(DATA_HORA)
-                        + " você pode cancelar em Configurações > Meus dados. Depois disso, os seus dados pessoais serão apagados.\n"
-                        + "Se não foi você, entre no NordTool, cancele o pedido e troque a sua senha.");
+        email.enfileirar(usuario.getNmEmail(), Modelo.EXCLUSAO_PEDIDA, Map.of("nome", usuario.getNmNome(),
+                "ate", limiteCancelamento.format(DATA_HORA)));
         return dto(new SolicitacaoExclusaoRepository.Solicitacao(null, agora, limiteCancelamento));
     }
 
@@ -95,8 +94,7 @@ public class ExclusaoContaServiceImpl implements ExclusaoContaService {
         if (!repository.cancelar(aberta.id(), LocalDateTime.now(clock))) {
             throw new NaoEncontradoException("Não há pedido de exclusão em aberto");
         }
-        usuarios.buscarPorId(id).ifPresent(u -> email.enfileirar(u.getNmEmail(), "EXCLUSAO_CANCELADA", "NordTool — exclusão da conta cancelada",
-                "Olá, " + u.getNmNome() + ".\n\nO pedido de exclusão da sua conta no NordTool foi cancelado. Nada foi apagado."));
+        usuarios.buscarPorId(id).ifPresent(u -> email.enfileirar(u.getNmEmail(), Modelo.EXCLUSAO_CANCELADA, Map.of("nome", u.getNmNome())));
         return dto(null);
     }
 
@@ -132,9 +130,7 @@ public class ExclusaoContaServiceImpl implements ExclusaoContaService {
         log.info("Exclusão de conta: pedido {} executado ({} arquivos apagados)", v.id(), arquivos);
         if (usuario != null) {
             // Direto, fora da fila: a fila guardaria o endereço que acabou de ser apagado.
-            email.enviar(usuario.getNmEmail(), "NordTool — conta excluída", "Olá.\n\nComo você pediu, os seus dados pessoais "
-                    + "foram apagados do NordTool. Os registros feitos para a empresa ficaram sem o seu nome, e os registros de "
-                    + "acesso ficam guardados só pelo prazo da lei.");
+            email.enviar(usuario.getNmEmail(), Modelo.CONTA_EXCLUIDA, Map.of());
         }
         return true;
     }
