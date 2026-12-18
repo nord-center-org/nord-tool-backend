@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.guard;
 
+import org.springframework.boot.cache.test.autoconfigure.AutoConfigureCache;
 import br.com.nord_tool_backend.config.CorrelacaoFilter;
 import br.com.nord_tool_backend.controller.read.AuthReadController;
 import br.com.nord_tool_backend.controller.read.HealthReadController;
@@ -57,6 +58,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 403 sem permissão do módulo, rotas públicas, idCorrelacao, cabeçalhos de segurança e corpo de erro sem
  * detalhes internos. Regras de negócio ficam nos *ServiceImplTest.
  */
+@AutoConfigureCache
 @WebMvcTest(controllers = {ContratoSegurancaGuardTest.RotaProtegida.class, HealthReadController.class,
         AuthReadController.class, AuthWriteController.class})
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtServiceImpl.class, SecurityProperties.class,

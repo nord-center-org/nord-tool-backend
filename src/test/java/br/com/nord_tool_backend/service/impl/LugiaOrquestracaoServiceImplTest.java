@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 import br.com.nord_tool_backend.controller.write.LugiaOrquestracaoController;
 import org.springframework.http.MediaType;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -34,7 +34,7 @@ class LugiaOrquestracaoServiceImplTest {
     private final AutorizacaoService auth = mock(AutorizacaoService.class);
     private final UsuarioAutenticado user = mock(UsuarioAutenticado.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-04T19:00:00Z"), ZoneOffset.UTC);
-    private final ObjectMapper json = JsonMapper.builder()
+    private final JsonMapper json = JsonMapper.builder()
             .findAndAddModules()
             .build();
     private LugiaOrquestracaoService servico;
@@ -90,7 +90,7 @@ class LugiaOrquestracaoServiceImplTest {
     @Test void retornaPropostaMultilinhaAoCartaoCertoAposReinicio() throws Exception {
         final String base = "/api/v1/nord-tool/lugia/orquestracao";
         var web = standaloneSetup(new LugiaOrquestracaoController(servico))
-                .setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
+                .setMessageConverters(new JacksonJsonHttpMessageConverter(json)).build();
         final String marcador = "[manutencao:meta-publica-v1]";
         String novo = json.writeValueAsString(Map.of("tarefa", marcador, "provedores", List.of("codex")));
         var criacao = web.perform(post(base).contentType(MediaType.APPLICATION_JSON).content(novo))
@@ -117,7 +117,7 @@ class LugiaOrquestracaoServiceImplTest {
 
         servico = iniciar(clock);
         var aposReinicio = standaloneSetup(new LugiaOrquestracaoController(servico))
-                .setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
+                .setMessageConverters(new JacksonJsonHttpMessageConverter(json)).build();
         aposReinicio.perform(get(base)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.body[0].id").value(id))
                 .andExpect(jsonPath("$.body[0].etapas[0].resultado").value(diff));

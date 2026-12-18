@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.guard;
 
+import org.springframework.boot.cache.test.autoconfigure.AutoConfigureCache;
 import br.com.nord_tool_backend.handler.GlobalExceptionHandler;
 import br.com.nord_tool_backend.security.JwtAuthenticationFilter;
 import br.com.nord_tool_backend.security.JwtServiceImpl;
@@ -40,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * arquivos, fotos e PDFs) e exige 401 sem token, exceto as rotas públicas explicitamente listadas.
  * Se alguém criar uma rota nova, ela entra na varredura automaticamente.
  */
+@AutoConfigureCache
 @WebMvcTest(controllers = RotasProtegidasGuardTest.Rota.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtServiceImpl.class, SecurityProperties.class, GlobalExceptionHandler.class})
 @TestPropertySource(properties = "nord-tool.security.jwt-secret=segredo-de-teste-com-mais-de-32-bytes!!")
