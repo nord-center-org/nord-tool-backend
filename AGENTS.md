@@ -15,4 +15,4 @@ Antes de criar a branch, classifique o pedido conforme `policies/features.md`: f
 
 Se usar o MCP, chame `get_project_context` para este projeto antes de qualquer operação de escrita e inclua o `context_token` retornado na chamada de escrita.
 
-Depois da leitura, confira o código e a configuração atuais, em especial `pom.xml`, antes de implementar. Preserve Java 11 e Spring Boot 2.7.x, salvo pedido explícito de migração. Nunca exponha segredos. Para tarefas de Git, siga as policies compartilhadas.
+Depois da leitura, confira o código e a configuração atuais, em especial `pom.xml`, antes de implementar. Siga as versões do `pom.xml`; a migração de Java e Spring Boot é a SPEC-03. Nunca exponha segredos. Para tarefas de Git, siga as policies compartilhadas.

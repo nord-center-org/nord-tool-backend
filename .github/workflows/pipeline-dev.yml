@@ -51,6 +51,9 @@ jobs:
       - name: Política de testes e convenção de serviços
         run: bash scripts/verificar-politica-testes.sh
 
+      - name: Testes do script da política
+        run: bash scripts/verificar-politica-testes.test.sh
+
       # Bloqueante também pela cobertura: abaixo de 90% das linhas dos *ServiceImpl o jacoco:check falha o verify.
       - name: Build, testes e cobertura (*ServiceImplTest e guardas)
         run: mvn -B clean verify
