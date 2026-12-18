@@ -1,7 +1,6 @@
 package br.com.nord_tool_backend.security;
 
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
 
@@ -89,13 +88,50 @@ class JwtServiceImplTest {
     void tokenSemEmissorPublicoOuTipoCorretoEhRejeitado() {
         JwtService jwt = new JwtServiceImpl(props("a:" + CHAVE_A, ""));
         String semPublico = Jwts.builder()
-                .setHeaderParam("kid", "a").setHeaderParam("typ", "at+jwt")
-                .setIssuer("nord-tool-backend").setSubject("5")
+                .header().keyId("a").type("at+jwt").and()
+                .issuer("nord-tool-backend").subject("5")
                 .claim("sv", 0).claim("auth_time", Instant.now().getEpochSecond())
-                .setExpiration(Date.from(Instant.now().plusSeconds(60)))
-                .signWith(Keys.hmacShaKeyFor(Base64.getDecoder().decode(CHAVE_A)), SignatureAlgorithm.HS256)
+                .expiration(Date.from(Instant.now().plusSeconds(60)))
+                .signWith(Keys.hmacShaKeyFor(Base64.getDecoder().decode(CHAVE_A)), Jwts.SIG.HS256)
                 .compact();
         assertFalse(jwt.validar(semPublico).isPresent());
+    }
+
+    /*
+     * Token emitido pelo jjwt 0.11.5 (antes da SPEC-03 E02) com a CHAVE_A, kid "a", aud em texto e expiração em
+     * 2099. As três partes ficam separadas para o Gitleaks não ler o token de teste como segredo.
+     */
+    private static final String TOKEN_JJWT_0_11 = String.join(".",
+            "eyJraWQiOiJhIiwidHlwIjoiYXQrand0IiwiYWxnIjoiSFMyNTYifQ",
+            "eyJpc3MiOiJub3JkLXRvb2wtYmFja2VuZCIsImF1ZCI6Im5vcmQtdG9vbC1mcm9udGVuZCIsInN1YiI6IjUiLCJqdGkiOiI4MTRmNWRhMi1lZT"
+                    + "IzLTQ0ZjgtODM3OC03NzMzOTg3YzA0ZTEiLCJlbWFpbCI6ImFAYi5jb20iLCJwZXJmaWwiOiJBRE1JTiIsInBlcm1pc3NvZXMiOlsiRklOQU5D"
+                    + "RUlSTzpFU0NSSVRBIl0sInN2IjozLCJhdXRoX3RpbWUiOjQwNzA5MDg4MDAsImlhdCI6NDA3MDkwODgwMCwiZXhwIjo0MDcwOTA5NzAwfQ",
+            "ctA_eK7FUcD30-u5K1doDEvxdcwa13uNrJOLehbH-xQ");
+
+    @Test
+    void tokenEmitidoPeloJjwtAntigoContinuaValido() {
+        JwtService jwt = new JwtServiceImpl(props("a:" + CHAVE_A, ""));
+        UsuarioAutenticado u = jwt.validar(TOKEN_JJWT_0_11).orElseThrow(AssertionError::new);
+        assertEquals(5L, u.getId());
+        assertEquals("a@b.com", u.getEmail());
+        assertEquals(Acao.ESCRITA, u.acao(Modulo.FINANCEIRO));
+        assertEquals(3, u.getVersaoSessao());
+        assertEquals(Instant.parse("2099-01-01T00:00:00Z"), u.getInicioSessao());
+
+        JwtService outra = new JwtServiceImpl(props("a:" + CHAVE_B, ""));
+        assertFalse(outra.validar(TOKEN_JJWT_0_11).isPresent());
+    }
+
+    @Test
+    void tokenNovoContinuaHs256ComKidETipo() {
+        JwtService jwt = new JwtServiceImpl(props("a:" + Base64.getEncoder().encodeToString(new byte[64]), ""));
+        String token = jwt.emitir(usuario(Instant.now()), Instant.now()).getToken();
+        String cabecalho = new String(Base64.getUrlDecoder().decode(token.substring(0, token.indexOf('.'))),
+                StandardCharsets.UTF_8);
+        assertTrue(cabecalho.contains("\"alg\":\"HS256\""), cabecalho);
+        assertTrue(cabecalho.contains("\"kid\":\"a\""), cabecalho);
+        assertTrue(cabecalho.contains("\"typ\":\"at+jwt\""), cabecalho);
+        assertTrue(jwt.validar(token).isPresent());
     }
 
     @Test
