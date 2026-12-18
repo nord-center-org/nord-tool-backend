@@ -5,7 +5,9 @@ import br.com.nord_tool_backend.repository.jdbc.JdbcExecutor;
 import br.com.nord_tool_backend.repository.jdbc.SqlQueries;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.ResultSetMetaData;
 import java.sql.Timestamp;
@@ -15,6 +17,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+/**
+ * O pool roda com auto-commit desligado: a gravação tem a própria transação. A leitura usa um cursor (fetch size) dentro
+ * de uma transação só de leitura, para o PostgreSQL entregar as linhas aos poucos em vez de carregar tudo.
+ */
 @Repository
 public class ExportacaoDadosRepositoryImpl implements ExportacaoDadosRepository {
 
@@ -22,8 +28,12 @@ public class ExportacaoDadosRepositoryImpl implements ExportacaoDadosRepository 
     private final JdbcExecutor executor;
     private final SqlQueries q;
 
+    static final int LINHAS_POR_LOTE = 500;
+
     public ExportacaoDadosRepositoryImpl(NamedParameterJdbcTemplate jdbc, JdbcExecutor executor, SqlQueries queries) {
-        this.jdbc = jdbc;
+        JdbcTemplate cursor = new JdbcTemplate(jdbc.getJdbcTemplate().getDataSource());
+        cursor.setFetchSize(LINHAS_POR_LOTE);
+        this.jdbc = new NamedParameterJdbcTemplate(cursor);
         this.executor = executor;
         this.q = queries;
         for (String chave : new String[]{"SPS.EXPORTACAO.ULTIMA", "SPI.EXPORTACAO.CONCLUIDA"}) {
@@ -32,6 +42,7 @@ public class ExportacaoDadosRepositoryImpl implements ExportacaoDadosRepository 
     }
 
     @Override
+    @Transactional(readOnly = true)
     public void percorrer(String chave, Long idUsuario, Consumer<Map<String, Object>> linha) {
         String sql = q.get(chave);
         executor.executar("Exportar dados", () -> jdbc.query(sql, new MapSqlParameterSource("idUsuario", idUsuario), rs -> {
@@ -58,6 +69,7 @@ public class ExportacaoDadosRepositoryImpl implements ExportacaoDadosRepository 
     }
 
     @Override
+    @Transactional
     public void registrarConclusao(Long idUsuario, LocalDateTime agora) {
         executor.executar("Registrar exportação", () -> jdbc.update(q.get("SPI.EXPORTACAO.CONCLUIDA"),
                 new MapSqlParameterSource("idUsuario", idUsuario).addValue("agora", Timestamp.valueOf(agora))));
