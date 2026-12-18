@@ -8,6 +8,7 @@ import lombok.Data;
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
 
+import java.io.Serial;
 import java.io.Serializable;
 
 @Getter
@@ -18,6 +19,7 @@ import java.io.Serializable;
 @AllArgsConstructor
 @NoArgsConstructor
 public class StatusVistoria extends GlobalDomain implements Serializable {
+    @Serial
     private static final long serialVersionUID = 7722981426712179965L;
 
     private Long id;

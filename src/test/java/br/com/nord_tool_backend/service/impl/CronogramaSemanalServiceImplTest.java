@@ -16,6 +16,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -148,7 +149,6 @@ public class CronogramaSemanalServiceImplTest {
 
     @Test
     void deveDeletarCronogramaSemanal(){
-        doNothing().when(cronogramaSemanalRepository).deletarCronogramaSemanal(anyLong());
         cronogramaSemanalService.deletarCronogramaSemanal(1L);
         verify(cronogramaSemanalRepository, times(1)).deletarCronogramaSemanal(anyLong());
     }
@@ -282,7 +282,7 @@ public class CronogramaSemanalServiceImplTest {
     }
 
     /** Cronograma pessoal: só o dono compartilha e mexe nas exceções; compartilhado comigo é leitura. */
-    @org.junit.jupiter.api.Nested
+    @Nested
     class Pessoal {
 
 
@@ -359,7 +359,7 @@ public class CronogramaSemanalServiceImplTest {
     }
 
     /** Chat da Lugia: o texto livre vira demanda(s) já com valores que a tela aceita. */
-    @org.junit.jupiter.api.Nested
+    @Nested
     class Interpretar {
 
         private br.com.nord_tool_backend.service.LugiaService lugia;
@@ -402,12 +402,15 @@ public class CronogramaSemanalServiceImplTest {
 
         @Test
         void leRespostaComBlocoDeCodigoENormalizaOsCampos() {
-            String resposta = "Claro! ```json\n{\"mensagem\":\"Montei duas demandas.\",\"demandas\":["
-                    + "{\"titulo\":\"Reunião de obra\",\"categoria\":\"engenharia\",\"status\":\"EXECUTAR\",\"fixa\":true,"
-                    + "\"dias\":[1,3,0,6,9],\"horario\":\"9:00\",\"agendamento\":\"2026-11-02T09:00\",\"tag\":\"null\"},"
-                    + "{\"titulo\":\"Entregar relatório\",\"categoria\":\"programacao\",\"prazo\":\"2026-11-06\",\"fixa\":false,"
-                    + "\"agendamento\":\"2026-11-05\",\"observacao\":\"para o cliente\"},"
-                    + "{\"titulo\":\"  \"}]}\n```";
+            String resposta = """
+                    Claro! ```json
+                    {"mensagem":"Montei duas demandas.","demandas":[\
+                    {"titulo":"Reunião de obra","categoria":"engenharia","status":"EXECUTAR","fixa":true,\
+                    "dias":[1,3,0,6,9],"horario":"9:00","agendamento":"2026-11-02T09:00","tag":"null"},\
+                    {"titulo":"Entregar relatório","categoria":"programacao","prazo":"2026-11-06","fixa":false,\
+                    "agendamento":"2026-11-05","observacao":"para o cliente"},\
+                    {"titulo":"  "}]}
+                    ```""";
             br.com.nord_tool_backend.dto.CronogramaInterpretacaoDto dto = CronogramaSemanalServiceImpl.lerInterpretacao(resposta);
             assertEquals("Montei duas demandas.", dto.getMensagem());
             assertEquals(2, dto.getDemandas().size());

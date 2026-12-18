@@ -2,7 +2,7 @@ package br.com.nord_tool_backend.form;
 
 import lombok.Data;
 
-import javax.validation.constraints.Size;
+import jakarta.validation.constraints.Size;
 
 /** Criação (nome obrigatório) e atualização (qualquer campo informado) de pessoa. */
 @Data

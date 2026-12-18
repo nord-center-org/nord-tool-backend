@@ -3,7 +3,7 @@ package br.com.nord_tool_backend.form;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.Data;
 
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotNull;
 
 /** O desenho da página (JSON do editor), o fundo e a versão que a tela tinha. */
 @Data

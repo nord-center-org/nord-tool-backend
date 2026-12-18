@@ -17,8 +17,10 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
+
+import static org.springframework.security.config.Customizer.withDefaults;
 
 /**
  * Autenticação obrigatória em todas as rotas, exceto login e health (e a documentação no perfil local).
@@ -43,48 +45,45 @@ public class SecurityConfig {
             throw new IllegalStateException("nord-tool.security.allow-ephemeral-secret só é permitido no perfil local");
         }
 
-        http.csrf().disable()
-                .cors().and()
-                .sessionManagement().sessionCreationPolicy(SessionCreationPolicy.STATELESS).and()
+        http.csrf(csrf -> csrf.disable())
+                .cors(withDefaults())
+                .sessionManagement(management -> management.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
-                .exceptionHandling()
-                .authenticationEntryPoint((req, res, ex) ->
-                        escreverErro(mapper, res, NordHttpEnum.HTTP_401, "NAO_AUTENTICADO", "Autenticação necessária"))
-                .accessDeniedHandler((req, res, ex) ->
-                        escreverErro(mapper, res, NordHttpEnum.HTTP_403, "ACESSO_NEGADO", "Acesso negado"));
+                .exceptionHandling(handling -> handling
+                        .authenticationEntryPoint((req, res, ex) ->
+                                escreverErro(mapper, res, NordHttpEnum.HTTP_401, "NAO_AUTENTICADO", "Autenticação necessária"))
+                        .accessDeniedHandler((req, res, ex) ->
+                                escreverErro(mapper, res, NordHttpEnum.HTTP_403, "ACESSO_NEGADO", "Acesso negado")));
 
-        http.headers()
-                .frameOptions().deny()
-                .referrerPolicy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER).and()
-                .httpStrictTransportSecurity().includeSubDomains(true).maxAgeInSeconds(31_536_000);
+        http.headers(headers -> headers
+                .frameOptions(options -> options.deny()
+                        .referrerPolicy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+                .httpStrictTransportSecurity(security -> security.includeSubDomains(true).maxAgeInSeconds(31_536_000)));
         if (!local) {
             // A API só devolve JSON e arquivos: nenhuma origem pode carregar script ou embutir as respostas.
-            http.headers().contentSecurityPolicy("default-src 'none'; frame-ancestors 'none'; sandbox");
+            http.headers(headers -> headers.contentSecurityPolicy(policy -> policy.policyDirectives("default-src 'none'; frame-ancestors 'none'; sandbox")));
         }
 
-        http.authorizeRequests()
-                .antMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .antMatchers(HttpMethod.POST, API + "/auth/login", API + "/auth/cadastro",
-                        API + "/auth/esqueci-senha", API + "/auth/redefinir-senha", API + "/auth/definir-senha",
-                        API + "/auth/confirmar-email", API + "/auth/reenviar-confirmacao",
-                        API + "/auth/aparelho/entrar", API + "/auth/aparelho/sair").permitAll()
-                .antMatchers(HttpMethod.GET, API + "/health", "/nord-tool/health").permitAll()
-                .antMatchers(HttpMethod.GET, API + "/central-equipe/entregas/github/callback").permitAll()
+        http.authorizeHttpRequests(requests -> requests
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers(HttpMethod.POST, API + "/auth/login", API + "/auth/cadastro", API + "/auth/esqueci-senha", API + "/auth/redefinir-senha", API + "/auth/definir-senha", API + "/auth/confirmar-email", API + "/auth/reenviar-confirmacao", API + "/auth/aparelho/entrar", API + "/auth/aparelho/sair").permitAll()
+                .requestMatchers(HttpMethod.GET, API + "/health", "/nord-tool/health").permitAll()
+                .requestMatchers(HttpMethod.GET, API + "/central-equipe/entregas/github/callback").permitAll()
                 // Link de integração (Gemini etc.): a chave secreta na URL é a credencial, só leitura do cronograma.
-                .antMatchers(HttpMethod.GET, API + "/publico/cronograma/*").permitAll()
+                .requestMatchers(HttpMethod.GET, API + "/publico/cronograma/*").permitAll()
                 // Marketing: o Instagram busca o vídeo a publicar por um link com código aleatório de uso temporário
                 // (vence em 2 horas ou ao terminar de publicar); só o arquivo, sem dado nenhum da conta.
-                .antMatchers(HttpMethod.GET, API + "/publico/marketing/midia/*").permitAll()
+                .requestMatchers(HttpMethod.GET, API + "/publico/marketing/midia/*").permitAll()
                 // WebSocket das salas de Games: o navegador não manda o token no handshake; o bilhete de uso único
                 // (emitido em POST /games/salas, que exige login) autentica a conexão no GameSalaService.
-                .antMatchers(HttpMethod.GET, API + "/games/ws").permitAll()
-                .antMatchers(HttpMethod.GET, API + "/drumcam/ws").permitAll()
+                .requestMatchers(HttpMethod.GET, API + "/games/ws").permitAll()
+                .requestMatchers(HttpMethod.GET, API + "/drumcam/ws").permitAll()
                 // Sala de Voz do Drumcam: o bilhete vem de POST /drumcam/voz/salas (ou /entrar), que exige login.
-                .antMatchers(HttpMethod.GET, API + "/drumcam/voz/ws").permitAll();
+                .requestMatchers(HttpMethod.GET, API + "/drumcam/voz/ws").permitAll());
         if (local) {
-            http.authorizeRequests().antMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll();
+            http.authorizeHttpRequests(requests -> requests.requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll());
         }
-        http.authorizeRequests().anyRequest().authenticated();
+        http.authorizeHttpRequests(requests -> requests.anyRequest().authenticated());
         return http.build();
     }
 

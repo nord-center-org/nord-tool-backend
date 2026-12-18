@@ -124,8 +124,7 @@ final class LugiaSseHttp {
     /** Falha para a pessoa, com a pausa que o modo Automático deve dar a este provedor antes de usá-lo de novo. */
     static LugiaFalhaException falha(String provedor, Exception e) {
         long pausa = 0;
-        if (e instanceof ErroHttp) {
-            ErroHttp erro = (ErroHttp) e;
+        if (e instanceof ErroHttp erro) {
             if (erro.status == 429) pausa = Math.max(erro.esperarSegundos, PAUSA_LIMITE_SEGUNDOS);
             else if (temporario(erro.status)) pausa = Math.max(erro.esperarSegundos, PAUSA_SOBRECARGA_SEGUNDOS);
         }
@@ -133,8 +132,8 @@ final class LugiaSseHttp {
     }
 
     static String mensagemErro(String provedor, Exception e) {
-        if (e instanceof ErroHttp) {
-            int status = ((ErroHttp) e).status;
+        if (e instanceof ErroHttp http) {
+            int status = http.status;
             if (status == 429) return "Limite de uso do " + provedor + " atingido; tente em instantes.";
             boolean chave = e.getMessage() != null && e.getMessage().contains("API key");
             if (status == 401 || status == 403 || chave) return "Chave do " + provedor + " inválida no servidor.";

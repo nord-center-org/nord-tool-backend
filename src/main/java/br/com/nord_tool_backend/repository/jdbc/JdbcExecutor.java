@@ -77,8 +77,8 @@ public class JdbcExecutor {
     /** SQLState da primeira {@link SQLException} na cadeia de causas, ou {@code null}. */
     static String sqlState(Throwable ex) {
         for (Throwable causa = ex; causa != null && causa.getCause() != causa; causa = causa.getCause()) {
-            if (causa instanceof SQLException && ((SQLException) causa).getSQLState() != null) {
-                return ((SQLException) causa).getSQLState();
+            if (causa instanceof SQLException exception && exception.getSQLState() != null) {
+                return exception.getSQLState();
             }
         }
         return null;

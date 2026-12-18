@@ -2,8 +2,8 @@ package br.com.nord_tool_backend.form;
 
 import lombok.Data;
 
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Size;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 /** Token do link de confirmação de e-mail (acessos v4). */
 @Data

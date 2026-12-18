@@ -68,8 +68,8 @@ public class GithubOAuthServiceImpl implements GithubOAuthService {
                                  @Value("${nord-tool.github.oauth.return-url:}") String retorno,
                                  @Value("${nord-tool.github.oauth.login:}") String loginEsperado,
                                  @Value("${nord-tool.github.merge-usuario-id:0}") long dono) {
-        this(usuarioAtual, autorizacao, builder.setConnectTimeout(Duration.ofSeconds(8))
-                .setReadTimeout(Duration.ofSeconds(8)).build(), Clock.systemUTC(), clientId, clientSecret,
+        this(usuarioAtual, autorizacao, builder.connectTimeout(Duration.ofSeconds(8))
+                .readTimeout(Duration.ofSeconds(8)).build(), Clock.systemUTC(), clientId, clientSecret,
                 redirect, retorno, loginEsperado, dono);
     }
 
@@ -127,7 +127,7 @@ public class GithubOAuthServiceImpl implements GithubOAuthService {
         String estado = aleatorio();
         String verificador = aleatorio();
         pendentes.put(estado, new Pendente(sessao, verificador, relogio.instant().plusSeconds(600)));
-        URI destino = UriComponentsBuilder.fromHttpUrl(AUTORIZA)
+        URI destino = UriComponentsBuilder.fromUriString(AUTORIZA)
                 .queryParam("client_id", clientId).queryParam("redirect_uri", redirect)
                 .queryParam("state", estado).queryParam("code_challenge", desafio(verificador))
                 .queryParam("code_challenge_method", "S256").queryParam("scope", "offline_access")

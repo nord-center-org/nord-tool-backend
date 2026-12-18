@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDate;
 
@@ -16,6 +17,7 @@ import java.time.LocalDate;
 @NoArgsConstructor
 public class ApartamentoVistoria extends GlobalDomain implements Serializable{
 
+    @Serial
     private static final long serialVersionUID = 325243634534646L;
 
     private Long id;

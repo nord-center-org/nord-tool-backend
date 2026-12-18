@@ -129,8 +129,8 @@ public class LugiaOllamaProvider implements LugiaIaProvider {
 
     static String mensagem(String modelo, Exception e) {
         if (e instanceof HttpTimeoutException) return "A secretária local demorou para começar a responder (modelo carregando ou máquina ocupada). Tente de novo.";
-        if (e instanceof LugiaSseHttp.ErroHttp) {
-            int status = ((LugiaSseHttp.ErroHttp) e).status;
+        if (e instanceof LugiaSseHttp.ErroHttp http) {
+            int status = http.status;
             String msg = e.getMessage() == null ? "" : e.getMessage();
             if (status == 404 && msg.contains("model")) return "O modelo \"" + modelo + "\" não está instalado na máquina local (rode: ollama pull " + modelo + ").";
             if (status == 401 || status == 403) return "O túnel recusou o acesso: confira o service token do Cloudflare Access no servidor.";
@@ -141,7 +141,7 @@ public class LugiaOllamaProvider implements LugiaIaProvider {
     }
 
     private static long pausa(Exception e) {
-        return e instanceof LugiaSseHttp.ErroHttp && ((LugiaSseHttp.ErroHttp) e).status < 500 ? 0 : 60;
+        return e instanceof LugiaSseHttp.ErroHttp eh && eh.status < 500 ? 0 : 60;
     }
 
     private JsonNode ler(String linha) {

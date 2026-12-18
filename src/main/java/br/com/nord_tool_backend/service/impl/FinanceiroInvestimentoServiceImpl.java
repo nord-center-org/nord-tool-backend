@@ -157,7 +157,7 @@ public class FinanceiroInvestimentoServiceImpl implements FinanceiroInvestimento
     public FinanceiroAtivoDto criarAtivo(FinanceiroAtivoForm form) {
         autorizacao.exigir(Modulo.FINANCEIRO, Acao.ESCRITA);
         String ticker = ticker(form.getCdTicker());
-        if (form.getIdPessoa() == null || !financeiroRepository.buscarPessoa(form.getIdPessoa()).isPresent()) {
+        if (form.getIdPessoa() == null || financeiroRepository.buscarPessoa(form.getIdPessoa()).isEmpty()) {
             throw invalido("Escolha de quem é o fundo.");
         }
         FinanceiroAtivo existente = repository.buscarAtivoPorTicker(ticker, form.getIdPessoa()).orElse(null);

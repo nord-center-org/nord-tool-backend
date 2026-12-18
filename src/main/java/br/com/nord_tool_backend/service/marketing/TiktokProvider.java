@@ -36,7 +36,7 @@ public class TiktokProvider extends ProviderHttp {
     public TiktokProvider(RestTemplateBuilder builder,
                           @Value("${nord-tool.marketing.tiktok.client-key:}") String clientKey,
                           @Value("${nord-tool.marketing.tiktok.client-secret:}") String clientSecret) {
-        this(builder.setConnectTimeout(Duration.ofSeconds(10)).setReadTimeout(Duration.ofSeconds(30)).build(), clientKey, clientSecret);
+        this(builder.connectTimeout(Duration.ofSeconds(10)).readTimeout(Duration.ofSeconds(30)).build(), clientKey, clientSecret);
     }
 
     public TiktokProvider(RestTemplate http, String clientKey, String clientSecret) {
