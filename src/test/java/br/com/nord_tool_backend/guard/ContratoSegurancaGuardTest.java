@@ -19,6 +19,7 @@ import br.com.nord_tool_backend.security.SecurityProperties;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AuthService;
 import br.com.nord_tool_backend.service.AutorizacaoService;
+import br.com.nord_tool_backend.service.ProntidaoService;
 import br.com.nord_tool_backend.service.SessaoService;
 import br.com.nord_tool_backend.service.impl.AutorizacaoServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -91,10 +92,12 @@ class ContratoSegurancaGuardTest {
     @MockitoBean AuthService authService;
     @MockitoBean br.com.nord_tool_backend.service.CadastroService cadastroService;
     @MockitoBean SessaoService sessaoService;
+    @MockitoBean ProntidaoService prontidao;
 
     @BeforeEach
     void sessaoValidaPorPadrao() {
         when(sessaoService.valida(any())).thenReturn(true);
+        when(prontidao.pronta()).thenReturn(true);
     }
 
     private String token(Map<Modulo, Acao> permissoes, Instant agora) {

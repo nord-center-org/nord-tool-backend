@@ -66,6 +66,12 @@
             <artifactId>spring-boot-starter-jdbc</artifactId>
         </dependency>
 
+        <!-- Health check real (SPEC-06 E01): só o endpoint health, com liveness e readiness (banco) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
         <!-- PostgreSQL Driver (gerenciado pelo parent do Spring Boot) -->
         <dependency>
             <groupId>org.postgresql</groupId>

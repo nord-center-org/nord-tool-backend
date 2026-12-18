@@ -34,6 +34,35 @@ spring:
 
       include-stacktrace: never
 
+# Health check (SPEC-06 E01). Só o endpoint health fica ligado e exposto, sem detalhes nem componentes:
+# /actuator/health/liveness (a aplicação responde) e /actuator/health/readiness (também o banco).
+# /nord-tool/health devolve o readiness (D1). Os demais endpoints do Actuator ficam desligados.
+management:
+  endpoints:
+    access:
+      default: none
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      access: read-only
+      show-details: never
+      show-components: never
+      probes:
+        enabled: true
+        add-additional-paths: false
+      group:
+        readiness:
+          include: readinessState,db
+  health:
+    # Queda do SMTP não tira o backend do ar; o envio de e-mail trata a própria falha.
+    mail:
+      enabled: false
+  info:
+    defaults:
+      enabled: false
+
 logging:
   pattern:
     # idCorrelacao vem do CorrelacaoFilter (header X-Request-Id) e aparece também nas respostas de erro.
