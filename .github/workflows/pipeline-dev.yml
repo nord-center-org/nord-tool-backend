@@ -5,11 +5,21 @@ name: Pipeline
 #   Qualidade ──────┤                    ├─► Resumo de Alertas ─► CD (Railway)
 #   Secret Scanning ┤                    │
 #   Vulnerabilidades┴────────────────────┘
-# PR para develop: checagem leve (Build & Testes, Qualidade e Secret Scanning), sem imagem nem deploy.
+# PR de parte para a branch mãe (SPEC-01 E03): gate leve (Build & Testes, Qualidade e Secret Scanning).
+# PR para develop: gate completo, também com vulnerabilidades e imagem, sem deploy.
+# O limite de 500 linhas roda em todo PR no workflow Limite de linhas.
 on:
   pull_request:
     branches:
       - develop
+      # Branches mães (policies/features.md): as partes <mãe>-NNN abrem PR para elas.
+      - 'feature-*'
+      - 'fix-*'
+      - 'refactor-*'
+      - 'test-*'
+      - 'ci-*'
+      - 'chore-*'
+      - 'docs-*'
   push:
     branches:
       - develop
@@ -99,7 +109,7 @@ jobs:
 
   vulnerabilidades:
     name: Análise de Vulnerabilidades
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' || github.base_ref == 'develop'
     runs-on: ubuntu-latest
     outputs:
       resultado: ${{ steps.osv.outcome }}
@@ -119,7 +129,7 @@ jobs:
   imagem:
     name: Container Image
     needs: build
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' || github.base_ref == 'develop'
     runs-on: ubuntu-latest
     outputs:
       resultado: ${{ steps.trivy.outcome }}
@@ -174,7 +184,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           [ "$OSV" = "failure" ] && echo "::warning::OSV-Scanner encontrou vulnerabilidades nas dependências."
           [ "$TRIVY" = "failure" ] && echo "::warning::Trivy encontrou vulnerabilidades altas/críticas na imagem."
-          # No PR a imagem não roda (skipped) e não conta como falha.
+          # No PR de parte para a mãe a imagem não roda (skipped) e não conta como falha.
           [ "$EVENTO" = "pull_request" ] && [ "$IMAGEM" = "skipped" ] && IMAGEM=success
           for r in "$BUILD" "$QUALIDADE" "$SEGREDOS" "$IMAGEM"; do
             if [ "$r" != "success" ]; then echo "::error::Etapa bloqueante falhou; merge/deploy bloqueado."; exit 1; fi
