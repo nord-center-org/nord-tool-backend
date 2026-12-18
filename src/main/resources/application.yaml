@@ -183,6 +183,8 @@ nord-tool:
     modelos-groq: ${LUGIA_MODELOS_GROQ:openai/gpt-oss-120b,llama-3.1-8b-instant}
     openrouter-api-key: ${OPENROUTER_API_KEY:}
     modelos-openrouter: ${LUGIA_MODELOS_OPENROUTER:openrouter/free}
+    # SPEC-20 E07: deny = só provedores que não guardam nem treinam com o pedido; allow volta ao comportamento antigo.
+    openrouter-coleta-dados: ${LUGIA_OPENROUTER_COLETA_DADOS:deny}
     mistral-api-key: ${MISTRAL_API_KEY:}
     modelos-mistral: ${LUGIA_MODELOS_MISTRAL:mistral-small-latest}
     nvidia-api-key: ${NVIDIA_API_KEY:}
