@@ -117,9 +117,12 @@ nord-tool:
       redirect-url: ${NORD_GITHUB_OAUTH_REDIRECT_URL:}
       return-url: ${NORD_GITHUB_OAUTH_RETURN_URL:}
       login: ${NORD_GITHUB_OAUTH_LOGIN:}
-  # SPEC-38: quem envia os e-mails. SMTP (spring.mail acima) é o padrão; o provedor por API vem na E04.
+  # SPEC-38: quem envia os e-mails. SMTP (spring.mail acima) é o padrão; RESEND usa a API HTTP (E04).
   email:
     provedor: ${NORD_EMAIL_PROVEDOR:SMTP}
+    # RESEND (ADR-019): chave só pela variável, nunca no repositório. O remetente é nord-tool.mail.from.
+    api-key: ${NORD_EMAIL_API_KEY:}
+    api-url: ${NORD_EMAIL_API_URL:https://api.resend.com}
   mail:
     # Remetente exibido; padrão = NORD_MAIL_USERNAME.
     from: ${NORD_MAIL_FROM:${NORD_MAIL_USERNAME:}}
