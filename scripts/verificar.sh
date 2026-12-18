@@ -12,7 +12,7 @@
 # Limite de linhas                                 scripts/limite-linhas.sh <base>
 #
 # Fora daqui: OSV-Scanner e Trivy só alertam no CI (não reprovam) e precisam de rede e da imagem Docker.
-# Precisa de: git, Java 11 (o mesmo do CI), Maven e gitleaks 8.19+. Falta de ferramenta reprova, como no CI.
+# Precisa de: git, Java 21 (o mesmo do CI), Maven e gitleaks 8.19+. Falta de ferramenta reprova, como no CI.
 # Saída: 0 se todos os gates passam; 1 se algum falha (todos rodam e o resumo lista os que falharam);
 #        2 se a base não existe.
 set -uo pipefail
@@ -35,7 +35,7 @@ politica_testes() {
 }
 
 maven() {
-  precisa mvn "instale o Maven e o Java 11" || return 1
+  precisa mvn "instale o Maven e o Java 21" || return 1
   mvn -B "$@"
 }
 

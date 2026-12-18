@@ -1,12 +1,12 @@
 ## **Tecnologia**
-Java 11 · Spring Boot 2.7 · Spring JDBC (NamedParameterJdbcTemplate) · PostgreSQL · Spring Security (JWT) · Docker
+Java 21 · Spring Boot 2.7 · Spring JDBC (NamedParameterJdbcTemplate) · PostgreSQL · Spring Security (JWT) · Docker
 
 ## **Módulos da API** (prefixo `/api/v1/nord-tool`)
 Apartamentos (vistorias, termos de reprova e fotos) · Controle de chaves · Cronograma semanal · Casamento · Caixinha · Financeiro · Autenticação.
 A documentação interativa (Swagger) fica em `/swagger-ui.html` no profile `local`.
 
 ## **Rodando localmente**
-Requisitos: JDK 11, Maven 3.9+ e um PostgreSQL. O `docker-compose.yml` sobe Postgres (em `127.0.0.1:8080`) e o backend; copie `.env.example` para `.env` (fora do git) e preencha a senha do banco e `NORD_JWT_KEYS` antes de `docker compose up`.
+Requisitos: JDK 21, Maven 3.9+ e um PostgreSQL. O `docker-compose.yml` sobe Postgres (em `127.0.0.1:8080`) e o backend; copie `.env.example` para `.env` (fora do git) e preencha a senha do banco e `NORD_JWT_KEYS` antes de `docker compose up`.
 
 ```bash
 bash scripts/verificar-politica-testes.sh   # gate da política de testes e da convenção Service/ServiceImpl
