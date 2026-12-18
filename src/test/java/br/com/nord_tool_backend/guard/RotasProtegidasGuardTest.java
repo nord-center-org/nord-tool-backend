@@ -58,7 +58,7 @@ class RotasProtegidasGuardTest {
             "POST /api/v1/nord-tool/auth/esqueci-senha", "POST /api/v1/nord-tool/auth/redefinir-senha",
             "POST /api/v1/nord-tool/auth/confirmar-email", "POST /api/v1/nord-tool/auth/reenviar-confirmacao", "POST /api/v1/nord-tool/auth/definir-senha", "GET /nord-tool/health",
             "POST /api/v1/nord-tool/auth/aparelho/entrar", "POST /api/v1/nord-tool/auth/aparelho/sair",
-            "GET /api/v1/nord-tool/publico/cronograma/1", "GET /api/v1/nord-tool/publico/marketing/midia/1",
+            "GET /api/v1/nord-tool/publico/cronograma/1", "GET /api/v1/nord-tool/publico/documentos", "GET /api/v1/nord-tool/publico/marketing/midia/1",
             "GET /api/v1/nord-tool/central-equipe/entregas/github/callback"));
 
     @Autowired MockMvc mvc;
