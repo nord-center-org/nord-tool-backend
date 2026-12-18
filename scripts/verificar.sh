@@ -7,7 +7,7 @@
 # Gate do CI                                       Aqui
 # Pipeline / Build & Testes: política de testes    scripts/verificar-politica-testes.sh e o .test.sh dele
 # Pipeline / Build & Testes: build e cobertura     mvn -B clean verify
-# Pipeline / Qualidade de Código                   mvn -B compile pmd:check spotbugs:check
+# Pipeline / Qualidade de Código                   mvn -B compile pmd:check spotbugs:check e scripts/pmd-regras.test.sh
 # Pipeline / Secret Scanning                       gitleaks nos commits novos desde a base
 # Limite de linhas                                 scripts/limite-linhas.sh <base>
 #
@@ -46,7 +46,9 @@ gitleaks_novos() {
 
 etapa "Política de testes e convenção de serviços" politica_testes
 etapa "Build, testes e cobertura" maven clean verify
-etapa "Qualidade de Código (PMD e SpotBugs)" maven compile pmd:check spotbugs:check
+qualidade() { maven compile pmd:check spotbugs:check && bash scripts/pmd-regras.test.sh; }
+
+etapa "Qualidade de Código (PMD e SpotBugs)" qualidade
 etapa "Secret Scanning (Gitleaks)" gitleaks_novos
 etapa "Limite de linhas" bash scripts/limite-linhas.sh "$base"
 

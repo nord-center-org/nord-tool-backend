@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Regras próprias do backend (SPEC-01 E10), somadas ao ruleset padrão do maven-pmd-plugin no pom.xml.
+  O pom.xml usa failurePriority 4: prioridade 1 a 4 reprova o build; prioridade 5 só aparece no relatório
+  (target/pmd.xml). As métricas de design começam em 5 porque o código de 2026-12-18 tem 142 métodos acima da
+  complexidade, 28 God Classes e 28 classes com acoplamento alto; a SPEC-09 reduz e depois sobe a prioridade.
+-->
+<ruleset name="nord-tool-backend"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+    <description>Padrões verificáveis do nord-tool-backend (steering/nord-tool-backend/coding-standards.md).</description>
+
+    <rule name="InjecaoEmCampo"
+          language="java"
+          message="Injeção em campo: receba a dependência pelo construtor (campo private final)."
+          class="net.sourceforge.pmd.lang.rule.xpath.XPathRule">
+        <description>
+            Dependências entram pelo construtor, nunca por @Autowired, @Inject ou @Resource em campo. Construtor deixa a
+            dependência explícita, permite campo final e deixa o *ServiceImplTest instanciar a classe sem Spring.
+        </description>
+        <priority>1</priority>
+        <properties>
+            <property name="xpath">
+                <value><![CDATA[
+//FieldDeclaration[
+    pmd-java:hasAnnotation('org.springframework.beans.factory.annotation.Autowired')
+ or pmd-java:hasAnnotation('javax.inject.Inject')
+ or pmd-java:hasAnnotation('javax.annotation.Resource')
+]
+]]></value>
+            </property>
+        </properties>
+    </rule>
+
+    <rule ref="category/java/design.xml/GodClass">
+        <priority>5</priority>
+    </rule>
+    <rule ref="category/java/design.xml/CyclomaticComplexity">
+        <priority>5</priority>
+    </rule>
+    <rule ref="category/java/design.xml/CouplingBetweenObjects">
+        <priority>5</priority>
+    </rule>
+</ruleset>
