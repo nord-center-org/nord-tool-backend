@@ -9,9 +9,11 @@
 # Pipeline / Build & Testes: build e cobertura     mvn -B clean verify
 # Pipeline / Qualidade de Código                   mvn -B compile pmd:check spotbugs:check e scripts/pmd-regras.test.sh
 # Pipeline / Secret Scanning                       gitleaks nos commits novos desde a base
+# Pipeline / Vulnerabilidades: exceções            scripts/vulnerabilidades.py excecoes e o .test.sh dele
 # Limite de linhas                                 scripts/limite-linhas.sh <base>
 #
-# Fora daqui: OSV-Scanner e Trivy só alertam no CI (não reprovam) e precisam de rede e da imagem Docker.
+# Fora daqui: o scan do OSV-Scanner e o do Trivy (bloqueantes no CI desde a SPEC-03 E05) precisam de rede e da
+# imagem Docker; aqui só as regras das exceções (osv-scanner.toml e .trivyignore).
 # Precisa de: git, Java 21 (o mesmo do CI), Maven e gitleaks 8.19+. Falta de ferramenta reprova, como no CI.
 # Saída: 0 se todos os gates passam; 1 se algum falha (todos rodam e o resumo lista os que falharam);
 #        2 se a base não existe.
@@ -50,6 +52,8 @@ qualidade() { maven compile pmd:check spotbugs:check && bash scripts/pmd-regras.
 
 etapa "Qualidade de Código (PMD e SpotBugs)" qualidade
 etapa "Secret Scanning (Gitleaks)" gitleaks_novos
+excecoes() { python3 scripts/vulnerabilidades.py excecoes && bash scripts/vulnerabilidades.test.sh; }
+etapa "Exceções de vulnerabilidade" excecoes
 etapa "Limite de linhas" bash scripts/limite-linhas.sh "$base"
 
 echo
