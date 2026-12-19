@@ -451,6 +451,27 @@ class GameSalaServiceImplTest {
     }
 
     @Test
+    void banimentoQueComecaDepoisDoIngressoBarraAAdmissaoSemDerrubarCanalAtivo() {
+        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true, banimentos);
+        when(biblioteca.hashDoCartucho(CARTUCHO)).thenReturn(Optional.of(ROM));
+        GameSalaDto nativa = como(1, () -> service.criar("bombas"));
+        Canal host = conectar(nativa, "host");
+        GameSalaDto ingressoNativo = como(2, () -> service.entrar(nativa.getCodigo()));
+        GameSalaDto snes = como(3, () -> service.criar("sn-" + CARTUCHO));
+        Canal hostSnes = conectar(snes, "host-snes");
+        GameSalaDto ingressoSnes = como(2, () -> service.entrarSnes(snes.getCodigo()));
+        GameSalaDto ativo = como(4, () -> service.entrar(nativa.getCodigo()));
+        Canal canalAtivo = conectar(ativo, "ativo");
+        when(banimentos.bloqueio(2L)).thenReturn(Optional.of("Banido."));
+        when(banimentos.bloqueio(4L)).thenReturn(Optional.of("Banido."));
+        assertEquals("Banido.", conectar(ingressoNativo, "p2").fechadoPor);
+        assertEquals("Banido.", conectar(ingressoSnes, "p2-snes").fechadoPor);
+        assertNull(host.fechadoPor);
+        assertNull(hostSnes.fechadoPor);
+        assertNull(canalAtivo.fechadoPor);
+    }
+
+    @Test
     void verificadorRecusaQuemTemBanimentoVigenteComODiaDoFim() {
         java.time.LocalDateTime agora = java.time.LocalDateTime.of(2026, 12, 19, 10, 0);
         java.time.Clock fixo = java.time.Clock.fixed(agora.toInstant(java.time.ZoneOffset.UTC), java.time.ZoneOffset.UTC);
