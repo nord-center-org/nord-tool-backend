@@ -94,6 +94,7 @@ class ContratoSegurancaGuardTest {
     @MockitoBean br.com.nord_tool_backend.service.ErroMonitoradoService erroMonitoradoService;
     @MockitoBean SessaoService sessaoService;
     @MockitoBean ProntidaoService prontidao;
+    @MockitoBean br.com.nord_tool_backend.repository.UsuarioRepository usuarioRepository;
 
     @BeforeEach
     void sessaoValidaPorPadrao() {
