@@ -34,6 +34,7 @@ public class GamesModeracaoServiceImpl implements GamesModeracaoService {
     private final AutorizacaoService autorizacao;
     private final GamesModeracaoRepository moderacao;
     private final UsuarioRepository usuarios;
+    private final GamesParticipacoes participacoes;
     private final Clock clock;
 
     private LocalDateTime agora() { return LocalDateTime.now(clock); }
@@ -45,10 +46,12 @@ public class GamesModeracaoServiceImpl implements GamesModeracaoService {
         Modulo modulo = SALA_VOZ.equals(form.getLocal()) ? Modulo.REPERTORIO : Modulo.GAMES;
         Long eu = autorizacao.exigir(modulo, Acao.LEITURA).getId();
         if (eu.equals(form.getIdDenunciado())) throw new EntradaInvalidaException("Você não pode denunciar a si mesmo.");
-        usuarios.buscarPorId(form.getIdDenunciado()).filter(u -> Boolean.TRUE.equals(u.getInAtivo()))
-                .orElseThrow(() -> new NaoEncontradoException("Pessoa não encontrada."));
+        // Mesma resposta para conta inexistente, inativa ou fora da sala: não revela quem existe fora do contexto.
+        boolean naSala = participacoes.juntos(form.getLocal(), form.getSala().trim(), eu, form.getIdDenunciado())
+                && usuarios.buscarPorId(form.getIdDenunciado()).filter(u -> Boolean.TRUE.equals(u.getInAtivo())).isPresent();
+        if (!naSala) throw new NaoEncontradoException("Não encontramos essa pessoa nessa sala nas últimas horas.");
         // Repetir a denúncia aberta não cria outra nem infla a contagem; para quem denuncia, o resultado é o mesmo.
-        moderacao.denunciar(eu, form.getIdDenunciado(), form.getLocal(), texto(form.getSala()), form.getMotivo(),
+        moderacao.denunciar(eu, form.getIdDenunciado(), form.getLocal(), form.getSala().trim(), form.getMotivo(),
                 texto(form.getDetalhe()), agora());
     }
 
@@ -94,7 +97,12 @@ public class GamesModeracaoServiceImpl implements GamesModeracaoService {
     @Override
     public void revogar(Long banimento) {
         Long eu = admin();
-        if (!moderacao.revogar(banimento, eu, agora())) throw new NaoEncontradoException("Banimento vigente não encontrado.");
+        LocalDateTime agora = agora();
+        Long titular = moderacao.titularDoBanimentoVigente(banimento, agora)
+                .orElseThrow(() -> new NaoEncontradoException("Banimento vigente não encontrado."));
+        if (eu.equals(titular)) throw new AcessoNegadoException("Outra pessoa da moderação precisa revogar esse banimento.");
+        // A atualização também recusa o próprio titular, caso a leitura acima tenha corrido com outra mudança.
+        if (!moderacao.revogar(banimento, eu, agora)) throw new NaoEncontradoException("Banimento vigente não encontrado.");
     }
 
     @Override

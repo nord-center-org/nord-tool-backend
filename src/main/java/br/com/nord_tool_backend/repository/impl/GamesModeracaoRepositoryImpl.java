@@ -68,6 +68,11 @@ public class GamesModeracaoRepositoryImpl implements GamesModeracaoRepository {
                         hora(rs, "dh_inicio"), hora(rs, "dh_fim"), rs.getString("cd_motivo"))).stream().findFirst());
     }
 
+    @Override public Optional<Long> titularDoBanimentoVigente(Long id, LocalDateTime agora) {
+        return executor.executar(CONTEXTO, () -> jdbc.query(queries.get("SPS.GAMES.MODERACAO.BANIMENTO_TITULAR"),
+                new MapSqlParameterSource(ID, id).addValue(AGORA, agora), (rs, linha) -> rs.getLong(1)).stream().findFirst());
+    }
+
     @Override public boolean revogar(Long id, Long autor, LocalDateTime agora) {
         return alterar("SPU.GAMES.MODERACAO.REVOGAR", new MapSqlParameterSource(ID, id).addValue("autor", autor)
                 .addValue(AGORA, agora)) > 0;

@@ -19,6 +19,7 @@ public class GamesBanimentoVerificador {
     private static final DateTimeFormatter FIM = DateTimeFormatter.ofPattern("dd/MM 'às' HH:mm");
     private final GamesModeracaoRepository moderacao;
     private final Clock clock;
+    private final GamesParticipacoes participacoes;
 
     public void exigirSemBanimento(Long usuario) {
         bloqueio(usuario).ifPresent(motivo -> { throw new AcessoNegadoException(motivo); });
@@ -29,5 +30,10 @@ public class GamesBanimentoVerificador {
         if (usuario == null) return Optional.empty();
         return moderacao.banimentoVigente(usuario, LocalDateTime.now(clock)).map(b -> "Você está sem acesso às salas até "
                 + FIM.format(b.getFim()) + ". Se discordar, envie um recurso.");
+    }
+
+    /** Registra a admissão numa sala, base da denúncia entre quem esteve junto (SPEC-37 E04). */
+    public void registrarParticipacao(String local, String sala, Long usuario) {
+        participacoes.registrar(local, sala, usuario);
     }
 }

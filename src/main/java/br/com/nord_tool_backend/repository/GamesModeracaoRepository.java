@@ -15,6 +15,8 @@ public interface GamesModeracaoRepository {
     boolean revisar(Long id, String situacao, Long revisor, LocalDateTime agora);
     long banir(Long usuario, LocalDateTime inicio, LocalDateTime fim, String motivo, Long denuncia, Long autor);
     Optional<GamesBanimentoDto> banimentoVigente(Long usuario, LocalDateTime agora);
+    Optional<Long> titularDoBanimentoVigente(Long id, LocalDateTime agora);
+    /** Não revoga o banimento do próprio autor da revogação. */
     boolean revogar(Long id, Long autor, LocalDateTime agora);
     /** Falso quando o banimento não é da pessoa, já acabou ou já tem recurso. */
     boolean recorrer(Long banimento, Long usuario, String texto, LocalDateTime agora);

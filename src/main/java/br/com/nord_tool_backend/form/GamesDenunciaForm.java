@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.form;
 
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
@@ -14,6 +15,7 @@ public class GamesDenunciaForm {
     @NotNull(message = "Informe onde aconteceu")
     @Pattern(regexp = "^(SALA_JOGO|SALA_VOZ)$", message = "Local inválido")
     private String local;
+    @NotBlank(message = "Informe a sala")
     @Size(max = 40, message = "Código da sala inválido")
     private String sala;
     @NotNull(message = "Escolha o motivo")

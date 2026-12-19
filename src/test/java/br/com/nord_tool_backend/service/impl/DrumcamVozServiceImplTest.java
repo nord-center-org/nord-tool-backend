@@ -159,7 +159,8 @@ class DrumcamVozServiceImplTest {
         DrumcamVozSalaDto ingresso = service.entrar(sala.getCodigo(), "Duda", null);
         org.mockito.Mockito.when(banimentos.bloqueio(2L)).thenReturn(java.util.Optional.of("Banido."));
         assertEquals("Banido.", abrir(ingresso.getBilhete()).fechadoPor);
-        assertNull(dono.fechadoPor);
+        assertNull(dono.fechadoPor);        org.mockito.Mockito.verify(banimentos).registrarParticipacao("SALA_VOZ", sala.getCodigo(), 1L);
+        org.mockito.Mockito.verify(banimentos, org.mockito.Mockito.never()).registrarParticipacao("SALA_VOZ", sala.getCodigo(), 2L);
     }
 
     @Test

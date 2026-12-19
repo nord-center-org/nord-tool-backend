@@ -27,6 +27,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -42,7 +44,8 @@ class GamesModeracaoServiceImplTest {
     private final AutorizacaoService autorizacao = mock(AutorizacaoService.class);
     private final GamesModeracaoRepository moderacao = mock(GamesModeracaoRepository.class);
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
-    private final Clock clock = Clock.fixed(AGORA.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+    private Clock clock = Clock.fixed(AGORA.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+    private GamesParticipacoes participacoes;
     private GamesModeracaoServiceImpl service;
 
     private static UsuarioAutenticado pessoa(long id) {
@@ -79,12 +82,17 @@ class GamesModeracaoServiceImplTest {
         when(autorizacao.exigir(Modulo.REPERTORIO, Acao.LEITURA)).thenReturn(pessoa(1));
         when(autorizacao.exigir(Modulo.GAMES, Acao.ADMIN)).thenReturn(pessoa(9));
         when(autorizacao.exigirAutenticado()).thenReturn(pessoa(2));
-        service = new GamesModeracaoServiceImpl(autorizacao, moderacao, usuarios, clock);
+        participacoes = new GamesParticipacoes(clock);
+        service = new GamesModeracaoServiceImpl(autorizacao, moderacao, usuarios, participacoes, clock);
     }
 
     @Test
-    void denunciaDaSalaDeJogoExigeGamesEDaVozExigeORepertorioSemGuardarDetalheVazio() {
+    void denunciaEntreQuemOServidorViuNaMesmaSalaExigeOModuloDoLocal() {
         existe(2, true);
+        participacoes.registrar("SALA_JOGO", "ABC123", 1L);
+        participacoes.registrar("SALA_JOGO", "ABC123", 2L);
+        participacoes.registrar("SALA_VOZ", "ABC123", 1L);
+        participacoes.registrar("SALA_VOZ", "ABC123", 2L);
         service.denunciar(denuncia(2, "SALA_JOGO"));
         service.denunciar(denuncia(2, "SALA_VOZ"));
         verify(autorizacao).exigir(Modulo.GAMES, Acao.LEITURA);
@@ -94,13 +102,31 @@ class GamesModeracaoServiceImplTest {
     }
 
     @Test
-    void naoDenunciaASiMesmoNemContaInexistenteOuInativa() {
+    void foraDaSalaInexistenteOuInativaRecebemAMesmaRespostaENaoGravam() {
         assertThrows(EntradaInvalidaException.class, () -> service.denunciar(denuncia(1, "SALA_JOGO")));
+        existe(2, true);
         existe(3, false);
-        assertThrows(NaoEncontradoException.class, () -> service.denunciar(denuncia(3, "SALA_JOGO")));
         when(usuarios.buscarPorId(4L)).thenReturn(Optional.empty());
-        assertThrows(NaoEncontradoException.class, () -> service.denunciar(denuncia(4, "SALA_JOGO")));
+        participacoes.registrar("SALA_JOGO", "ABC123", 1L);
+        participacoes.registrar("SALA_JOGO", "ABC123", 3L);
+        participacoes.registrar("SALA_JOGO", "ABC123", 4L);
+        participacoes.registrar("SALA_JOGO", "OUTRA1", 2L);
+        participacoes.registrar("SALA_VOZ", "ABC123", 2L);
+        String fora = assertThrows(NaoEncontradoException.class, () -> service.denunciar(denuncia(2, "SALA_JOGO"))).getMessage();
+        assertEquals(fora, assertThrows(NaoEncontradoException.class, () -> service.denunciar(denuncia(3, "SALA_JOGO"))).getMessage());
+        assertEquals(fora, assertThrows(NaoEncontradoException.class, () -> service.denunciar(denuncia(4, "SALA_JOGO"))).getMessage());
         verify(moderacao, never()).denunciar(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void participacaoValeLogoDepoisDaPartidaMasVenceNaJanela() {
+        participacoes.registrar("SALA_JOGO", "ABC123", 1L);
+        participacoes.registrar("SALA_JOGO", "ABC123", 2L);
+        assertTrue(participacoes.juntos("SALA_JOGO", "ABC123", 1L, 2L));
+        assertFalse(participacoes.juntos("SALA_VOZ", "ABC123", 1L, 2L));
+        GamesParticipacoes depois = new GamesParticipacoes(Clock.offset(clock, GamesParticipacoes.JANELA.plusMinutes(1)));
+        depois.registrar("SALA_JOGO", "ABC123", 1L);
+        assertFalse(depois.juntos("SALA_JOGO", "ABC123", 1L, 2L));
     }
 
     @Test
@@ -184,9 +210,15 @@ class GamesModeracaoServiceImplTest {
     }
 
     @Test
-    void revogarSemBanimentoVigenteNaoEncontra() {
-        when(moderacao.revogar(4L, 9L, AGORA)).thenReturn(true, false);
+    void revogacaoSoPorOutraPessoaDaModeracao() {
+        when(moderacao.titularDoBanimentoVigente(4L, AGORA)).thenReturn(Optional.of(2L));
+        when(moderacao.revogar(4L, 9L, AGORA)).thenReturn(true);
         service.revogar(4L);
-        assertThrows(NaoEncontradoException.class, () -> service.revogar(4L));
+        verify(moderacao).revogar(4L, 9L, AGORA);
+        when(moderacao.titularDoBanimentoVigente(5L, AGORA)).thenReturn(Optional.of(9L));
+        assertThrows(AcessoNegadoException.class, () -> service.revogar(5L));
+        verify(moderacao, never()).revogar(org.mockito.ArgumentMatchers.eq(5L), any(), any());
+        when(moderacao.titularDoBanimentoVigente(6L, AGORA)).thenReturn(Optional.empty());
+        assertThrows(NaoEncontradoException.class, () -> service.revogar(6L));
     }
 }

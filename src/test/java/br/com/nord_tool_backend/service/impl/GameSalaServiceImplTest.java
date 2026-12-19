@@ -469,6 +469,9 @@ class GameSalaServiceImplTest {
         assertNull(host.fechadoPor);
         assertNull(hostSnes.fechadoPor);
         assertNull(canalAtivo.fechadoPor);
+        org.mockito.Mockito.verify(banimentos).registrarParticipacao("SALA_JOGO", nativa.getCodigo(), 1L);
+        org.mockito.Mockito.verify(banimentos).registrarParticipacao("SALA_JOGO", nativa.getCodigo(), 4L);
+        org.mockito.Mockito.verify(banimentos, org.mockito.Mockito.never()).registrarParticipacao("SALA_JOGO", nativa.getCodigo(), 2L);
     }
 
     @Test
@@ -476,7 +479,7 @@ class GameSalaServiceImplTest {
         java.time.LocalDateTime agora = java.time.LocalDateTime.of(2026, 12, 19, 10, 0);
         java.time.Clock fixo = java.time.Clock.fixed(agora.toInstant(java.time.ZoneOffset.UTC), java.time.ZoneOffset.UTC);
         br.com.nord_tool_backend.repository.GamesModeracaoRepository moderacao = mock(br.com.nord_tool_backend.repository.GamesModeracaoRepository.class);
-        GamesBanimentoVerificador verificador = new GamesBanimentoVerificador(moderacao, fixo);
+        GamesBanimentoVerificador verificador = new GamesBanimentoVerificador(moderacao, fixo, new GamesParticipacoes(fixo));
         when(moderacao.banimentoVigente(2L, agora)).thenReturn(Optional.of(new br.com.nord_tool_backend.dto.GamesBanimentoDto(
                 4L, 2L, agora, java.time.LocalDateTime.of(2026, 12, 26, 10, 0), "ASSEDIO")));
         AcessoNegadoException e = assertThrows(AcessoNegadoException.class, () -> verificador.exigirSemBanimento(2L));
