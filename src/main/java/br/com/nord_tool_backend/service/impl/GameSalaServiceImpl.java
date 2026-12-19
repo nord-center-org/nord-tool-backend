@@ -151,15 +151,18 @@ public class GameSalaServiceImpl implements GameSalaService {
     private final SecureRandom aleatorio;
     private final GameBibliotecaRepository biblioteca;
     private final boolean snesOnline;
+    private final GamesBanimentoVerificador banimentos;
 
     @Autowired
     public GameSalaServiceImpl(AutorizacaoService autorizacao, AvatarRepository avatares, ObjectMapper mapper, Clock clock,
-                               GameBibliotecaRepository biblioteca, @Value("${nord-tool.games.snes-online:true}") boolean snesOnline) {
-        this(autorizacao, avatares, mapper, clock, new SecureRandom(), biblioteca, snesOnline);
+                               GameBibliotecaRepository biblioteca, @Value("${nord-tool.games.snes-online:true}") boolean snesOnline,
+                               GamesBanimentoVerificador banimentos) {
+        this(autorizacao, avatares, mapper, clock, new SecureRandom(), biblioteca, snesOnline, banimentos);
     }
 
     GameSalaServiceImpl(AutorizacaoService autorizacao, AvatarRepository avatares, ObjectMapper mapper, Clock clock,
-                        SecureRandom aleatorio, GameBibliotecaRepository biblioteca, boolean snesOnline) {
+                        SecureRandom aleatorio, GameBibliotecaRepository biblioteca, boolean snesOnline,
+                        GamesBanimentoVerificador banimentos) {
         this.autorizacao = autorizacao;
         this.avatares = avatares;
         this.mapper = mapper;
@@ -167,6 +170,7 @@ public class GameSalaServiceImpl implements GameSalaService {
         this.aleatorio = aleatorio;
         this.biblioteca = biblioteca;
         this.snesOnline = snesOnline;
+        this.banimentos = banimentos;
     }
 
     private GameSalaSnesProtocolo jogoSnes(String jogo, EstadoInicialSnes estado) {
@@ -185,13 +189,13 @@ public class GameSalaServiceImpl implements GameSalaService {
 
     @Override
     public synchronized GameSalaDto criar(String jogo, String dispositivo) {
-        Long eu = exigir(jogo != null && jogo.startsWith(PREFIXO_SNES)).getId();
+        Long eu = exigirParaEntrar(jogo != null && jogo.startsWith(PREFIXO_SNES));
         return criarInterno(jogo, dispositivo, eu, null);
     }
 
     @Override
     public synchronized GameSalaDto criarSnesDeEstado(String jogo, String dispositivo, String rom, String motor, byte[] estado) {
-        Long eu = exigir(true).getId();
+        Long eu = exigirParaEntrar(true);
         if (jogo == null || !jogo.startsWith(PREFIXO_SNES)) throw new EntradaInvalidaException("O estado inicial só se aplica a salas SNES.");
         if (dispositivoSnes(dispositivo) == null) throw new EntradaInvalidaException("Identifique o aparelho para abrir uma sala a partir de um save.");
         return criarInterno(jogo, dispositivo, eu, new EstadoInicialSnes(rom, motor, estado));
@@ -200,6 +204,13 @@ public class GameSalaServiceImpl implements GameSalaService {
     /** SPEC-37 E04: o que é emulação (salas de SNES) exige também o subacesso de emulação, inclusive por código ou link. */
     private UsuarioAutenticado exigir(boolean emulacao) {
         return autorizacao.exigir(emulacao ? Modulo.GAMES_EMULACAO : Modulo.GAMES, Acao.LEITURA);
+    }
+
+    /** SPEC-37 E04: abrir ou entrar numa sala (por código ou link) também recusa quem tem banimento vigente. */
+    private Long exigirParaEntrar(boolean emulacao) {
+        Long eu = exigir(emulacao).getId();
+        banimentos.exigirSemBanimento(eu);
+        return eu;
     }
 
     private GameSalaDto criarInterno(String jogo, String dispositivo, Long eu, EstadoInicialSnes estado) {
@@ -330,7 +341,7 @@ public class GameSalaServiceImpl implements GameSalaService {
     }
 
     private GameSalaDto entrarPorTipo(String codigo, boolean ehSnes, String dispositivo) {
-        Long eu = exigir(ehSnes).getId();
+        Long eu = exigirParaEntrar(ehSnes);
         Sala sala = sala(codigo);
         boolean salaSnes = sala.snes != null;
         if (salaSnes != ehSnes) throw new NaoEncontradoException("Sala não encontrada para esse modo.");
@@ -369,6 +380,12 @@ public class GameSalaServiceImpl implements GameSalaService {
         Vaga vaga = sala == null ? null : sala.vagas.get(b.vaga);
         if (vaga == null || !clock.instant().isBefore(b.expiraEm) || sala.snes != null && expirouVazia(sala, clock.instant())) {
             canal.fechar("Bilhete inválido ou vencido");
+            return;
+        }
+        // SPEC-37 E04: o banimento que passou a valer depois do ingresso também barra a admissão (sem tirar o canal ativo).
+        String bloqueio = banimentos.bloqueio(vaga.idUsuario).orElse(null);
+        if (bloqueio != null) {
+            canal.fechar(bloqueio);
             return;
         }
         if (vaga.canal != null) {
