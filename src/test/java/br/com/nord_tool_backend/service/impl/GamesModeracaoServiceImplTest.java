@@ -46,6 +46,9 @@ class GamesModeracaoServiceImplTest {
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
     private Clock clock = Clock.fixed(AGORA.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
     private GamesParticipacoes participacoes;
+    private final Object salaJogo = new Object();
+    private final Object salaVoz = new Object();
+    private Instant instante = AGORA.toInstant(ZoneOffset.UTC);
     private GamesModeracaoServiceImpl service;
 
     private static UsuarioAutenticado pessoa(long id) {
@@ -82,17 +85,21 @@ class GamesModeracaoServiceImplTest {
         when(autorizacao.exigir(Modulo.REPERTORIO, Acao.LEITURA)).thenReturn(pessoa(1));
         when(autorizacao.exigir(Modulo.GAMES, Acao.ADMIN)).thenReturn(pessoa(9));
         when(autorizacao.exigirAutenticado()).thenReturn(pessoa(2));
-        participacoes = new GamesParticipacoes(clock);
+        participacoes = new GamesParticipacoes(new Clock() {
+            @Override public java.time.ZoneId getZone() { return ZoneOffset.UTC; }
+            @Override public Clock withZone(java.time.ZoneId zona) { return this; }
+            @Override public Instant instant() { return instante; }
+        });
         service = new GamesModeracaoServiceImpl(autorizacao, moderacao, usuarios, participacoes, clock);
     }
 
     @Test
     void denunciaEntreQuemOServidorViuNaMesmaSalaExigeOModuloDoLocal() {
         existe(2, true);
-        participacoes.registrar("SALA_JOGO", "ABC123", 1L);
-        participacoes.registrar("SALA_JOGO", "ABC123", 2L);
-        participacoes.registrar("SALA_VOZ", "ABC123", 1L);
-        participacoes.registrar("SALA_VOZ", "ABC123", 2L);
+        participacoes.registrar("SALA_JOGO", "ABC123", salaJogo, 1L);
+        participacoes.registrar("SALA_JOGO", "ABC123", salaJogo, 2L);
+        participacoes.registrar("SALA_VOZ", "ABC123", salaVoz, 1L);
+        participacoes.registrar("SALA_VOZ", "ABC123", salaVoz, 2L);
         service.denunciar(denuncia(2, "SALA_JOGO"));
         service.denunciar(denuncia(2, "SALA_VOZ"));
         verify(autorizacao).exigir(Modulo.GAMES, Acao.LEITURA);
@@ -107,11 +114,11 @@ class GamesModeracaoServiceImplTest {
         existe(2, true);
         existe(3, false);
         when(usuarios.buscarPorId(4L)).thenReturn(Optional.empty());
-        participacoes.registrar("SALA_JOGO", "ABC123", 1L);
-        participacoes.registrar("SALA_JOGO", "ABC123", 3L);
-        participacoes.registrar("SALA_JOGO", "ABC123", 4L);
-        participacoes.registrar("SALA_JOGO", "OUTRA1", 2L);
-        participacoes.registrar("SALA_VOZ", "ABC123", 2L);
+        participacoes.registrar("SALA_JOGO", "ABC123", salaJogo, 1L);
+        participacoes.registrar("SALA_JOGO", "ABC123", salaJogo, 3L);
+        participacoes.registrar("SALA_JOGO", "ABC123", salaJogo, 4L);
+        participacoes.registrar("SALA_JOGO", "OUTRA1", salaJogo, 2L);
+        participacoes.registrar("SALA_VOZ", "ABC123", salaVoz, 2L);
         String fora = assertThrows(NaoEncontradoException.class, () -> service.denunciar(denuncia(2, "SALA_JOGO"))).getMessage();
         assertEquals(fora, assertThrows(NaoEncontradoException.class, () -> service.denunciar(denuncia(3, "SALA_JOGO"))).getMessage());
         assertEquals(fora, assertThrows(NaoEncontradoException.class, () -> service.denunciar(denuncia(4, "SALA_JOGO"))).getMessage());
@@ -119,14 +126,24 @@ class GamesModeracaoServiceImplTest {
     }
 
     @Test
-    void participacaoValeLogoDepoisDaPartidaMasVenceNaJanela() {
-        participacoes.registrar("SALA_JOGO", "ABC123", 1L);
-        participacoes.registrar("SALA_JOGO", "ABC123", 2L);
+    void participacaoValeLogoDepoisDaPartidaEExpiraNaJanelaDoMesmoHistorico() {
+        participacoes.registrar("SALA_JOGO", "ABC123", salaJogo, 1L);
+        participacoes.registrar("SALA_JOGO", "ABC123", salaJogo, 2L);
+        instante = instante.plus(GamesParticipacoes.JANELA).minusSeconds(60);
         assertTrue(participacoes.juntos("SALA_JOGO", "ABC123", 1L, 2L));
         assertFalse(participacoes.juntos("SALA_VOZ", "ABC123", 1L, 2L));
-        GamesParticipacoes depois = new GamesParticipacoes(Clock.offset(clock, GamesParticipacoes.JANELA.plusMinutes(1)));
-        depois.registrar("SALA_JOGO", "ABC123", 1L);
-        assertFalse(depois.juntos("SALA_JOGO", "ABC123", 1L, 2L));
+        instante = instante.plusSeconds(120);
+        assertFalse(participacoes.juntos("SALA_JOGO", "ABC123", 1L, 2L));
+    }
+
+    @Test
+    void codigoReaproveitadoPorOutraSalaNaoMisturaParticipantes() {
+        participacoes.registrar("SALA_JOGO", "ABC123", salaJogo, 1L);
+        Object outraSalaMesmoCodigo = new Object();
+        participacoes.registrar("SALA_JOGO", "ABC123", outraSalaMesmoCodigo, 2L);
+        participacoes.registrar("SALA_JOGO", "ABC123", outraSalaMesmoCodigo, 3L);
+        assertFalse(participacoes.juntos("SALA_JOGO", "ABC123", 1L, 2L));
+        assertTrue(participacoes.juntos("SALA_JOGO", "ABC123", 2L, 3L));
     }
 
     @Test

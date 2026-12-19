@@ -469,9 +469,9 @@ class GameSalaServiceImplTest {
         assertNull(host.fechadoPor);
         assertNull(hostSnes.fechadoPor);
         assertNull(canalAtivo.fechadoPor);
-        org.mockito.Mockito.verify(banimentos).registrarParticipacao("SALA_JOGO", nativa.getCodigo(), 1L);
-        org.mockito.Mockito.verify(banimentos).registrarParticipacao("SALA_JOGO", nativa.getCodigo(), 4L);
-        org.mockito.Mockito.verify(banimentos, org.mockito.Mockito.never()).registrarParticipacao("SALA_JOGO", nativa.getCodigo(), 2L);
+        org.mockito.Mockito.verify(banimentos).registrarParticipacao(org.mockito.ArgumentMatchers.eq("SALA_JOGO"), org.mockito.ArgumentMatchers.eq(nativa.getCodigo()), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(1L));
+        org.mockito.Mockito.verify(banimentos).registrarParticipacao(org.mockito.ArgumentMatchers.eq("SALA_JOGO"), org.mockito.ArgumentMatchers.eq(nativa.getCodigo()), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(4L));
+        org.mockito.Mockito.verify(banimentos, org.mockito.Mockito.never()).registrarParticipacao(org.mockito.ArgumentMatchers.eq("SALA_JOGO"), org.mockito.ArgumentMatchers.eq(nativa.getCodigo()), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(2L));
     }
 
     @Test

@@ -401,7 +401,7 @@ public class GameSalaServiceImpl implements GameSalaService {
             }
         }
         vaga.canal = canal;
-        banimentos.registrarParticipacao("SALA_JOGO", sala.codigo, vaga.idUsuario);
+        banimentos.registrarParticipacao("SALA_JOGO", sala.codigo, sala, vaga.idUsuario);
         vaga.reservaAte = null;
         ligacoes.put(canal.id(), new Ligacao(sala.codigo, b.vaga));
         sala.ultimaAtividade = clock.instant();

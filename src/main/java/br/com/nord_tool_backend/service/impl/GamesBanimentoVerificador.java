@@ -33,7 +33,7 @@ public class GamesBanimentoVerificador {
     }
 
     /** Registra a admissão numa sala, base da denúncia entre quem esteve junto (SPEC-37 E04). */
-    public void registrarParticipacao(String local, String sala, Long usuario) {
-        participacoes.registrar(local, sala, usuario);
+    public void registrarParticipacao(String local, String sala, Object instancia, Long usuario) {
+        participacoes.registrar(local, sala, instancia, usuario);
     }
 }

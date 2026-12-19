@@ -241,7 +241,7 @@ public class DrumcamVozServiceImpl implements DrumcamVozService {
         }
         p.nome = b.nome;
         p.canal = canal;
-        banimentos.registrarParticipacao("SALA_VOZ", sala.codigo, p.idUsuario);
+        banimentos.registrarParticipacao("SALA_VOZ", sala.codigo, sala, p.idUsuario);
         p.caiuEm = null;
         sala.vaziaDesde = null;
         conexoes.put(canal.id(), new Lugar(sala, p));
