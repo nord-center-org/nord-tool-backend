@@ -90,13 +90,15 @@ class DrumcamVozServiceImplTest {
     private long usuarioAtual = 1L;
     private int seq;
 
+    private final GamesBanimentoVerificador banimentos = mock(GamesBanimentoVerificador.class);
+
     @BeforeEach
     void setUp() {
         AutorizacaoService autorizacao = mock(AutorizacaoService.class);
         when(autorizacao.exigir(Modulo.REPERTORIO, Acao.LEITURA)).thenAnswer(i -> new UsuarioAutenticado(usuarioAtual, "u@obra.com", "USUARIO",
             Collections.emptyMap(), 0, Instant.now()));
         relogio = new Relogio();
-        service = new DrumcamVozServiceImpl(autorizacao, mapper, relogio, new SecureRandom());
+        service = new DrumcamVozServiceImpl(autorizacao, mapper, relogio, new SecureRandom(), banimentos);
     }
 
     private Canal abrir(String bilhete) {
@@ -136,6 +138,17 @@ class DrumcamVozServiceImplTest {
         assertEquals("erro", ultima(dois).path("t").asString());
         assertNotNull(abrir(null).fechadoPor);
         assertNotNull(abrir("inventado").fechadoPor);
+    }
+
+    @Test
+    void banimentoVigenteRecusaCriarEEntrarNaVoz() {
+        DrumcamVozSalaDto sala = service.criar("Nick");
+        usuarioAtual = 2L;
+        org.mockito.Mockito.doThrow(new br.com.nord_tool_backend.exception.AcessoNegadoException("Banido."))
+                .when(banimentos).exigirSemBanimento(2L);
+        assertThrows(br.com.nord_tool_backend.exception.AcessoNegadoException.class, () -> service.criar("Outra"));
+        assertThrows(br.com.nord_tool_backend.exception.AcessoNegadoException.class,
+                () -> service.entrar(sala.getCodigo(), "Duda", null));
     }
 
     @Test

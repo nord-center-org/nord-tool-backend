@@ -108,6 +108,8 @@ class GameSalaServiceImplTest {
     private static final String ROM = "a".repeat(64), MOTOR = "b".repeat(64);
     private static final java.util.UUID CARTUCHO = java.util.UUID.fromString("12345678-1234-4234-9234-123456789abc");
 
+    private final GamesBanimentoVerificador banimentos = mock(GamesBanimentoVerificador.class);
+
     @BeforeEach
     void setUp() {
         autorizacao = mock(AutorizacaoService.class);
@@ -127,7 +129,7 @@ class GameSalaServiceImplTest {
             return Optional.of(a);
         });
         relogio = new Relogio();
-        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, false);
+        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, false, banimentos);
     }
 
     private <T> T como(long usuario, java.util.function.Supplier<T> acao) {
@@ -404,14 +406,14 @@ class GameSalaServiceImplTest {
     @Test
     void snesSoAbreQuandoHabilitadoEComCartuchoPublicado() {
         assertThrows(EntradaInvalidaException.class, () -> como(1, () -> service.criar("sn-" + CARTUCHO)));
-        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true);
+        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true, banimentos);
         assertThrows(EntradaInvalidaException.class, () -> como(1, () -> service.criar("sn-123")));
         assertThrows(NaoEncontradoException.class, () -> como(1, () -> service.criar("sn-" + CARTUCHO)));
     }
 
     @Test
     void semLiberacaoDeEmulacaoSalaSnesRecusadaPorCriacaoCodigoListaESaveMasSalaNativaSegue() {
-        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true);
+        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true, banimentos);
         when(biblioteca.hashDoCartucho(CARTUCHO)).thenReturn(Optional.of(ROM));
         GameSalaDto snes = como(1, () -> service.criar("sn-" + CARTUCHO));
         conectar(snes, "host");
@@ -431,10 +433,41 @@ class GameSalaServiceImplTest {
         assertEquals("bombas", nativa.getJogo());
     }
 
+    @Test
+    void banimentoVigenteRecusaAbrirEEntrarPorCodigoMasNaoTiraQuemNaoFoiBanido() {
+        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true, banimentos);
+        when(biblioteca.hashDoCartucho(CARTUCHO)).thenReturn(Optional.of(ROM));
+        GameSalaDto nativa = como(1, () -> service.criar("bombas"));
+        conectar(nativa, "host");
+        GameSalaDto snes = como(4, () -> service.criar("sn-" + CARTUCHO));
+        conectar(snes, "host");
+        org.mockito.Mockito.doThrow(new AcessoNegadoException("Banido.")).when(banimentos).exigirSemBanimento(2L);
+        String pc = "c".repeat(32);
+        assertThrows(AcessoNegadoException.class, () -> como(2, () -> service.criar("bombas")));
+        assertThrows(AcessoNegadoException.class, () -> como(2, () -> service.criarSnesDeEstado("sn-" + CARTUCHO, pc, ROM, MOTOR, new byte[]{1})));
+        assertThrows(AcessoNegadoException.class, () -> como(2, () -> service.entrar(nativa.getCodigo())));
+        assertThrows(AcessoNegadoException.class, () -> como(2, () -> service.entrarSnes(snes.getCodigo())));
+        assertEquals(nativa.getCodigo(), como(3, () -> service.entrar(nativa.getCodigo())).getCodigo());
+    }
+
+    @Test
+    void verificadorRecusaQuemTemBanimentoVigenteComODiaDoFim() {
+        java.time.LocalDateTime agora = java.time.LocalDateTime.of(2026, 12, 19, 10, 0);
+        java.time.Clock fixo = java.time.Clock.fixed(agora.toInstant(java.time.ZoneOffset.UTC), java.time.ZoneOffset.UTC);
+        br.com.nord_tool_backend.repository.GamesModeracaoRepository moderacao = mock(br.com.nord_tool_backend.repository.GamesModeracaoRepository.class);
+        GamesBanimentoVerificador verificador = new GamesBanimentoVerificador(moderacao, fixo);
+        when(moderacao.banimentoVigente(2L, agora)).thenReturn(Optional.of(new br.com.nord_tool_backend.dto.GamesBanimentoDto(
+                4L, 2L, agora, java.time.LocalDateTime.of(2026, 12, 26, 10, 0), "ASSEDIO")));
+        AcessoNegadoException e = assertThrows(AcessoNegadoException.class, () -> verificador.exigirSemBanimento(2L));
+        assertTrue(e.getMessage().contains("26/12 às 10:00"), e.getMessage());
+        when(moderacao.banimentoVigente(3L, agora)).thenReturn(Optional.empty());
+        verificador.exigirSemBanimento(3L);
+    }
+
     private static final String COMECAR_SNES = "{\"t\":\"snes-comecar\"}";
 
     private Canal[] partidaSnes() {
-        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true);
+        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true, banimentos);
         when(biblioteca.hashDoCartucho(CARTUCHO)).thenReturn(Optional.of(ROM));
         GameSalaDto anfitriao = como(1, () -> service.criar("sn-" + CARTUCHO));
         Canal a = conectar(anfitriao, "host");
@@ -457,7 +490,7 @@ class GameSalaServiceImplTest {
 
     @Test
     void snesRestauraMutuamenteMesmoSaveEEntradaTardiaRecebeMesmaOrigem() throws Exception {
-        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true);
+        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true, banimentos);
         when(biblioteca.hashDoCartucho(CARTUCHO)).thenReturn(Optional.of(ROM));
         byte[] salva = amostraEstadoInicial();
         String pc = "1".repeat(32), controle = "2".repeat(32), tardio = "3".repeat(32);
@@ -499,7 +532,7 @@ class GameSalaServiceImplTest {
 
     @Test
     void snesRejeitaFormatoTamanhoCartuchoOuDispositivoErradoSemCriarSala() {
-        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true);
+        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true, banimentos);
         when(biblioteca.hashDoCartucho(CARTUCHO)).thenReturn(Optional.of(ROM));
         String jogo = "sn-" + CARTUCHO, pc = "1".repeat(32);
         byte[] valido = amostraEstadoInicial(), invalido = valido.clone();
@@ -513,7 +546,7 @@ class GameSalaServiceImplTest {
 
     @Test
     void snesMesmaContaEmDoisAparelhosTemVagasControlesEPermissoesSeparados() throws Exception {
-        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true);
+        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true, banimentos);
         when(biblioteca.hashDoCartucho(CARTUCHO)).thenReturn(Optional.of(ROM));
         String pc = "1".repeat(32), celular = "2".repeat(32), outro = "3".repeat(32);
         GameSalaDto ingressoPc = como(1, () -> service.criar("sn-" + CARTUCHO, pc));
@@ -693,7 +726,7 @@ class GameSalaServiceImplTest {
 
     @Test
     void outroJogadorPodeAssumirSalaQuandoAnfitriaoJaEstaDesconectado() {
-        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true);
+        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true, banimentos);
         when(biblioteca.hashDoCartucho(CARTUCHO)).thenReturn(Optional.of(ROM));
         GameSalaDto inicio = como(1, () -> service.criar("sn-" + CARTUCHO));
         Canal antigo = conectar(inicio, "host-antigo");
@@ -786,7 +819,7 @@ class GameSalaServiceImplTest {
 
     @Test
     void iniciaComUmaPessoaEAdmiteJogadorDepoisDeSincronizar() throws Exception {
-        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true);
+        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true, banimentos);
         when(biblioteca.hashDoCartucho(CARTUCHO)).thenReturn(Optional.of(ROM));
         GameSalaDto entradaHost = como(1, () -> service.criar("sn-" + CARTUCHO));
         String codigo = entradaHost.getCodigo();

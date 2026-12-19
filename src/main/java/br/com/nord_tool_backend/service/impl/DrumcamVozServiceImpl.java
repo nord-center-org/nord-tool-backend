@@ -132,17 +132,21 @@ public class DrumcamVozServiceImpl implements DrumcamVozService {
     private final AutorizacaoService autorizacao;
     private final ObjectMapper mapper;
     private final Clock clock;
+    private final GamesBanimentoVerificador banimentos;
     private final SecureRandom aleatorio;
     private final Map<String, Sala> salas = new HashMap<>();
     private final Map<String, Bilhete> bilhetes = new HashMap<>();
     private final Map<String, Lugar> conexoes = new HashMap<>();
 
     @Autowired
-    public DrumcamVozServiceImpl(AutorizacaoService autorizacao, ObjectMapper mapper, Clock clock) {
-        this(autorizacao, mapper, clock, new SecureRandom());
+    public DrumcamVozServiceImpl(AutorizacaoService autorizacao, ObjectMapper mapper, Clock clock,
+                                 GamesBanimentoVerificador banimentos) {
+        this(autorizacao, mapper, clock, new SecureRandom(), banimentos);
     }
 
-    DrumcamVozServiceImpl(AutorizacaoService autorizacao, ObjectMapper mapper, Clock clock, SecureRandom aleatorio) {
+    DrumcamVozServiceImpl(AutorizacaoService autorizacao, ObjectMapper mapper, Clock clock, SecureRandom aleatorio,
+                          GamesBanimentoVerificador banimentos) {
+        this.banimentos = banimentos;
         this.autorizacao = autorizacao;
         this.mapper = mapper;
         this.clock = clock;
@@ -152,6 +156,7 @@ public class DrumcamVozServiceImpl implements DrumcamVozService {
     @Override
     public synchronized DrumcamVozSalaDto criar(String nome, String titulo, boolean listada) {
         Long eu = autorizacao.exigir(Modulo.REPERTORIO, Acao.LEITURA).getId();
+        banimentos.exigirSemBanimento(eu); // SPEC-37 E04: banimento vale também na voz
         limpar();
         if (salas.size() >= MAX_SALAS) throw new EntradaInvalidaException("Muitas salas abertas agora. Tente de novo em instantes.");
         long minhas = salas.values().stream().filter(s -> s.criador.equals(eu)).count();
@@ -183,6 +188,7 @@ public class DrumcamVozServiceImpl implements DrumcamVozService {
     @Override
     public synchronized DrumcamVozSalaDto entrar(String codigo, String nome, String retomar) {
         Long eu = autorizacao.exigir(Modulo.REPERTORIO, Acao.LEITURA).getId();
+        banimentos.exigirSemBanimento(eu); // SPEC-37 E04: banimento vale também na voz
         limpar();
         Sala sala = salas.get(normalizar(codigo));
         if (sala == null) throw new NaoEncontradoException("Sala não encontrada. Confira o código.");
