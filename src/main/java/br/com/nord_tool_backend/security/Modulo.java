@@ -58,6 +58,11 @@ public enum Modulo {
     SESSAO_CONTINUA,
     /** Games (Individual): a Central de jogos e as partidas. */
     GAMES,
+    /**
+     * Games: emulação (catálogo compartilhado de cartuchos e salas de SNES). Sem linha própria herda GAMES; a liberação
+     * por pessoa vem com a SPEC-37 E05, gravando {@code NENHUM} para quem não foi liberado.
+     */
+    GAMES_EMULACAO(GAMES, Acao.LEITURA),
     /** Marketing: contas de redes sociais conectadas, publicar vídeos e ver as views (cada pessoa só as próprias contas). */
     MARKETING,
     /** Controle de treinamentos (TRC): LEITURA vê o checklist e o painel; ESCRITA cria modelos e importa planilhas. */
