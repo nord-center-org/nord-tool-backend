@@ -165,6 +165,12 @@ nord-tool:
     # Lembrete do fim da tarde (Diário de obra v2): quem tem ESCRITA recebe um aviso se a obra ainda não registrou o dia.
     # Cron do Spring no fuso de São Paulo (padrão: 17h de segunda a sexta); "-" desliga.
     lembrete-cron: ${NORD_DIARIO_LEMBRETE_CRON:0 0 17 * * MON-FRI}
+  # SPEC-20 E08: expurgo pelos prazos do inventário. Desligado = simulação (só conta e registra o resumo).
+  # Ligar com NORD_RETENCAO_HABILITADA=true depois que o dono aprovar os textos (E01). Prazos em dias por grupo:
+  # nord-tool.retencao.dias.<grupo> (ex.: NORD_TOOL_RETENCAO_DIAS_LUGIA_CONVERSA=365); menos de 1 usa o padrão.
+  retencao:
+    habilitada: ${NORD_RETENCAO_HABILITADA:false}
+    cron: ${NORD_RETENCAO_CRON:0 47 3 * * *}
   lugia:
     orquestracao:
       habilitada: ${NORD_LUGIA_ORQUESTRACAO_HABILITADA:false}
