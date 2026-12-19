@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Map;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Set;
 import java.util.UUID;
@@ -44,6 +45,7 @@ public class ExclusaoContaServiceImpl implements ExclusaoContaService {
     static final int MAX_TENTATIVAS = 5;
     static final String CD_ULTIMO_ADMIN = "ULTIMO_ADMIN";
     static final String CD_JA_PEDIDA = "EXCLUSAO_JA_PEDIDA";
+    static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
     static final DateTimeFormatter DATA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm");
 
     private final SolicitacaoExclusaoRepository repository;
@@ -81,7 +83,7 @@ public class ExclusaoContaServiceImpl implements ExclusaoContaService {
         LocalDateTime limiteCancelamento = agora.plusDays(DIAS_ARREPENDIMENTO);
         repository.inserir(id, agora, limiteCancelamento);
         email.enfileirar(usuario.getNmEmail(), Modelo.EXCLUSAO_PEDIDA, Map.of("nome", usuario.getNmNome(),
-                "ate", limiteCancelamento.format(DATA_HORA)));
+                "ate", brasilia(limiteCancelamento)));
         return dto(new SolicitacaoExclusaoRepository.Solicitacao(null, agora, limiteCancelamento));
     }
 
@@ -135,8 +137,13 @@ public class ExclusaoContaServiceImpl implements ExclusaoContaService {
         return true;
     }
 
-    private static ExclusaoContaDto dto(SolicitacaoExclusaoRepository.Solicitacao s) {
+    private ExclusaoContaDto dto(SolicitacaoExclusaoRepository.Solicitacao s) {
         if (s == null) return new ExclusaoContaDto(false, null, null);
-        return new ExclusaoContaDto(true, s.pedido().format(DATA_HORA), s.limite().format(DATA_HORA));
+        return new ExclusaoContaDto(true, brasilia(s.pedido()), brasilia(s.limite()));
+    }
+
+    /** As datas são gravadas no fuso do servidor; a pessoa vê sempre o horário de Brasília. */
+    private String brasilia(LocalDateTime data) {
+        return data.atZone(clock.getZone()).withZoneSameInstant(BRASILIA).format(DATA_HORA);
     }
 }

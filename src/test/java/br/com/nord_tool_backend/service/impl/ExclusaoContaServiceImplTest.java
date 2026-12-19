@@ -113,6 +113,22 @@ class ExclusaoContaServiceImplTest {
     }
 
     @Test
+    void servidorEmUtcMostraHorarioDeBrasilia() {
+        AutorizacaoService autorizacao = mock(AutorizacaoService.class);
+        when(autorizacao.exigirAutenticado()).thenReturn(new UsuarioAutenticado(7L, "a@b.com", "BASICO", Map.of(), 0, Instant.now()));
+        Clock utc = Clock.fixed(Instant.parse("2026-12-18T15:00:00Z"), ZoneId.of("UTC"));
+        ExclusaoContaServiceImpl emUtc = new ExclusaoContaServiceImpl(repository, usuarios, autorizacao, acessos, encoder, limite, email, sessoes, utc);
+        LocalDateTime agoraUtc = LocalDateTime.of(2026, 12, 18, 15, 0);
+
+        ExclusaoContaDto dto = emUtc.solicitar(form("certa"));
+
+        verify(repository).inserir(7L, agoraUtc, agoraUtc.plusDays(15));
+        verify(email).enfileirar("a@b.com", Modelo.EXCLUSAO_PEDIDA, Map.of("nome", "Ana", "ate", "02/01/2027 às 12:00"));
+        assertEquals("18/12/2026 às 12:00", dto.pedidoEm());
+        assertEquals("02/01/2027 às 12:00", dto.cancelavelAte());
+    }
+
+    @Test
     void senhaErradaNaoGrava() {
         assertThrows(EntradaInvalidaException.class, () -> service.solicitar(form("errada")));
         verify(repository, never()).inserir(any(), any(), any());
