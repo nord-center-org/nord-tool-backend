@@ -5,6 +5,7 @@ import br.com.nord_tool_backend.repository.GamesModeracaoRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -20,9 +21,13 @@ public class GamesBanimentoVerificador {
     private final Clock clock;
 
     public void exigirSemBanimento(Long usuario) {
-        moderacao.banimentoVigente(usuario, LocalDateTime.now(clock)).ifPresent(b -> {
-            throw new AcessoNegadoException("Você está sem acesso às salas até " + FIM.format(b.getFim())
-                    + ". Se discordar, envie um recurso.");
-        });
+        bloqueio(usuario).ifPresent(motivo -> { throw new AcessoNegadoException(motivo); });
+    }
+
+    /** Motivo da recusa quando há banimento vigente; usado também na admissão do WebSocket, com o ingresso já emitido. */
+    public Optional<String> bloqueio(Long usuario) {
+        if (usuario == null) return Optional.empty();
+        return moderacao.banimentoVigente(usuario, LocalDateTime.now(clock)).map(b -> "Você está sem acesso às salas até "
+                + FIM.format(b.getFim()) + ". Se discordar, envie um recurso.");
     }
 }

@@ -152,6 +152,17 @@ class DrumcamVozServiceImplTest {
     }
 
     @Test
+    void banimentoQueComecaDepoisDoIngressoBarraAAdmissaoNaVozSemDerrubarQuemJaEsta() throws Exception {
+        DrumcamVozSalaDto sala = service.criar("Nick");
+        Canal dono = abrir(sala.getBilhete());
+        usuarioAtual = 2L;
+        DrumcamVozSalaDto ingresso = service.entrar(sala.getCodigo(), "Duda", null);
+        org.mockito.Mockito.when(banimentos.bloqueio(2L)).thenReturn(java.util.Optional.of("Banido."));
+        assertEquals("Banido.", abrir(ingresso.getBilhete()).fechadoPor);
+        assertNull(dono.fechadoPor);
+    }
+
+    @Test
     void bilheteVencidoNaoAbre() {
         DrumcamVozSalaDto sala = service.criar(null);
         relogio.andar(Duration.ofSeconds(61));

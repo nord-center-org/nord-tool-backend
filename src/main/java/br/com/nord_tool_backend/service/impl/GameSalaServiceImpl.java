@@ -382,6 +382,12 @@ public class GameSalaServiceImpl implements GameSalaService {
             canal.fechar("Bilhete inválido ou vencido");
             return;
         }
+        // SPEC-37 E04: o banimento que passou a valer depois do ingresso também barra a admissão (sem tirar o canal ativo).
+        String bloqueio = banimentos.bloqueio(vaga.idUsuario).orElse(null);
+        if (bloqueio != null) {
+            canal.fechar(bloqueio);
+            return;
+        }
         if (vaga.canal != null) {
             CanalSala anterior = vaga.canal;
             ligacoes.remove(anterior.id());

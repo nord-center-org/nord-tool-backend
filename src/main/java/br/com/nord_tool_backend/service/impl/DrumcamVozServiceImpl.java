@@ -216,6 +216,11 @@ public class DrumcamVozServiceImpl implements DrumcamVozService {
             recusar(canal, "Bilhete inválido ou vencido. Entre na sala de novo.");
             return;
         }
+        String bloqueio = banimentos.bloqueio(b.idUsuario).orElse(null);
+        if (bloqueio != null) { // SPEC-37 E04: banimento vigente na admissão, mesmo com ingresso emitido antes
+            recusar(canal, bloqueio);
+            return;
+        }
         Sala sala = salas.get(b.sala);
         if (sala == null) {
             recusar(canal, "A sala foi encerrada.");
