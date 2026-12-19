@@ -45,8 +45,7 @@ public class LugiaOpenAiProvider implements LugiaIaProvider {
 
     @Override
     public LugiaResposta conversar(String modelo, String sistema, List<LugiaMensagemDto> historico, Consumer<String> aoTexto) {
-        ObjectNode corpo = json.createObjectNode().put("model", modelo).put("instructions", sistema).put("stream", true);
-        corpo.set("input", entrada(historico));
+        ObjectNode corpo = corpo(modelo, sistema, historico);
         StringBuilder texto = new StringBuilder();
         String[] motivo = {"completed"};
         Integer[] uso = {null, null};
@@ -83,6 +82,17 @@ public class LugiaOpenAiProvider implements LugiaIaProvider {
             throw new LugiaFalhaException("O ChatGPT não conseguiu responder.");
         }
         return new LugiaResposta(texto.toString(), null, motivo[0], uso[0], uso[1]);
+    }
+
+    /**
+     * Corpo do pedido. SPEC-20 E07: {@code store=false} impede que a OpenAI guarde a resposta para consulta posterior;
+     * o histórico inteiro já vai em cada pedido, então nada depende do que fica guardado lá.
+     */
+    public ObjectNode corpo(String modelo, String sistema, List<LugiaMensagemDto> historico) {
+        ObjectNode corpo = json.createObjectNode().put("model", modelo).put("instructions", sistema)
+                .put("stream", true).put("store", false);
+        corpo.set("input", entrada(historico));
+        return corpo;
     }
 
     /** Histórico neutro → itens de entrada da Responses API. */

@@ -40,9 +40,7 @@ abstract class LugiaChatCompletionsProvider implements LugiaIaProvider {
 
     @Override
     public LugiaResposta conversar(String modelo, String sistema, List<LugiaMensagemDto> historico, Consumer<String> aoTexto) {
-        ObjectNode corpo = json.createObjectNode().put("model", modelo).put("stream", true);
-        corpo.putObject("stream_options").put("include_usage", true);
-        corpo.set("messages", mensagens(sistema, historico));
+        ObjectNode corpo = corpo(modelo, sistema, historico);
         StringBuilder texto = new StringBuilder();
         String[] motivo = {"stop"};
         Integer[] uso = {null, null};
@@ -71,6 +69,20 @@ abstract class LugiaChatCompletionsProvider implements LugiaIaProvider {
             throw LugiaSseHttp.falha(nome(), e);
         }
         return new LugiaResposta(texto.toString(), null, motivo[0], uso[0], uso[1]);
+    }
+
+    /** Corpo do pedido. Cada provedor acrescenta aqui as opções de privacidade que a API dele oferece (SPEC-20 E07). */
+    public ObjectNode corpo(String modelo, String sistema, List<LugiaMensagemDto> historico) {
+        ObjectNode corpo = json.createObjectNode().put("model", modelo).put("stream", true);
+        corpo.putObject("stream_options").put("include_usage", true);
+        corpo.set("messages", mensagens(sistema, historico));
+        completarCorpo(corpo);
+        return corpo;
+    }
+
+    /** Sem opção de privacidade por pedido na API: a do provedor fica no painel da conta (lista de suboperadores). */
+    void completarCorpo(ObjectNode corpo) {
+        // Sem opção por pedido.
     }
 
     /** Histórico neutro → mensagens de Chat Completions (sistema primeiro, anexos como aviso no texto). */

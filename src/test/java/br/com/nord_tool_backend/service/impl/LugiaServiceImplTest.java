@@ -26,6 +26,11 @@ import br.com.nord_tool_backend.service.lugia.LugiaIaProvider;
 import br.com.nord_tool_backend.service.lugia.LugiaProperties;
 import br.com.nord_tool_backend.service.lugia.LugiaResposta;
 import br.com.nord_tool_backend.service.lugia.LugiaSaida;
+import br.com.nord_tool_backend.service.lugia.LugiaGroqProvider;
+import br.com.nord_tool_backend.service.lugia.LugiaOpenAiProvider;
+import br.com.nord_tool_backend.service.lugia.LugiaOpenRouterProvider;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -99,7 +104,7 @@ class LugiaServiceImplTest {
 
     private static LugiaProperties propriedades(String cadeiaAutomatico) {
         return new LugiaProperties("sk-ant", "", "", "claude-opus-5-5", "", "gemini-flash-latest", 1,
-                "ghp", "", "claude-opus-5-5", "", "", "", "", "", "", "", "", "", "", "", cadeiaAutomatico);
+                "ghp", "", "claude-opus-5-5", "", "", "", "", "", "", "", "", "", "", "", cadeiaAutomatico, "");
     }
 
     private static LugiaIaProvider gratuito(String id, String nome, boolean leAnexos, String... modelos) {
@@ -888,5 +893,58 @@ class LugiaServiceImplTest {
         @Override public void provedor(String id, String modelo) { eventos.add("provedor:" + id + "/" + modelo); }
         @Override public void fim(String motivo) { eventos.add("fim:" + motivo); }
         @Override public void erro(String mensagem) { eventos.add("erro:" + mensagem); }
+    }
+
+    // SPEC-20 E07: as opções de não guardar e não treinar vão em cada pedido onde a API do provedor permite.
+
+    private static LugiaProperties propriedadesProvedores(String coletaOpenrouter) {
+        return new LugiaProperties("", "sk-openai", "", "", "gpt-5", "", 1, "", "", "", "", "", "", "gsk", "llama",
+                "sk-or", "openrouter/free", "", "", "", "", "", coletaOpenrouter);
+    }
+
+    private static List<LugiaMensagemDto> historicoSimples() {
+        LugiaParteDto parte = new LugiaParteDto();
+        parte.setTipo(LugiaParteDto.TEXTO);
+        parte.setTexto("Olá");
+        LugiaMensagemDto mensagem = new LugiaMensagemDto();
+        mensagem.setPapel(LugiaMensagemDto.USUARIO);
+        mensagem.setPartes(Collections.singletonList(parte));
+        return Collections.singletonList(mensagem);
+    }
+
+    @Test
+    void openRouterNegaColetaDeDadosPorPadrao() {
+        ObjectNode corpo = new LugiaOpenRouterProvider(propriedadesProvedores(null), new ObjectMapper())
+                .corpo("openrouter/free", "sistema", historicoSimples());
+        assertEquals("deny", corpo.path("provider").path("data_collection").asString());
+        assertEquals("openrouter/free", corpo.path("model").asString());
+        assertEquals("Olá", corpo.path("messages").path(1).path("content").asString());
+    }
+
+    @Test
+    void openRouterSoPermiteColetaComAllowExplicito() {
+        ObjectMapper json = new ObjectMapper();
+        assertEquals("allow", new LugiaOpenRouterProvider(propriedadesProvedores(" ALLOW "), json)
+                .corpo("m", "s", historicoSimples()).path("provider").path("data_collection").asString());
+        assertEquals("deny", new LugiaOpenRouterProvider(propriedadesProvedores("talvez"), json)
+                .corpo("m", "s", historicoSimples()).path("provider").path("data_collection").asString());
+    }
+
+    @Test
+    void openAiNaoGuardaAResposta() {
+        ObjectNode corpo = new LugiaOpenAiProvider(propriedadesProvedores(""), new ObjectMapper())
+                .corpo("gpt-5", "sistema", historicoSimples());
+        assertTrue(corpo.has("store"));
+        assertFalse(corpo.path("store").asBoolean(true));
+        assertEquals("sistema", corpo.path("instructions").asString());
+    }
+
+    @Test
+    void provedorSemOpcaoPorPedidoNaoAcrescentaCampos() {
+        ObjectNode corpo = new LugiaGroqProvider(propriedadesProvedores(""), new ObjectMapper())
+                .corpo("llama", "sistema", historicoSimples());
+        assertFalse(corpo.has("provider"));
+        assertFalse(corpo.has("store"));
+        assertTrue(corpo.path("stream_options").path("include_usage").asBoolean());
     }
 }

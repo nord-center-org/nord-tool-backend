@@ -39,6 +39,7 @@ public class LugiaProperties {
     private final String nvidiaApiKey;
     private final List<String> modelosNvidia;
     private final List<String> cadeiaAutomatico;
+    private final String openrouterColetaDados;
 
     public LugiaProperties(
             @Value("${nord-tool.lugia.anthropic-api-key:}") String anthropicApiKey,
@@ -62,7 +63,8 @@ public class LugiaProperties {
             @Value("${nord-tool.lugia.modelos-mistral:mistral-small-latest}") String modelosMistral,
             @Value("${nord-tool.lugia.nvidia-api-key:}") String nvidiaApiKey,
             @Value("${nord-tool.lugia.modelos-nvidia:meta/llama-3.3-70b-instruct}") String modelosNvidia,
-            @Value("${nord-tool.lugia.cadeia-automatico:}") String cadeiaAutomatico) {
+            @Value("${nord-tool.lugia.cadeia-automatico:}") String cadeiaAutomatico,
+            @Value("${nord-tool.lugia.openrouter-coleta-dados:deny}") String openrouterColetaDados) {
         this.anthropicApiKey = limpo(anthropicApiKey);
         this.openaiApiKey = limpo(openaiApiKey);
         this.geminiApiKey = limpo(geminiApiKey);
@@ -86,6 +88,7 @@ public class LugiaProperties {
         this.nvidiaApiKey = limpo(nvidiaApiKey);
         this.modelosNvidia = lista(modelosNvidia);
         this.cadeiaAutomatico = lista(cadeiaAutomatico);
+        this.openrouterColetaDados = "allow".equalsIgnoreCase(limpo(openrouterColetaDados)) ? "allow" : "deny";
     }
 
     /** Repositórios montados na sessão do agente (owner/repo). */
@@ -127,4 +130,6 @@ public class LugiaProperties {
     public List<String> getModelosNvidia() { return modelosNvidia; }
     /** Ordem dos modelos no modo Automático; vazia = todos os gratuitos, na ordem dos provedores. */
     public List<String> getCadeiaAutomatico() { return cadeiaAutomatico; }
+    /** Política de dados pedida ao OpenRouter (SPEC-20 E07): "deny" por padrão; qualquer valor diferente de "allow" vira "deny". */
+    public String getOpenrouterColetaDados() { return openrouterColetaDados; }
 }
