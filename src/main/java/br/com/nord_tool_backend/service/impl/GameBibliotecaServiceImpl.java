@@ -36,14 +36,14 @@ public class GameBibliotecaServiceImpl implements GameBibliotecaService {
     @Override
     @Transactional(readOnly = true)
     public List<GameCartuchoDto> listar() {
-        autorizacao.exigir(Modulo.GAMES, Acao.LEITURA);
+        autorizacao.exigir(Modulo.GAMES_EMULACAO, Acao.LEITURA);
         return repository.listar();
     }
 
     @Override
     @Transactional(readOnly = true)
     public byte[] abrir(UUID id) {
-        autorizacao.exigir(Modulo.GAMES, Acao.LEITURA);
+        autorizacao.exigir(Modulo.GAMES_EMULACAO, Acao.LEITURA);
         return repository.abrir(id).orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADO));
     }
 
@@ -80,7 +80,7 @@ public class GameBibliotecaServiceImpl implements GameBibliotecaService {
     @Override
     @Transactional(readOnly = true)
     public byte[] capa(UUID id) {
-        autorizacao.exigir(Modulo.GAMES, Acao.LEITURA);
+        autorizacao.exigir(Modulo.GAMES_EMULACAO, Acao.LEITURA);
         return repository.capa(id).orElseThrow(() -> new NaoEncontradoException("Capa não encontrada."));
     }
 

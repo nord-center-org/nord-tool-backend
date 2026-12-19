@@ -40,7 +40,7 @@ class GameBibliotecaServiceImplTest {
 
     @BeforeEach
     void preparar() {
-        when(autorizacao.exigir(Modulo.GAMES, Acao.LEITURA)).thenReturn(usuario(DONO));
+        when(autorizacao.exigir(Modulo.GAMES_EMULACAO, Acao.LEITURA)).thenReturn(usuario(DONO));
         when(autorizacao.exigir(Modulo.GAMES, Acao.ADMIN)).thenReturn(usuario(DONO));
     }
 
@@ -51,7 +51,7 @@ class GameBibliotecaServiceImplTest {
         when(repositorio.abrir(id)).thenReturn(Optional.of(bin));
         assertEquals(List.of(item), servico.listar());
         assertArrayEquals(bin, servico.abrir(id));
-        when(autorizacao.exigir(Modulo.GAMES, Acao.LEITURA)).thenReturn(usuario(OUTRO));
+        when(autorizacao.exigir(Modulo.GAMES_EMULACAO, Acao.LEITURA)).thenReturn(usuario(OUTRO));
         assertEquals(List.of(item), servico.listar());
         assertArrayEquals(bin, servico.abrir(id));
         verify(repositorio, times(2)).abrir(id);
@@ -59,9 +59,19 @@ class GameBibliotecaServiceImplTest {
 
     @Test
     void semAcessoDeLeituraNaoPodeBaixarMesmoComId() {
-        when(autorizacao.exigir(Modulo.GAMES, Acao.LEITURA)).thenThrow(new AcessoNegadoException("Sem acesso."));
+        when(autorizacao.exigir(Modulo.GAMES_EMULACAO, Acao.LEITURA)).thenThrow(new AcessoNegadoException("Sem acesso."));
         assertThrows(AcessoNegadoException.class, servico::listar);
         assertThrows(AcessoNegadoException.class, () -> servico.abrir(id));
+        verifyNoInteractions(repositorio);
+    }
+
+    @Test
+    void semLiberacaoDeEmulacaoNaoListaNemBaixaNemVeCapaMesmoComGames() {
+        when(autorizacao.exigir(Modulo.GAMES, Acao.LEITURA)).thenReturn(usuario(DONO));
+        when(autorizacao.exigir(Modulo.GAMES_EMULACAO, Acao.LEITURA)).thenThrow(new AcessoNegadoException("Sem acesso."));
+        assertThrows(AcessoNegadoException.class, servico::listar);
+        assertThrows(AcessoNegadoException.class, () -> servico.abrir(id));
+        assertThrows(AcessoNegadoException.class, () -> servico.capa(id));
         verifyNoInteractions(repositorio);
     }
 
@@ -145,7 +155,7 @@ class GameBibliotecaServiceImplTest {
         assertArrayEquals(jpg, servico.capa(id));
         when(autorizacao.exigir(Modulo.GAMES, Acao.ADMIN)).thenThrow(new AcessoNegadoException("Sem acesso."));
         assertThrows(AcessoNegadoException.class, () -> servico.trocarCapa(id, jpg));
-        when(autorizacao.exigir(Modulo.GAMES, Acao.LEITURA)).thenThrow(new AcessoNegadoException("Sem acesso."));
+        when(autorizacao.exigir(Modulo.GAMES_EMULACAO, Acao.LEITURA)).thenThrow(new AcessoNegadoException("Sem acesso."));
         assertThrows(AcessoNegadoException.class, () -> servico.capa(id));
         verify(repositorio).trocarCapa(eq(id), any(byte[].class));
         verify(repositorio).capa(id);

@@ -113,6 +113,8 @@ class GameSalaServiceImplTest {
         autorizacao = mock(AutorizacaoService.class);
         when(autorizacao.exigir(Modulo.GAMES, Acao.LEITURA)).thenAnswer(i -> new UsuarioAutenticado(usuarioAtual, "u@obra.com", "USUARIO",
                 Collections.emptyMap(), 0, Instant.now()));
+        when(autorizacao.exigir(Modulo.GAMES_EMULACAO, Acao.LEITURA)).thenAnswer(i -> new UsuarioAutenticado(usuarioAtual, "u@obra.com", "USUARIO",
+                Collections.emptyMap(), 0, Instant.now()));
         avatares = mock(AvatarRepository.class);
         biblioteca = mock(GameBibliotecaRepository.class);
         when(avatares.buscar(anyLong())).thenAnswer(i -> {
@@ -405,6 +407,28 @@ class GameSalaServiceImplTest {
         service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true);
         assertThrows(EntradaInvalidaException.class, () -> como(1, () -> service.criar("sn-123")));
         assertThrows(NaoEncontradoException.class, () -> como(1, () -> service.criar("sn-" + CARTUCHO)));
+    }
+
+    @Test
+    void semLiberacaoDeEmulacaoSalaSnesRecusadaPorCriacaoCodigoListaESaveMasSalaNativaSegue() {
+        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true);
+        when(biblioteca.hashDoCartucho(CARTUCHO)).thenReturn(Optional.of(ROM));
+        GameSalaDto snes = como(1, () -> service.criar("sn-" + CARTUCHO));
+        conectar(snes, "host");
+        when(autorizacao.exigir(Modulo.GAMES_EMULACAO, Acao.LEITURA)).thenThrow(new AcessoNegadoException("Emulação não liberada."));
+        String pc = "c".repeat(32);
+        assertThrows(AcessoNegadoException.class, () -> como(2, () -> service.criar("sn-" + CARTUCHO)));
+        assertThrows(AcessoNegadoException.class, () -> como(2, () -> service.criarSnesDeEstado("sn-" + CARTUCHO, pc, ROM, MOTOR, new byte[]{1})));
+        assertThrows(AcessoNegadoException.class, () -> como(2, () -> service.entrarSnes(snes.getCodigo())));
+        assertThrows(AcessoNegadoException.class, () -> como(2, () -> service.salasSnes()));
+        assertThrows(AcessoNegadoException.class, () -> como(2, () -> service.quadrosSnes(snes.getCodigo(), 0, pc)));
+        assertThrows(AcessoNegadoException.class, () -> como(2, () -> service.estadoInicialSnes(snes.getCodigo(), pc)));
+        assertThrows(AcessoNegadoException.class, () -> {
+            usuarioAtual = 1;
+            service.fecharSnes(snes.getCodigo(), null);
+        });
+        GameSalaDto nativa = como(3, () -> service.criar("bombas"));
+        assertEquals("bombas", nativa.getJogo());
     }
 
     private static final String COMECAR_SNES = "{\"t\":\"snes-comecar\"}";

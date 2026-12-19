@@ -11,6 +11,7 @@ import br.com.nord_tool_backend.repository.AvatarRepository;
 import br.com.nord_tool_backend.repository.GameBibliotecaRepository;
 import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.Modulo;
+import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.GameSalaService;
 import br.com.nord_tool_backend.websocket.CanalSala;
@@ -184,16 +185,21 @@ public class GameSalaServiceImpl implements GameSalaService {
 
     @Override
     public synchronized GameSalaDto criar(String jogo, String dispositivo) {
-        Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
+        Long eu = exigir(jogo != null && jogo.startsWith(PREFIXO_SNES)).getId();
         return criarInterno(jogo, dispositivo, eu, null);
     }
 
     @Override
     public synchronized GameSalaDto criarSnesDeEstado(String jogo, String dispositivo, String rom, String motor, byte[] estado) {
-        Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
+        Long eu = exigir(true).getId();
         if (jogo == null || !jogo.startsWith(PREFIXO_SNES)) throw new EntradaInvalidaException("O estado inicial só se aplica a salas SNES.");
         if (dispositivoSnes(dispositivo) == null) throw new EntradaInvalidaException("Identifique o aparelho para abrir uma sala a partir de um save.");
         return criarInterno(jogo, dispositivo, eu, new EstadoInicialSnes(rom, motor, estado));
+    }
+
+    /** SPEC-37 E04: o que é emulação (salas de SNES) exige também o subacesso de emulação, inclusive por código ou link. */
+    private UsuarioAutenticado exigir(boolean emulacao) {
+        return autorizacao.exigir(emulacao ? Modulo.GAMES_EMULACAO : Modulo.GAMES, Acao.LEITURA);
     }
 
     private GameSalaDto criarInterno(String jogo, String dispositivo, Long eu, EstadoInicialSnes estado) {
@@ -246,7 +252,7 @@ public class GameSalaServiceImpl implements GameSalaService {
 
     @Override
     public synchronized List<GameSalaSnesResumoDto> salasSnes() {
-        autorizacao.exigir(Modulo.GAMES, Acao.LEITURA);
+        exigir(true);
         removerExpirados(clock.instant());
         return salas.values().stream().filter(s -> s.snes != null)
                 .sorted(Comparator.comparing((Sala s) -> s.criadaEm).reversed().thenComparing(s -> s.codigo))
@@ -288,7 +294,7 @@ public class GameSalaServiceImpl implements GameSalaService {
 
     @Override
     public synchronized ObjectNode quadrosSnes(String codigo, int desde, String dispositivo) {
-        Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
+        Long eu = exigir(true).getId();
         if (desde < 0) throw new EntradaInvalidaException("Quadro inválido.");
         Sala sala = sala(codigo);
         if (sala.snes == null) throw new NaoEncontradoException("Sala de SNES não encontrada.");
@@ -300,7 +306,7 @@ public class GameSalaServiceImpl implements GameSalaService {
 
     @Override
     public synchronized ObjectNode estadoInicialSnes(String codigo, String dispositivo) {
-        Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
+        Long eu = exigir(true).getId();
         Sala sala = sala(codigo);
         if (sala.snes == null) throw new NaoEncontradoException("Sala de SNES não encontrada.");
         String chave = dispositivoSnes(dispositivo);
@@ -316,7 +322,7 @@ public class GameSalaServiceImpl implements GameSalaService {
 
     @Override
     public synchronized void fecharSnes(String codigo, String dispositivo) {
-        Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
+        Long eu = exigir(true).getId();
         Sala sala = sala(codigo);
         if (sala.snes == null) throw new NaoEncontradoException("Sala de SNES não encontrada.");
         if (!mesmoDispositivo(sala.anfitriao(), eu, dispositivoSnes(dispositivo))) throw new AcessoNegadoException("Só quem hospeda pode encerrar a sala.");
@@ -324,7 +330,7 @@ public class GameSalaServiceImpl implements GameSalaService {
     }
 
     private GameSalaDto entrarPorTipo(String codigo, boolean ehSnes, String dispositivo) {
-        Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
+        Long eu = exigir(ehSnes).getId();
         Sala sala = sala(codigo);
         boolean salaSnes = sala.snes != null;
         if (salaSnes != ehSnes) throw new NaoEncontradoException("Sala não encontrada para esse modo.");
