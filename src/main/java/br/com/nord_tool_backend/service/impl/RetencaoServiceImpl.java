@@ -68,7 +68,7 @@ public class RetencaoServiceImpl implements RetencaoService {
         if (valor == null || valor.isBlank()) return padrao;
         String limpo = valor.trim();
         if (limpo.matches("\\d{1,5}") && Integer.parseInt(limpo) >= 1) return Integer.parseInt(limpo);
-        log.warn("Retenção: {} inválido ({}), usando {} dias", chave, valor, padrao);
+        log.warn("Retenção: {} inválido, usando {} dias", chave, padrao);
         return padrao;
     }
 
@@ -90,25 +90,30 @@ public class RetencaoServiceImpl implements RetencaoService {
             } catch (RuntimeException e) {
                 falhou = true;
                 grupos.put(grupo.name(), -1);
-                log.error("Retenção: grupo {} falhou, tenta de novo na próxima rodada: {}", grupo, e.getMessage());
+                log.error("Retenção: grupo {} falhou ({}), tenta de novo na próxima rodada", grupo, e.getClass().getSimpleName());
             }
         }
-        Resumo resumo = new Resumo(modo, falhou ? PARCIAL : OK, total, grupos);
-        registrar(inicio, resumo);
-        return resumo;
+        String situacao = falhou ? PARCIAL : OK;
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("modo", modo);
+        corpo.put("grupos", grupos);
+        String texto = json.writeValueAsString(corpo);
+        boolean registrado = registrar(inicio, situacao, total, texto);
+        // Sem o resumo gravado não há trilha da rodada: nunca anuncia OK.
+        if (!registrado) situacao = PARCIAL;
+        // Linha fixa para os alertas da SPEC-06 (E05), emitida só depois da gravação: PARCIAL é falha de algum grupo
+        // ou do registro (registrado=false).
+        log.info("retencao_resumo situacao={} registrado={} modo={} total={} grupos={}", situacao, registrado, modo, total, texto);
+        return new Resumo(modo, situacao, total, grupos, registrado);
     }
 
-    private void registrar(LocalDateTime inicio, Resumo resumo) {
-        Map<String, Object> corpo = new LinkedHashMap<>();
-        corpo.put("modo", resumo.modo());
-        corpo.put("grupos", resumo.grupos());
-        String texto = json.writeValueAsString(corpo);
-        // Linha fixa para os alertas da SPEC-06 (E05): situação PARCIAL é falha de algum grupo.
-        log.info("retencao_resumo situacao={} modo={} total={} grupos={}", resumo.situacao(), resumo.modo(), resumo.total(), texto);
+    private boolean registrar(LocalDateTime inicio, String situacao, int total, String texto) {
         try {
-            repository.registrar(inicio, LocalDateTime.now(clock), resumo.situacao(), resumo.total(), texto);
+            repository.registrar(inicio, LocalDateTime.now(clock), situacao, total, texto);
+            return true;
         } catch (RuntimeException e) {
-            log.error("Retenção: resumo não gravado: {}", e.getMessage());
+            log.error("Retenção: resumo não gravado ({})", e.getClass().getSimpleName());
+            return false;
         }
     }
 }
