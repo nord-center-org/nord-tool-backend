@@ -25,6 +25,23 @@ var RESPAWN_MOEDAS = 3 * PASSOS_POR_SEGUNDO;
 var DIRECOES = { cima: [0, -1], baixo: [0, 1], esquerda: [-1, 0], direita: [1, 0] };
 var LISTA_DIRECOES = Object.keys(DIRECOES);
 
+// src/react-app/utils/games/objetivosLimiar.ts
+var OBJETIVOS_LIMIAR = [
+  { id: "ecos", titulo: "Ecos Perdidos", tarefa: "Junte os ecos derrotando criaturas." },
+  { id: "limpar", titulo: "Limpe a Passagem", tarefa: "Derrote todos os inimigos." },
+  { id: "resistir", titulo: "Resista \xE0 Horda", tarefa: "Sobreviva por 24 segundos." },
+  { id: "guardiao", titulo: "O \xDAltimo Guardi\xE3o", tarefa: "Derrote o guardi\xE3o do bioma." }
+];
+var objetivoLimiar = (etapa) => OBJETIVOS_LIMIAR[Math.min(OBJETIVOS_LIMIAR.length - 1, Math.max(0, etapa - 1))];
+var TEMPO_OBJETIVO_LIMIAR = 24 * 60;
+function resumoObjetivoLimiar(e) {
+  const meta = objetivoLimiar(e.andar), alvo = 2 + e.jogadores.length * 2;
+  const guardi\u00E3o = e.monstros.find((m2) => m2.tipo === "colosso");
+  const contador = meta.id === "ecos" ? `Ecos ${Math.min(alvo, e.favor)}/${alvo}` : meta.id === "limpar" ? `${e.monstros.length} restantes` : meta.id === "resistir" ? `${Math.ceil(e.rel\u00F3gio / 60)} s` : "Derrote o guardi\xE3o";
+  const concluido = meta.id === "ecos" ? e.favor >= alvo : meta.id === "resistir" ? e.rel\u00F3gio <= 0 : meta.id === "limpar" ? e.monstros.length === 0 : !guardi\u00E3o;
+  return { ...meta, contador, concluido };
+}
+
 // src/react-app/components/games/jogos/limiar/inimigosSentinela.ts
 var PERFIS = {
   muda: { vida: 34, velocidade: 0.049, dano: 9, intervalo: 58 },
@@ -463,7 +480,7 @@ function criarMapa(semente, bioma, campoNovo = false, sentinela = false) {
 var mapas = /* @__PURE__ */ new Map();
 function mapaDaPartidaWilddraw(e) {
   if (!Number.isInteger(e.sementeTerreno)) return void 0;
-  const semente = sementeDoAndarWilddraw(e.sementeTerreno, e.andar);
+  const semente = sementeDoAndarWilddraw(e.sementeTerreno, e.andarCenario ?? e.andar);
   const chave = e.bioma + ":" + semente + ":" + Boolean(e.campoWilddraw) + ":" + Boolean(e.sentinela);
   let mapa = mapas.get(chave);
   if (!mapa) {
@@ -671,6 +688,7 @@ function criarLimiar(op) {
   const n = clamp2(op.bots.length, 1, 8), modo = op.modo === "arena" && n === 1 ? "expedicao" : op.modo;
   const cercoInfinito = modo === "surto" && op.evento?.cercoInfinito;
   const e = {
+    ...op.fluxoV2 || modo === "objetivos" ? { fluxoV2: true } : {},
     ...cercoInfinito ? { cercoInfinito: true } : {},
     ...cercoInfinito && op.evento?.sentinela ? { sentinela: true } : {},
     ...op.evento?.nome ? { tituloEvento: op.evento.nome } : {},
@@ -680,7 +698,7 @@ function criarLimiar(op) {
     modo,
     bioma: op.bioma,
     andar: modo === "expedicao" ? Math.max(0, (op.capituloInicial ?? 1) - 1) : 0,
-    limite: modo === "expedicao" || cercoInfinito ? 0 : op.evento?.limite ?? (modo === "selo" ? 10 : modo === "surto" ? 8 : 3),
+    limite: modo === "objetivos" ? OBJETIVOS_LIMIAR.length : modo === "expedicao" || cercoInfinito ? 0 : op.evento?.limite ?? (modo === "selo" ? 10 : modo === "surto" ? 8 : 3),
     fimEm: 0,
     rel\u00F3gio: 0,
     chefes: 0,
@@ -786,11 +804,11 @@ function aplicarCartaLimiar(e, j, id) {
 }
 function prepararOfertas(e, f, por = 480) {
   e.fase = "ofertas";
-  e.fimEm = e.passo + por;
+  e.fimEm = e.fluxoV2 ? 0 : e.passo + por;
   e.ofertas = {};
   for (const j of e.jogadores) {
     oferecer(e, j, f);
-    if (f === "arena" && viva(j)) for (let i = 0; i < 3; i++) aplicarCartaLimiar(e, j, sorteio(e, j, f)[0]);
+    if (f === "arena" && !e.fluxoV2 && viva(j)) for (let i = 0; i < 3; i++) aplicarCartaLimiar(e, j, sorteio(e, j, f)[0]);
   }
 }
 function iniciarAndar(e, primeiro = false) {
@@ -798,20 +816,24 @@ function iniciarAndar(e, primeiro = false) {
   const limpo = e.golpesNoAndar === 0;
   e.golpesNoAndar = 0;
   e.andar++;
-  if (!primeiro && e.modo === "expedicao" && e.sementeTerreno !== void 0)
+  const trocaCenario = !e.fluxoV2 || primeiro || e.modo === "expedicao" || e.modo === "objetivos";
+  if (e.fluxoV2 && trocaCenario) e.andarCenario = e.andar;
+  if (!primeiro && (e.modo === "expedicao" || e.modo === "objetivos") && e.sementeTerreno !== void 0)
     e.bioma = proximoBiomaWilddraw(e.sementeTerreno, e.andar, e.bioma, !e.campoWilddraw);
   e.pulsos = [];
   e.itens = [];
   e.monstros = [];
   e.ofertas = {};
   e.favor = 0;
-  e.rel\u00F3gio = e.cercoInfinito ? 0 : e.modo === "surto" ? 26 * 60 : e.modo === "selo" ? 19 * 60 : e.modo === "arena" ? 35 * 60 : 0;
+  e.rel\u00F3gio = e.modo === "objetivos" ? objetivoLimiar(e.andar).id === "resistir" ? TEMPO_OBJETIVO_LIMIAR : 0 : e.cercoInfinito ? 0 : e.modo === "surto" ? 26 * 60 : e.modo === "selo" ? 19 * 60 : e.modo === "arena" ? 35 * 60 : 0;
   e.timeLimit = e.rel\u00F3gio;
   e.stageTimer = 0;
-  e.barreiras = e.andar % 3 === 1 ? [{ x: 9, y: 6, r: 1.18, tipo: "pedra" }, { x: 19, y: 11, r: 1.18, tipo: "pedra" }] : e.andar % 3 === 2 ? [{ x: 19, y: 6, r: 1.34, tipo: "lago" }, { x: 9, y: 11, r: 1.34, tipo: "lago" }] : [{ x: 10, y: 7, r: 0.92, tipo: "pedra" }, { x: 18, y: 7, r: 0.92, tipo: "pedra" }, { x: 14, y: 12, r: 1.18, tipo: "lago" }];
+  if (trocaCenario) e.barreiras = e.andar % 3 === 1 ? [{ x: 9, y: 6, r: 1.18, tipo: "pedra" }, { x: 19, y: 11, r: 1.18, tipo: "pedra" }] : e.andar % 3 === 2 ? [{ x: 19, y: 6, r: 1.34, tipo: "lago" }, { x: 9, y: 11, r: 1.34, tipo: "lago" }] : [{ x: 10, y: 7, r: 0.92, tipo: "pedra" }, { x: 18, y: 7, r: 0.92, tipo: "pedra" }, { x: 14, y: 12, r: 1.18, tipo: "lago" }];
   for (const j of e.jogadores) {
-    j.x = 14 + Math.cos(j.id * Math.PI / 4) * 3;
-    j.y = 12 + Math.sin(j.id * Math.PI / 4) * 1.8;
+    if (trocaCenario) {
+      j.x = 14 + Math.cos(j.id * Math.PI / 4) * 3;
+      j.y = 12 + Math.sin(j.id * Math.PI / 4) * 1.8;
+    }
     if (j.hp <= 0) j.hp = Math.round(j.teto * 0.46);
     j.escudo = Math.min(3, soma(j, "guarda"));
     j.invulner\u00E1vel = e.passo + 75;
@@ -826,10 +848,10 @@ function iniciarAndar(e, primeiro = false) {
   if (e.modo === "expedicao" && e.limite === 0 && e.andar > 1) {
     e.barreiras = e.barreiras.map((b) => ({ ...b, x: b.x + (e.rng() - 0.5) * 3, y: clamp2(b.y + (e.rng() - 0.5) * 1.4, 4, 11) }));
   }
-  if (e.bioma === "geada") e.barreiras.push({ x: 14, y: 5.5, r: 1, tipo: "lago" });
-  if (e.bioma === "eclipse") e.barreiras.push({ x: 5.4, y: 7.2, r: 1, tipo: "pedra" }, { x: 22.6, y: 7.2, r: 1, tipo: "pedra" });
+  if (trocaCenario && e.bioma === "geada") e.barreiras.push({ x: 14, y: 5.5, r: 1, tipo: "lago" });
+  if (trocaCenario && e.bioma === "eclipse") e.barreiras.push({ x: 5.4, y: 7.2, r: 1, tipo: "pedra" }, { x: 22.6, y: 7.2, r: 1, tipo: "pedra" });
   const mapa = mapaDaPartidaWilddraw(e);
-  if (mapa) {
+  if (mapa && trocaCenario) {
     for (const j of e.jogadores) {
       const a2 = j.id * Math.PI * 2 / (e.sentinela ? e.jogadores.length : 8);
       const raio = e.sentinela && e.jogadores.length === 1 ? 0 : 1.1;
@@ -839,7 +861,7 @@ function iniciarAndar(e, primeiro = false) {
     }
     e.barreiras = e.barreiras.filter((b) => b.tipo === "lago" && mapa.anda(b.x, b.y, b.r + 0.25) && e.jogadores.every((j) => perto(j, b) > b.r + 1));
   }
-  if (e.sentinela && !mapa) {
+  if (trocaCenario && e.sentinela && !mapa) {
     for (const j of e.jogadores) {
       j.x = LARGURA_LIMIAR / 2;
       j.y = ALTURA_LIMIAR / 2;
@@ -1102,6 +1124,21 @@ function consome(e, j, item) {
 function passoLimiar(e, entradas) {
   e.eventos = [];
   if (e.fase === "fim") return;
+  if (e.fluxoV2 && (e.fase === "ofertas" || Object.keys(e.ofertas).length)) {
+    for (const j of e.jogadores) {
+      const o = e.ofertas[j.id], n = entradas[j.id], a2 = !!n?.a, b = !!n?.b;
+      if (o && viva(j)) {
+        if (b && !j.bAntes) j.\u00EDndice = (j.\u00EDndice + 1) % o.cartas.length;
+        if (a2 && !j.aAntes || j.bot) aplicarCartaLimiar(e, j, o.cartas[j.bot ? e.rng() * o.cartas.length | 0 : j.\u00EDndice]);
+      } else if (o) {
+        delete e.ofertas[j.id];
+      }
+      j.aAntes = a2;
+      j.bAntes = b;
+    }
+    if (e.fase === "ofertas" && !Object.keys(e.ofertas).length) entrar(e);
+    return;
+  }
   e.passo++;
   if (e.fase === "ofertas") {
     for (const j of e.jogadores) {
@@ -1266,9 +1303,18 @@ function passoLimiar(e, entradas) {
     terminar(e, false);
     return;
   }
+  if (e.modo === "objetivos") {
+    if (objetivoLimiar(e.andar).id === "resistir" && e.rel\u00F3gio > 0 && e.stageTimer % 130 === 0 && e.monstros.length < 20)
+      nascer(e, e.stageTimer % 260 === 0 ? "vigia" : "vesper");
+    if (resumoObjetivoLimiar(e).concluido && !Object.keys(e.ofertas).length) {
+      if (e.andar >= e.limite) terminar(e, true);
+      else iniciarAndar(e);
+    }
+    return;
+  }
   if ((e.modo === "surto" || e.modo === "selo") && e.rel\u00F3gio > 0 && e.stageTimer % 130 === 0 && e.monstros.length < 20) nascer(e, e.andar % 3 === 0 ? "vigia" : "vesper");
   const fim = e.cercoInfinito ? !e.monstros.length : e.modo === "surto" ? e.rel\u00F3gio <= 0 && (!ser\u00E1Chefe(e) || !e.monstros.some((m2) => m2.tipo === "colosso")) : e.modo === "selo" ? e.favor >= 2 + e.jogadores.length * 2 && (!ser\u00E1Chefe(e) || !e.monstros.some((m2) => m2.tipo === "colosso")) : !e.monstros.length;
-  if (fim || e.modo === "selo" && !e.monstros.length && e.rel\u00F3gio <= 0) {
+  if ((fim || e.modo === "selo" && !e.monstros.length && e.rel\u00F3gio <= 0) && (!e.fluxoV2 || !Object.keys(e.ofertas).length)) {
     if (e.limite > 0 && e.andar >= e.limite) terminar(e, true);
     else iniciarAndar(e);
   }
@@ -1292,7 +1338,7 @@ function simularQuadroEvento(estado, [, x, y, botoes, carta]) {
 var inteiro = (v, min, max) => typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
 function verificarReplayEvento(regras, quadros) {
   if (!["selo", "surto"].includes(regras.modo) || !["jardim", "geada", "eclipse"].includes(regras.bioma) || !inteiro(regras.semente, 0, 4294967295) || !inteiro(regras.limite, 1, 10) || !Array.isArray(quadros) || !quadros.length || quadros.length > LIMITE_TICKS_EVENTO) throw new Error("Regras ou quadros inv\xE1lidos.");
-  const e = criarLimiar({ ...regras, terrenoProcedural: true, campoNovo: true, bots: [null], evento: { id: "ranking", nome: "Ranking", limite: regras.limite } });
+  const e = criarLimiar({ ...regras, terrenoProcedural: true, campoNovo: true, fluxoV2: true, bots: [null], evento: { id: "ranking", nome: "Ranking", limite: regras.limite } });
   let ticks = 0;
   for (const q of quadros) {
     if (!Array.isArray(q) || q.length !== 5) throw new Error("Quadro inv\xE1lido.");
