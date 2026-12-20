@@ -96,6 +96,35 @@ function montarPlanoBioma(semente) {
   return { semente: semente >>> 0, tipoTrajeto, largura, profundidade, ondulacao: 0.067 + a2() * 0.09, desvio, relevo: 0.17 + a2() * 0.36, rota, marcos, acentos };
 }
 
+// src/react-app/components/games/jogos/limiar/perfisCampoWilddraw.ts
+function perfil(marco, piso, tra\u00E7ados, tons, aguaTipo = "rio") {
+  const [terra, musgo, pedra, mort, agua, brilho, baixo, medio, alto, luz] = tons;
+  return { marco, piso, tra\u00E7ados, terra, musgo, pedra, mort, agua, brilho, folhas: [baixo, medio, alto], luz, aguaTipo };
+}
+var PERFIS_CAMPO_WILDDRAW = {
+  jardim: perfil("arcada", "Lajes antigas e musgo", ["claustro", "riacho", "terra\xE7os"], ["#5d6533", "#808e3f", "#b5a58a", "#555040", "#146764", "#7fcfbd", "#526739", "#6f793e", "#333e2a", "#fae4a8"]),
+  geada: perfil("estufa", "Vidro gelado e pedra \xFAmida", ["terra\xE7os", "riacho", "desfiladeiro"], ["#506171", "#a0b8c3", "#a1b5be", "#4f6476", "#284f72", "#a5d8ff", "#3d6271", "#638d94", "#4c657a", "#c9edff"], "gelo"),
+  eclipse: perfil("obeliscos", "Pedra violeta e runas", ["claustro", "desfiladeiro", "riacho"], ["#4a3e4f", "#69607b", "#947f9f", "#3e3453", "#3b2c63", "#a17cc2", "#545069", "#706076", "#46364e", "#e6a6d9"]),
+  "brejo-sinos": perfil("sinos", "Madeira antiga e brejo", ["riacho", "terra\xE7os", "riacho"], ["#464e35", "#68764a", "#8c7758", "#393e31", "#203f37", "#76b89b", "#293b2d", "#4d6946", "#6b7845", "#d9c280"]),
+  "costa-afundada": perfil("nau", "Areia molhada e casco de carvalho", ["riacho", "terra\xE7os", "desfiladeiro"], ["#837a55", "#98956d", "#b2ac92", "#3e5758", "#176072", "#7accd6", "#455e57", "#50716c", "#65867c", "#ffe3ac"]),
+  "mina-ambar": perfil("mina", "Cascalho e trilhos de mina", ["desfiladeiro", "terra\xE7os", "claustro"], ["#66513d", "#896747", "#bd9568", "#4d382e", "#593e2a", "#e69b42", "#6f4a30", "#885737", "#aa6a38", "#ffc35b"], "poeira"),
+  "desfiladeiro-sal": perfil("arcoSal", "Lajes claras e crostas de sal", ["desfiladeiro", "terra\xE7os", "claustro"], ["#9a8279", "#b69d91", "#e2d2c0", "#65585c", "#6d6e84", "#c3d1e0", "#8d8079", "#aa968c", "#c1afa0", "#fff1d5"], "poeira"),
+  "forja-submersa": perfil("caldeira", "Metal oxidado e canais", ["riacho", "terra\xE7os", "desfiladeiro"], ["#455457", "#677573", "#929787", "#363e42", "#285d64", "#6cadad", "#526565", "#667575", "#7c8575", "#ffb46e"]),
+  "picos-vidro": perfil("vidro", "Gelo azul e cristal", ["desfiladeiro", "terra\xE7os", "riacho"], ["#587286", "#8cabc6", "#c2d7e7", "#43586b", "#254b71", "#8bdfef", "#476b8a", "#5893aa", "#90bfd4", "#c8fbff"], "gelo"),
+  "deserto-cinza": perfil("torreCinza", "Cinzas e lajes escurecidas", ["claustro", "desfiladeiro", "terra\xE7os"], ["#68605b", "#898078", "#aca097", "#4a4146", "#442f3d", "#9b6476", "#595353", "#776d69", "#948277", "#ddbaa2"], "poeira"),
+  "falesias-cobre": perfil("elevador", "Estratos de cobre e vigas de madeira", ["terra\xE7os", "desfiladeiro", "riacho"], ["#82543d", "#ac7656", "#bc8c66", "#4b342f", "#525952", "#8ae0b5", "#5b6956", "#799472", "#ad965f", "#f6bd86"]),
+  "biblioteca-viva": perfil("estantes", "Piso de \xE1trio, ra\xEDzes e madeira", ["claustro", "terra\xE7os", "riacho"], ["#625844", "#82764d", "#b1a581", "#4a453c", "#43594d", "#a6b777", "#4b5743", "#626d46", "#7c7545", "#ffe09a"]),
+  "campo-esporos": perfil("fungos", "Solo \xFAmido e col\xF4nias de fungos", ["claustro", "riacho", "terra\xE7os"], ["#5c4d66", "#8c6385", "#9a839b", "#47384e", "#3d486d", "#bd9ebd", "#6c5575", "#9d6b98", "#b983aa", "#ffd0e4"]),
+  "bosque-invertido": perfil("raizes", "Ra\xEDzes grossas e troncos entrela\xE7ados", ["terra\xE7os", "desfiladeiro", "claustro"], ["#476355", "#6c8668", "#a0987b", "#38544b", "#2e6865", "#a0ddba", "#355449", "#58795a", "#7d9364", "#ddedaa"]),
+  "bastilha-trovao": perfil("bastilha", "Basalto molhado e estruturas de ferro", ["desfiladeiro", "claustro", "terra\xE7os"], ["#414d65", "#566680", "#8189a1", "#343d58", "#303967", "#99b2f6", "#3c455e", "#4f5a78", "#64728f", "#d2e5ff"]),
+  "recife-madreperola": perfil("coral", "Conchas, calc\xE1rio e corais", ["riacho", "terra\xE7os", "riacho"], ["#8c8f7c", "#a7a68d", "#ddc6b4", "#475e66", "#1c7080", "#91e1d4", "#b77c85", "#da9ea4", "#e4beb3", "#ffe3e0"]),
+  "salao-espelhos": perfil("espelhos", "Piso polido e molduras douradas", ["claustro", "terra\xE7os", "desfiladeiro"], ["#686176", "#8d8295", "#c4b5b7", "#50465d", "#493d65", "#baa8e5", "#735c76", "#8b738f", "#ab8faa", "#ffdfaa"]),
+  "pomar-celeste": perfil("pomar", "Terra\xE7os cultivados e cascatas", ["terra\xE7os", "riacho", "claustro"], ["#697449", "#96a372", "#b5aa80", "#4b573d", "#438184", "#c6eadf", "#53734e", "#88a66e", "#a8b87c", "#fff0ae"]),
+  "vale-ossadas": perfil("ossadas", "Areia seca e ossos f\xF3sseis", ["claustro", "desfiladeiro", "terra\xE7os"], ["#927758", "#af956e", "#ccb795", "#634d3c", "#69483b", "#c68e6e", "#7b6952", "#9a8364", "#ad9376", "#fff0c7"], "poeira"),
+  "cratera-rubra": perfil("cratera", "Basalto negro e lava", ["desfiladeiro", "riacho", "terra\xE7os"], ["#503e41", "#775048", "#946967", "#3d2b32", "#7a2517", "#ff9261", "#584042", "#74434b", "#906055", "#ffad76"], "magma")
+};
+var perfilCampoWilddraw = (bioma) => Object.prototype.hasOwnProperty.call(PERFIS_CAMPO_WILDDRAW, bioma) ? PERFIS_CAMPO_WILDDRAW[bioma] : PERFIS_CAMPO_WILDDRAW.jardim;
+
 // src/react-app/components/games/jogos/limiar/campoPartidaWilddraw.ts
 var mix = (v) => {
   v = Math.imul(v ^ v >>> 16, 2146121005);
@@ -108,36 +137,56 @@ var suave = (x) => {
   return v * v * (3 - 2 * v);
 };
 var tipos = ["claustro", "riacho", "desfiladeiro", "terra\xE7os"];
-function criarCampoPartidaWilddraw(semente, sentinela = false) {
+function criarCampoPartidaWilddraw(semente, sentinela = false, bioma) {
   const acaso = (i) => mix((semente ^ Math.imul(i + 1, 2654435769)) >>> 0);
-  const indice = Math.floor(acaso(0) * 4);
-  const tipo = tipos[indice], aberto = tipo === "claustro";
-  const horizontal = tipo === "terra\xE7os", diagonal = tipo === "desfiladeiro" ? acaso(3) < 0.5 ? -0.48 : 0.48 : 0;
-  const margem = tipo === "desfiladeiro" ? 1.85 : tipo === "terra\xE7os" ? 1.45 : 1.25;
+  const perfil2 = perfilCampoWilddraw(bioma ?? "jardim"), jardim = bioma === "jardim";
+  const opcoes = bioma ? perfil2.tra\u00E7ados : tipos;
+  const tipo = opcoes[Math.floor(acaso(0) * opcoes.length)], aberto = tipo === "claustro";
+  const horizontal = tipo === "terra\xE7os" || tipo === "riacho" && ["sinos", "nau", "coral", "caldeira"].includes(perfil2.marco);
+  const diagonal = tipo === "desfiladeiro" ? acaso(3) < 0.5 ? -0.46 : 0.46 : 0;
+  const abertoAoMar = ["nau", "coral"].includes(perfil2.marco);
+  const estreito = ["estantes", "espelhos", "caldeira"].includes(perfil2.marco);
+  const cota = ["elevador", "pomar", "vidro", "raizes"].includes(perfil2.marco) ? 0.83 : ["estufa", "mina", "bastilha", "cratera", "arcoSal"].includes(perfil2.marco) ? 0.56 : 0.32;
+  const margem = abertoAoMar ? 2.18 : estreito ? 1.06 : tipo === "desfiladeiro" ? 1.85 : tipo === "terra\xE7os" ? 1.45 : 1.25;
   const desvio = sentinela ? acaso(4) > 0.5 ? 4.2 : -4.2 : (acaso(4) - 0.5) * 3.4;
   const passoMax = horizontal ? 28 : 18;
   const pontes = [passoMax * (0.23 + 0.075 * acaso(5)), passoMax * (0.67 + 0.09 * acaso(9))];
   const meios = [{ x: 7.2 + acaso(10) * 2, y: 6.1 + acaso(11) * 5 }, { x: 19.4 + acaso(12) * 2, y: 7.4 + acaso(13) * 4 }];
   const centro = { x: 14, y: 9 };
+  const arvoreDoPatio = { x: 4.9 + acaso(1022) * 1.1, y: 5.95 + acaso(9211) * 1.2, r: 0.76 };
+  const trilhasJardim = tipo === "claustro" ? [[2.8, 13.7], [7.3, 12.9], [11.1, 9.4], [14.7, 9.1], [17.7, 11.3], [22.4, 10.3], [26.6, 7.1]] : tipo === "terra\xE7os" ? [[2.6, 14.4], [6.1, 13.6], [9.7, 10], [11.8, 8], [16.6, 7.8], [19.4, 4.5], [24.3, 3.5], [26.6, 5.7]] : [[2.3, 12.4], [5.9, 11.8], [9.4, 10.5], [13.2, 11.1], [17.4, 8.1], [21.5, 8.7], [26.1, 6.8]];
+  function pertoDeTrilha(x, y) {
+    for (let i = 0; i < trilhasJardim.length - 1; i++) {
+      const [ax, ay] = trilhasJardim[i], [bx, by] = trilhasJardim[i + 1], dx = bx - ax, dy = by - ay;
+      const t = faixa(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy));
+      if (Math.hypot(x - ax - t * dx, y - ay - t * dy) < 0.92 + Math.sin(i + t) * 0.22) return true;
+    }
+    return false;
+  }
   const marco = sentinela ? null : aberto ? { x: 19.4, y: 5.6, tipo: "rotunda" } : tipo === "desfiladeiro" ? { x: 5.6, y: 5.2, tipo: "torre" } : null;
-  const obstaculos = marco ? marco.tipo === "rotunda" ? Array.from({ length: 30 }, (_, i) => {
+  const obstaculosTemplo = marco ? marco.tipo === "rotunda" ? Array.from({ length: 30 }, (_, i) => {
     const a2 = i * Math.PI / 15;
     return { x: marco.x + Math.cos(a2) * 2.03, y: marco.y + Math.sin(a2) * 2.03, r: 0.23, i };
   }).filter((c) => c.i > 2 && c.i < 27 && (c.i < 13 || c.i > 17)) : [{ x: marco.x, y: marco.y, r: 1.06, i: 0 }] : [];
+  const obstaculos = jardim && aberto && !sentinela ? [...obstaculosTemplo, { ...arvoreDoPatio, i: 40 }] : obstaculosTemplo;
   function secao(x, y) {
     const t = horizontal ? x : y;
-    const banda = (horizontal ? y - 9 : x - 14) + desvio + diagonal * (t - 9) + 0.65 * Math.sin(t * 0.45 + acaso(6) * 6);
-    const ponte = Math.min(...pontes.map((pos) => Math.abs(t - pos)));
+    const amplitude = jardim ? 1.03 : abertoAoMar ? 1.15 : estreito ? 0.28 : 0.61;
+    const onda = amplitude * Math.sin(t * (abertoAoMar ? 0.25 : 0.46) + acaso(6) * 6) + 0.22 * Math.sin(t * 0.96);
+    const banda = (horizontal ? y - 9 : x - 14) + desvio + diagonal * (t - 9) + onda;
+    const ponte = Math.min(Math.abs(t - pontes[0]), Math.abs(t - pontes[1]));
     return { banda, ponte };
   }
   function borda(x, y) {
-    const lx = 0.58 + 0.26 * Math.sin(y * 0.66 + acaso(7) * 6), rx = 27.42 + 0.25 * Math.sin(y * 0.54);
-    const ly = 0.6 + 0.24 * Math.sin(x * 0.55), ry = 17.4 + 0.24 * Math.sin(x * 0.48 + acaso(8) * 6);
+    const recuo = jardim ? 0.68 : abertoAoMar ? 0.8 : estreito ? 0.18 : 0.39;
+    const lx = 0.62 + recuo * Math.sin(y * 0.47 + acaso(7) * 6), rx = 27.4 + recuo * Math.sin(y * 0.44 + 0.8);
+    const ly = 0.67 + recuo * Math.sin(x * 0.43), ry = 17.34 + recuo * Math.sin(x * 0.38 + acaso(8) * 6);
     return Math.min(x - lx, rx - x, y - ly, ry - y);
   }
   function altura(x, y) {
     const ondula = 0.042 * Math.sin(x * 0.72 + y * 0.63) + 0.038 * Math.sin(y * 0.7 - x * 0.34);
-    const patamar = (tipo === "terra\xE7os" ? 0.65 : 0.32) * suave((y - 3.8) / 3.6) * suave((15 - x) / 6) + 0.34 * suave((x + y - 27) / 5);
+    const volta = 0.82 + 0.18 * Math.sin((x - 2) / 7);
+    const patamar = jardim ? (0.28 + 0.28 * Number(tipo === "terra\xE7os")) * suave((7.1 - y) / 3.4) * suave((x - 6.7) / 4.4) + 0.27 * suave((11.5 - x) / 4.1) * suave((12.4 - y) / 4.3) + 0.15 * suave((x + y - 26) / 3.8) : cota * volta * suave((y - 3.8) / 3.6) * suave((15 - x) / 6) + cota * 0.58 * suave((x + y - 27) / 5);
     if (aberto) return ondula + patamar + 0.12;
     const { banda, ponte } = secao(x, y);
     const vale = -0.14 + 0.37 * suave((Math.abs(banda) - margem) / 1.1);
@@ -148,9 +197,24 @@ function criarCampoPartidaWilddraw(semente, sentinela = false) {
     const { banda, ponte } = secao(x, y);
     if (!aberto && Math.abs(banda) < margem) return ponte < 1.9 ? "ponte" : "agua";
     if (!aberto && ponte < 1.02) return "trilha";
-    if (aberto && Math.abs(Math.hypot((x - centro.x) * 0.79, y - centro.y) - 4.15) < 0.85) return "trilha";
-    if (Math.abs(y - 9 - 0.9 * Math.sin(x * 0.34 + acaso(11) * 8)) < 1.02) return "trilha";
-    if (meios.some((m2) => Math.hypot(x - m2.x, y - m2.y) < 1.9)) return "trilha";
+    if (jardim) {
+      if (pertoDeTrilha(x, y)) return "trilha";
+      if (marco?.tipo === "rotunda" && Math.abs(Math.hypot(x - marco.x, y - marco.y) - 2.75) < 0.59) return "trilha";
+      return "terra";
+    }
+    if (["estantes", "espelhos", "estufa", "bastilha"].includes(perfil2.marco)) {
+      const lado = Math.abs(x - centro.x), linha = Math.abs(y - centro.y);
+      const galeria = Math.abs(lado - 5.8) < 0.93 || Math.abs(linha - 4.15) < 0.86;
+      if (lado < 7.7 && linha < 5.6 && galeria || lado < 1.27 && linha < 6.1) return "trilha";
+    } else if (["mina", "elevador", "arcoSal", "torreCinza", "ossadas", "cratera"].includes(perfil2.marco)) {
+      const d = y - 7.9 - (x - 14) * 0.21 - 0.63 * Math.sin(x * 0.31 + acaso(11) * 5);
+      if (Math.abs(d) < 1.14 || Math.abs(x - 6.4) < 0.74 && y < 7 || Math.abs(x - 21.9) < 0.82 && y > 10.8) return "trilha";
+    } else if (abertoAoMar || ["sinos", "caldeira", "pomar"].includes(perfil2.marco)) {
+      const lado = Math.abs(banda);
+      if (!aberto && lado > margem + 0.38 && lado < margem + 1.52 && ponte < 5.8) return "trilha";
+    } else if (aberto && Math.abs(Math.hypot((x - centro.x) * 0.79, y - centro.y) - 4.15) < 0.87) return "trilha";
+    if (Math.abs(y - 9 - 0.94 * Math.sin(x * 0.28 + acaso(11) * 8)) < 0.91) return "trilha";
+    if (meios.some((m2) => Math.hypot(x - m2.x, y - m2.y) < 1.74)) return "trilha";
     return "terra";
   }
   function solo(x, y, r = 0) {
@@ -164,7 +228,7 @@ function criarCampoPartidaWilddraw(semente, sentinela = false) {
   }
   if (solo(centro.x, centro.y, 1.1) === void 0) centro.x = horizontal ? 14 : 8.5;
   if (solo(centro.x, centro.y, 1.1) === void 0) centro.y = 4.8;
-  return { tipo, sentinela, semente, acaso, classe, solo, altura, secao, borda, centro, margem, pontes, horizontal, aberto, marco, obstaculos };
+  return { tipo, perfil: perfil2, sentinela, semente, acaso, classe, solo, altura, secao, borda, centro, margem, pontes, horizontal, aberto, marco, obstaculos };
 }
 function contornoCampoWilddraw() {
   return [[{ x: 0.5, y: 0.5 }, { x: 27.5, y: 0.5 }, { x: 27.5, y: 17.5 }, { x: 0.5, y: 17.5 }]];
@@ -295,7 +359,7 @@ var distancia = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
 var sementeDoAndarWilddraw = (raiz, andar) => raiz + Math.imul(andar - 1, 2654435769) >>> 0;
 var projetarTerrenoWilddraw = ([x, , z]) => ({ x: CENTRO_X + x * S, y: CENTRO_Y + z * S });
 function criarMapa(semente, bioma, campoNovo = false, sentinela = false) {
-  const campo2 = campoNovo ? criarCampoPartidaWilddraw(semente, sentinela) : void 0;
+  const campo2 = campoNovo ? criarCampoPartidaWilddraw(semente, sentinela, bioma) : void 0;
   const forma = campo2 ? void 0 : gerarTerrenoWilddraw(semente, bioma);
   const travessias = forma?.ligacoes.map((l) => {
     const curva = percursoLigacao(forma.ilhas[l.a], forma.ilhas[l.b], l);
@@ -410,10 +474,36 @@ function mapaDaPartidaWilddraw(e) {
   return mapa;
 }
 
+// src/react-app/components/games/jogos/limiar/catalogoBiomasWilddraw.ts
+var CATALOGO_WILDDRAW = [
+  { id: "jardim", asset: "jardim-ruinas", nome: "Jardim das Ru\xEDnas", ambiente: "Pedra antiga e vegeta\xE7\xE3o", nevoa: "#799171", fundo: "#182724", detalhe: "#dbcda1" },
+  { id: "geada", asset: "estufas-geada", nome: "Estufas de Geada", ambiente: "Vidro, metal e gelo", nevoa: "#759ca8", fundo: "#152934", detalhe: "#c6dce0" },
+  { id: "eclipse", asset: "ruinas-eclipse", nome: "Ru\xEDnas do Eclipse", ambiente: "Penumbra e mon\xF3litos", nevoa: "#746684", fundo: "#231d32", detalhe: "#cec0dc" },
+  { id: "brejo-sinos", asset: "brejo-sinos", nome: "Brejo dos Sinos", ambiente: "Passarelas de madeira sobre \xE1gua escura", nevoa: "#667e63", fundo: "#172721", detalhe: "#c2cfa0" },
+  { id: "costa-afundada", asset: "costa-afundada", nome: "Costa Afundada", ambiente: "Um casco partido encalhado entre recifes e mar\xE9s", nevoa: "#658f91", fundo: "#17303a", detalhe: "#cbdfd0" },
+  { id: "mina-ambar", asset: "mina-ambar", nome: "Mina de \xC2mbar", ambiente: "Trilhos entram por uma encosta de min\xE9rio \xE2mbar", nevoa: "#94744e", fundo: "#2f211e", detalhe: "#f1cd91" },
+  { id: "desfiladeiro-sal", asset: "desfiladeiro-sal", nome: "Desfiladeiro de Sal", ambiente: "Lajes claras, crostas de sal e um arco erodido", nevoa: "#a59a8e", fundo: "#41363a", detalhe: "#efe3c7" },
+  { id: "forja-submersa", asset: "forja-submersa", nome: "Forja Submersa", ambiente: "Caldeiras e v\xE1lvulas cortam canais alagados", nevoa: "#677f7b", fundo: "#182b2d", detalhe: "#e2bd92" },
+  { id: "picos-vidro", asset: "picos-vidro", nome: "Picos de Vidro", ambiente: "Espig\xF5es azulados em ilhotas partidas", nevoa: "#7e9aa9", fundo: "#243341", detalhe: "#cce6f0" },
+  { id: "deserto-cinza", asset: "deserto-cinza", nome: "Deserto de Cinza", ambiente: "Dunas de p\xF3 engolem as ru\xEDnas de uma torre", nevoa: "#857b78", fundo: "#2f2529", detalhe: "#ddc6b1" },
+  { id: "falesias-cobre", asset: "falesias-cobre", nome: "Fal\xE9sias de Cobre", ambiente: "Um elevador de madeira liga patamares minerais", nevoa: "#8e7767", fundo: "#302620", detalhe: "#eac099" },
+  { id: "biblioteca-viva", asset: "biblioteca-viva", nome: "Biblioteca Viva", ambiente: "Ra\xEDzes invadem estantes em torno de um \xE1trio", nevoa: "#827365", fundo: "#302720", detalhe: "#e5c7a1" },
+  { id: "campo-esporos", asset: "campo-esporos", nome: "Campo de Esporos", ambiente: "Copas de fungo cobrem encostas \xFAmidas", nevoa: "#786989", fundo: "#2e2135", detalhe: "#e9b9dc" },
+  { id: "bosque-invertido", asset: "bosque-invertido", nome: "Bosque Invertido", ambiente: "\xC1rvores suspensas crescem sob uma laje flutuante", nevoa: "#657b74", fundo: "#1b2c2b", detalhe: "#d0dfb3" },
+  { id: "bastilha-trovao", asset: "bastilha-trovao", nome: "Bastilha do Trov\xE3o", ambiente: "Torres negras e para-raios sob um c\xE9u carregado", nevoa: "#727d9f", fundo: "#1e2537", detalhe: "#d1d7eb" },
+  { id: "recife-madreperola", asset: "recife-madreperola", nome: "Recife de Madrep\xE9rola", ambiente: "Corais em leque rodeiam uma concha aberta", nevoa: "#6f9e9b", fundo: "#19363f", detalhe: "#f1d7cf" },
+  { id: "salao-espelhos", asset: "salao-espelhos", nome: "Sal\xE3o dos Espelhos", ambiente: "P\xF3rticos dourados se desenham sobre um piso polido", nevoa: "#8a8797", fundo: "#30283c", detalhe: "#eddaae" },
+  { id: "pomar-celeste", asset: "pomar-celeste", nome: "Pomar Celeste", ambiente: "Pomares em terra\xE7os por onde desce uma cascata", nevoa: "#819369", fundo: "#25352b", detalhe: "#e5dab4" },
+  { id: "vale-ossadas", asset: "vale-ossadas", nome: "Vale das Ossadas", ambiente: "Um esqueleto colossal aflora entre areia e pedra", nevoa: "#9b8265", fundo: "#3e2f26", detalhe: "#ead5b4" },
+  { id: "cratera-rubra", asset: "cratera-rubra", nome: "Cratera Rubra", ambiente: "Fendas incandescentes cortam uma caldeira de basalto", nevoa: "#9b6254", fundo: "#382126", detalhe: "#f3b095" }
+];
+var BIOMAS_WILDDRAW = CATALOGO_WILDDRAW.map((b) => ({ ...b, jogavel: b.id }));
+var BIOMAS_JOGAVEIS = CATALOGO_WILDDRAW.map((b) => b.id);
+var BIOMAS_WILDDRAW_LEGADOS = ["jardim", "geada", "eclipse"];
+
 // src/react-app/components/games/jogos/limiar/campanhaWilddraw.ts
-var biomas = ["jardim", "geada", "eclipse"];
-function proximoBiomaWilddraw(raiz, capitulo, anterior) {
-  const opcoes = biomas.filter((b) => b !== anterior);
+function proximoBiomaWilddraw(raiz, capitulo, anterior, legado = false) {
+  const opcoes = (legado ? BIOMAS_WILDDRAW_LEGADOS : BIOMAS_JOGAVEIS).filter((b) => b !== anterior);
   const r = acasoWilddraw(sementeDoAndarWilddraw(raiz, capitulo) ^ 520268668);
   return opcoes[Math.floor(r() * opcoes.length)];
 }
@@ -709,7 +799,7 @@ function iniciarAndar(e, primeiro = false) {
   e.golpesNoAndar = 0;
   e.andar++;
   if (!primeiro && e.modo === "expedicao" && e.sementeTerreno !== void 0)
-    e.bioma = proximoBiomaWilddraw(e.sementeTerreno, e.andar, e.bioma);
+    e.bioma = proximoBiomaWilddraw(e.sementeTerreno, e.andar, e.bioma, !e.campoWilddraw);
   e.pulsos = [];
   e.itens = [];
   e.monstros = [];
