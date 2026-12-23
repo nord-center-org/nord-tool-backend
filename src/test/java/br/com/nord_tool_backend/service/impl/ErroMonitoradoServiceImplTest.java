@@ -32,7 +32,8 @@ class ErroMonitoradoServiceImplTest {
     private static final String EMAIL_CANARIO = "canario.ficticio@exemplo.invalid";
     private static final String TOKEN_CANARIO = "Bearer tokencanario123";
     private static final String CORPO_CANARIO = "{\"senha\":\"senhacanaria\"}";
-    private static final String ID_CANARIO = "98765";
+    // Longo o bastante para não coincidir por acaso com o id, o horário ou os números do próprio evento.
+    private static final String ID_CANARIO = "987654321987";
 
     private final ColetorErrosProvider coletor = mock(ColetorErrosProvider.class);
     private final ErroMonitoradoServiceImpl service = new ErroMonitoradoServiceImpl(coletor, "abc123");
