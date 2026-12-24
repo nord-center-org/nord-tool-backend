@@ -9,4 +9,6 @@ public class LugiaModeloDto {
     private String provedor;
     private String id;
     private String nome;
+    /** Nome do provedor para o seletor e as mensagens: o frontend usa quando não conhece o id (SPEC-10 E02). */
+    private String nomeProvedor;
 }
