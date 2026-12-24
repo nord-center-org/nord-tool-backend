@@ -20,7 +20,7 @@ public class LugiaProvedorCompativel extends LugiaChatCompletionsProvider {
     private final String sede;
 
     @SuppressWarnings("java:S107")
-    LugiaProvedorCompativel(String id, String nome, String baseUrl, String chave, List<String> modelos, boolean leAnexos,
+    public LugiaProvedorCompativel(String id, String nome, String baseUrl, String chave, List<String> modelos, boolean leAnexos,
                             boolean gratuito, String sede, ObjectMapper json) {
         super(json);
         this.id = id;
