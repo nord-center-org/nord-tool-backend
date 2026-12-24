@@ -56,6 +56,15 @@ public class LugiaOpenRouterProvider extends LugiaChatCompletionsProvider {
         return props.getModelosOpenrouter().stream().filter(m -> !chines(m) || endpoints.containsKey(m)).collect(Collectors.toList());
     }
 
+    /**
+     * SPEC-10 E03: modelo de empresa chinesa (mesmo com lista fechada) e os roteadores do próprio OpenRouter
+     * ({@code openrouter/free}, que escolhe sozinho entre os gratuitos e pode cair num deles) não recebem dado pessoal.
+     */
+    @Override
+    public boolean aceitaDadosPessoais(String modelo) {
+        return modelo != null && !chines(modelo) && !modelo.toLowerCase(Locale.ROOT).startsWith("openrouter/");
+    }
+
     static boolean chines(String modelo) {
         return MODELO_CHINES.matcher(modelo.toLowerCase(Locale.ROOT)).find();
     }

@@ -73,8 +73,10 @@ public class LugiaProvedoresCompativeis {
             List<String> modelos = new ArrayList<>();
             item.path("modelos").forEach(m -> { if (!m.asString("").isBlank()) modelos.add(m.asString().trim()); });
             if (modelos.isEmpty()) throw invalido(onde, "modelos", "informe ao menos um modelo");
+            String dados = item.has("dadosPessoais") ? texto(item, "dadosPessoais") : "nao";
+            if (!"sim".equals(dados) && !"nao".equals(dados)) throw invalido(onde, "dadosPessoais", "use \"sim\" ou \"nao\"");
             lista.add(new LugiaProvedorCompativel(id, nome, baseUrl, chaves.apply(variavel), modelos, item.path("leAnexos").asBoolean(false),
-                    item.path("gratuito").asBoolean(false), texto(item, "sede"), json));
+                    item.path("gratuito").asBoolean(false), texto(item, "sede"), "sim".equals(dados), json));
         }
         return lista;
     }

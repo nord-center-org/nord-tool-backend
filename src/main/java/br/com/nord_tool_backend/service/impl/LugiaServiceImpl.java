@@ -57,6 +57,8 @@ public class LugiaServiceImpl implements LugiaService {
     static final String MODO_AGENTE = "agente";
     static final String PROVEDOR_AGENTE = "agente";
     static final String AUTOMATICO = "automatico";
+    static final String MSG_SEM_DADOS_PESSOAIS = "Este modelo não recebe dados pessoais, e esta conversa tem ou já teve anexo ou cadernos. "
+            + "Para usar este modelo, abra uma conversa nova, sem anexos e fora dos cadernos.";
     /** Chat dos cadernos (Bloco de notas v4): o Bloco de notas da pessoa vai junto no prompt de sistema. */
     static final String CONTEXTO_CADERNOS = "cadernos";
     static final String PREFIXO_CADERNOS = "Cadernos · ";
@@ -114,11 +116,11 @@ public class LugiaServiceImpl implements LugiaService {
         UsuarioAutenticado u = autorizacao.exigir(Modulo.LUGIA, Acao.LEITURA);
         List<LugiaModeloDto> modelos = new ArrayList<>();
         if (!cadeiaAutomatico().isEmpty()) {
-            modelos.add(new LugiaModeloDto(AUTOMATICO, AUTOMATICO, "Automático · troca sozinho entre as IAs gratuitas", "Automático"));
+            modelos.add(new LugiaModeloDto(AUTOMATICO, AUTOMATICO, "Automático · troca sozinho entre as IAs gratuitas", "Automático", true));
         }
         for (LugiaIaProvider p : provedores) {
             if (!p.disponivel()) continue;
-            for (String m : p.modelos()) modelos.add(new LugiaModeloDto(p.id(), m, p.nome() + " · " + m, p.nome()));
+            for (String m : p.modelos()) modelos.add(new LugiaModeloDto(p.id(), m, p.nome() + " · " + m, p.nome(), p.aceitaDadosPessoais(m)));
         }
         Acao nivel = u.acao(Modulo.LUGIA);
         return new LugiaModelosDto(modelos, nivel.name(), nivel.atende(Acao.ADMIN) && agente.disponivel());
@@ -215,6 +217,12 @@ public class LugiaServiceImpl implements LugiaService {
         }
 
         boolean automatico = !modoAgente && AUTOMATICO.equals(form.getModelo());
+        boolean cadernos = !modoAgente && CONTEXTO_CADERNOS.equals(form.getContexto());
+        List<LugiaMensagemDto> historico = new ArrayList<>();
+        if (existente != null) historico.addAll(repository.mensagens(existente.getId()));
+        // SPEC-10 E03: anexo agora ou antes, chat dos cadernos, ou conversa já marcada. Vale até o fim da conversa.
+        boolean sensivel = !modoAgente && (cadernos || form.getAnexos() != null && !form.getAnexos().isEmpty() || temAnexo(historico)
+                || existente != null && Boolean.TRUE.equals(existente.getDadoSensivel()));
         List<Opcao> opcoes = Collections.emptyList();
         if (modoAgente) {
             if (!agente.disponivel()) {
@@ -224,22 +232,30 @@ public class LugiaServiceImpl implements LugiaService {
             opcoes = automatico ? cadeiaAutomatico()
                     : provedorDo(form.getModelo()).map(p -> Collections.singletonList(new Opcao(p, form.getModelo()))).orElse(Collections.emptyList());
             if (opcoes.isEmpty()) throw new EntradaInvalidaException("Modelo indisponível.");
+            if (sensivel) {
+                if (!automatico && !opcoes.get(0).aceitaDadosPessoais()) throw new EntradaInvalidaException(MSG_SEM_DADOS_PESSOAIS);
+                opcoes = opcoes.stream().filter(Opcao::aceitaDadosPessoais).collect(Collectors.toList());
+                if (opcoes.isEmpty()) {
+                    throw new EntradaInvalidaException("Nenhuma IA gratuita que recebe dados pessoais está disponível agora; escolha outro modelo.");
+                }
+            }
         }
 
         List<LugiaParteDto> partes = partes(form);
         String texto = form.getTexto() == null ? "" : form.getTexto();
-        boolean cadernos = !modoAgente && CONTEXTO_CADERNOS.equals(form.getContexto());
         String promptSistema = cadernos ? sistema() + "\n\n" + blocoAssistente.contexto(texto, form.getTipoAberto(), form.getIdAberto()) : sistema();
 
         LugiaConversaDto conversa;
-        List<LugiaMensagemDto> historico = new ArrayList<>();
         if (existente != null) {
             conversa = existente;
-            historico.addAll(repository.mensagens(conversa.getId()));
         } else {
             conversa = new LugiaConversaDto();
             conversa.setTitulo((cadernos ? PREFIXO_CADERNOS : "") + tituloInicial(texto, partes));
             conversa.setId(repository.criarConversa(u.getId(), conversa.getTitulo()));
+        }
+        if (sensivel && !Boolean.TRUE.equals(conversa.getDadoSensivel())) {
+            repository.marcarDadoSensivel(conversa.getId());
+            conversa.setDadoSensivel(true);
         }
         LugiaMensagemDto daVez = new LugiaMensagemDto(LugiaMensagemDto.USUARIO, null, partes, null);
         repository.adicionarMensagem(conversa.getId(), daVez, null, null, null);
@@ -511,6 +527,8 @@ public class LugiaServiceImpl implements LugiaService {
         }
 
         String chave() { return provedor.id() + ":" + modelo; }
+
+        boolean aceitaDadosPessoais() { return provedor.aceitaDadosPessoais(modelo); }
 
         @Override public boolean equals(Object o) { return o instanceof Opcao o1 && o1.chave().equals(chave()); }
         @Override public int hashCode() { return chave().hashCode(); }

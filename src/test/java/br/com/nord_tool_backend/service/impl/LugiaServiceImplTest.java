@@ -108,6 +108,7 @@ class LugiaServiceImplTest {
         when(p.nome()).thenReturn(nome);
         when(p.disponivel()).thenReturn(disponivel);
         when(p.modelos()).thenReturn(Collections.singletonList(modelo));
+        when(p.aceitaDadosPessoais(any())).thenReturn(true);
         return p;
     }
 
@@ -124,6 +125,7 @@ class LugiaServiceImplTest {
         when(p.gratuito()).thenReturn(true);
         when(p.leAnexos()).thenReturn(leAnexos);
         when(p.modelos()).thenReturn(Arrays.asList(modelos));
+        when(p.aceitaDadosPessoais(any())).thenReturn(true);
         return p;
     }
 
@@ -1109,4 +1111,156 @@ class LugiaServiceImplTest {
         assertThrows(IllegalStateException.class, () -> new LugiaOpenRouterProvider(propriedadesOpenRouter("openrouter/free"), JSON, "{"));
     }
 
+
+    // ---------- SPEC-10 E03: regra de dados por provedor ----------
+
+    private static LugiaIaProvider semDadosPessoais(String id, String modelo) {
+        LugiaIaProvider p = gratuito(id, id, false, modelo);
+        when(p.aceitaDadosPessoais(any())).thenReturn(false);
+        return p;
+    }
+
+    private LugiaConversaDto conversaExistente(Boolean dadoSensivel, LugiaMensagemDto... mensagens) {
+        LugiaConversaDto conversa = new LugiaConversaDto();
+        conversa.setId(5L);
+        conversa.setTitulo("Anterior");
+        conversa.setDadoSensivel(dadoSensivel);
+        when(repository.buscarConversa(7L, 5L)).thenReturn(Optional.of(conversa));
+        when(repository.mensagens(5L)).thenReturn(new ArrayList<>(Arrays.asList(mensagens)));
+        return conversa;
+    }
+
+    private static LugiaMensagemDto comAnexo() {
+        LugiaParteDto imagem = new LugiaParteDto();
+        imagem.setTipo("imagem");
+        imagem.setNome("print.png");
+        return new LugiaMensagemDto("usuario", null, Arrays.asList(imagem, LugiaParteDto.texto("Veja")), null);
+    }
+
+    @Test
+    void conversaNovaSemAnexoEForaDosCadernosUsaProvedorSemDadosPessoais() {
+        LugiaIaProvider aberto = semDadosPessoais("exemplo", "modelo-a");
+        responde(aberto, "Oi");
+        LugiaChatForm form = chat("Bom dia");
+        form.setModelo("modelo-a");
+
+        comGratuitos("", aberto).conversar(form, saida);
+
+        verify(aberto).conversar(eq("modelo-a"), anyString(), anyList(), any());
+        verify(repository, never()).marcarDadoSensivel(anyLong());
+    }
+
+    @Test
+    void anexoNaMensagemAtualRecusaProvedorSemDadosPessoaisEMarcaNada() {
+        LugiaIaProvider aberto = semDadosPessoais("exemplo", "modelo-a");
+        LugiaChatForm form = chat("O que é isto?");
+        form.setModelo("modelo-a");
+        form.getAnexos().add(anexo("image/png", "AAAA"));
+
+        EntradaInvalidaException e = assertThrows(EntradaInvalidaException.class, () -> comGratuitos("", aberto).conversar(form, saida));
+        assertTrue(e.getMessage().contains("conversa nova"));
+        verify(aberto, never()).conversar(anyString(), anyString(), anyList(), any());
+        verify(repository, never()).criarConversa(anyLong(), anyString());
+        assertTrue(saida.eventos.isEmpty());
+    }
+
+    @Test
+    void anexoEmMensagemAnteriorTiraOProvedorDaCadeiaEMarcaAConversa() {
+        LugiaIaProvider aberto = semDadosPessoais("exemplo", "modelo-a");
+        LugiaIaProvider groq = gratuito("groq", "Groq", false, "gpt-oss-120b");
+        responde(groq, "Certo");
+        conversaExistente(null, comAnexo(), new LugiaMensagemDto("assistente", "gemini", Collections.singletonList(LugiaParteDto.texto("Ok")), null));
+        LugiaChatForm form = automatico("E agora?");
+        form.setIdConversa(5L);
+        LugiaServiceImpl comAberto = comGratuitos("", aberto, groq);
+
+        assertEquals("exemplo", comAberto.cadeiaAutomatico().get(0).provedor.id(), "fora de conversa sensível ele vem primeiro");
+        comAberto.conversar(form, saida);
+
+        verify(aberto, never()).conversar(anyString(), anyString(), anyList(), any());
+        verify(groq).conversar(eq("gpt-oss-120b"), anyString(), anyList(), any());
+        verify(repository).marcarDadoSensivel(5L);
+    }
+
+    @Test
+    void conversaJaMarcadaRecusaATrocaMesmoSemAnexoNaTela() {
+        LugiaIaProvider aberto = semDadosPessoais("exemplo", "modelo-a");
+        conversaExistente(true, new LugiaMensagemDto("usuario", null, Collections.singletonList(LugiaParteDto.texto("Oi")), null));
+        LugiaChatForm form = chat("Troca de modelo");
+        form.setIdConversa(5L);
+        form.setModelo("modelo-a");
+
+        assertThrows(EntradaInvalidaException.class, () -> comGratuitos("", aberto).conversar(form, saida));
+        verify(repository, never()).adicionarMensagem(anyLong(), any(), any(), any(), any());
+        verify(repository, never()).marcarDadoSensivel(anyLong());
+    }
+
+    @Test
+    void chatDosCadernosContaComoSensivelEMarcaAConversaNova() {
+        LugiaIaProvider aberto = semDadosPessoais("exemplo", "modelo-a");
+        LugiaIaProvider groq = gratuito("groq", "Groq", false, "gpt-oss-120b");
+        responde(groq, "Achei");
+        when(blocoAssistente.contexto(anyString(), any(), any())).thenReturn("[cadernos]");
+        LugiaChatForm form = automatico("O que anotei?");
+        form.setContexto("cadernos");
+
+        comGratuitos("", aberto, groq).conversar(form, saida);
+
+        verify(aberto, never()).conversar(anyString(), anyString(), anyList(), any());
+        verify(repository).marcarDadoSensivel(30L);
+        LugiaChatForm explicito = chat("E isto?");
+        explicito.setContexto("cadernos");
+        explicito.setModelo("modelo-a");
+        assertThrows(EntradaInvalidaException.class, () -> comGratuitos("", aberto, groq).conversar(explicito, new SaidaGravada()));
+    }
+
+    @Test
+    void semNenhumaIaQueRecebaDadosPessoaisOAutomaticoRecusa() {
+        LugiaIaProvider aberto = semDadosPessoais("exemplo", "modelo-a");
+        LugiaChatForm form = automatico("Veja o print");
+        form.getAnexos().add(anexo("image/png", "AAAA"));
+
+        assertThrows(EntradaInvalidaException.class, () -> comGratuitos("", aberto).conversar(form, saida));
+        verify(repository, never()).criarConversa(anyLong(), anyString());
+    }
+
+    @Test
+    void modoAgenteNaoPassaPelaRegraDeDados() {
+        logado(Acao.ADMIN);
+        when(agente.disponivel()).thenReturn(true);
+        when(agente.criarSessao(anyString())).thenReturn("sessao-1");
+        when(agente.executar(anyString(), anyList(), any())).thenReturn(new LugiaResposta("feito", null, "end_turn", null, null));
+        LugiaChatForm form = chat("Rode os testes");
+        form.setModo("agente");
+        form.getAnexos().add(anexo("image/png", "AAAA"));
+
+        comGratuitos("", semDadosPessoais("exemplo", "modelo-a")).conversar(form, saida);
+
+        verify(agente).executar(eq("sessao-1"), anyList(), any());
+        verify(repository, never()).marcarDadoSensivel(anyLong());
+    }
+
+    @Test
+    void modelosDizemQuemRecebeDadosPessoais() {
+        LugiaOpenRouterProvider openRouter = new LugiaOpenRouterProvider(
+                propriedadesOpenRouter("qwen/qwen3-coder:free,meta-llama/llama-3.3-70b-instruct:free,openrouter/free"), new ObjectMapper(),
+                "{\"qwen/qwen3-coder:free\":[\"provedor-a/us\"]}");
+        LugiaProvedoresCompativeis registro = new LugiaProvedoresCompativeis("[{\"id\":\"exemplo\",\"nome\":\"Exemplo IA\","
+                + "\"baseUrl\":\"https://api.exemplo.test/v1\",\"chave\":\"LUGIA_CHAVE_EXEMPLO\",\"modelos\":[\"modelo-a\"]},"
+                + "{\"id\":\"outro\",\"nome\":\"Outro\",\"baseUrl\":\"https://api.outro.test/v1\",\"chave\":\"LUGIA_CHAVE_OUTRO\","
+                + "\"modelos\":[\"modelo-b\"],\"dadosPessoais\":\"sim\"}]", v -> "sk-teste", new ObjectMapper());
+        LugiaServiceImpl comTodos = new LugiaServiceImpl(repository, autorizacao, Arrays.asList(claude, openRouter), registro, agente,
+                propriedades(""), blocoAssistente, relogio, tempoReal);
+        Map<String, Boolean> recebe = new java.util.HashMap<>();
+        comTodos.modelos().getModelos().forEach(m -> recebe.put(m.getId(), m.isDadosPessoais()));
+
+        assertEquals(Boolean.TRUE, recebe.get("claude-opus-5-5"));
+        assertEquals(Boolean.FALSE, recebe.get("qwen/qwen3-coder:free"), "modelo chinês, mesmo com lista fechada");
+        assertEquals(Boolean.TRUE, recebe.get("meta-llama/llama-3.3-70b-instruct:free"));
+        assertEquals(Boolean.FALSE, recebe.get("openrouter/free"), "o roteador pode cair num modelo chinês");
+        assertEquals(Boolean.FALSE, recebe.get("modelo-a"), "da configuração, sem a marca, não recebe");
+        assertEquals(Boolean.TRUE, recebe.get("modelo-b"));
+        assertThrows(IllegalStateException.class, () -> new LugiaProvedoresCompativeis(UM.replace("\"sede\"", "\"dadosPessoais\":\"talvez\",\"sede\""),
+                v -> "", new ObjectMapper()));
+    }
 }

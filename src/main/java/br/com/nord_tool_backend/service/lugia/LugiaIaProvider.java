@@ -25,6 +25,13 @@ public interface LugiaIaProvider {
     default boolean leAnexos() { return false; }
 
     /**
+     * SPEC-10 E03: o modelo pode receber dado pessoal (anexo, chat dos cadernos). Quem responde {@code false} some da
+     * escolha e da cadeia do Automático numa conversa que tem ou já teve dado sensível. Os provedores fixos, já na lista
+     * de suboperadores, recebem.
+     */
+    default boolean aceitaDadosPessoais(String modelo) { return true; }
+
+    /**
      * Gera a resposta para o histórico (a última mensagem é a do usuário), transmitindo o texto em pedaços.
      * Lança {@link LugiaFalhaException} com mensagem para a pessoa.
      */

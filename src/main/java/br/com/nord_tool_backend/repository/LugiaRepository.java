@@ -42,6 +42,9 @@ public interface LugiaRepository {
 
     void definirSessaoAgente(Long idConversa, String sessao);
 
+    /** SPEC-10 E03: a conversa teve dado sensível e fica marcada até o fim. */
+    void marcarDadoSensivel(Long idConversa);
+
     List<LugiaMensagemDto> mensagens(Long idConversa);
 
     void adicionarMensagem(Long idConversa, LugiaMensagemDto mensagem, String modelo, Integer tokensEntrada, Integer tokensSaida);

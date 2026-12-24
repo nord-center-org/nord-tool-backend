@@ -25,4 +25,6 @@ public class LugiaConversaDto {
 
     /** v7: conversa com um assistente humano (ex.: rodolfo); null é conversa com IA ou com uma pessoa qualquer. */
     private String assistente;
+    /** SPEC-10 E03: a conversa já teve dado sensível (anexo ou chat dos cadernos) e fica assim até o fim. */
+    private Boolean dadoSensivel;
 }
