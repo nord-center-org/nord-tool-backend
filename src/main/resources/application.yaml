@@ -191,6 +191,9 @@ nord-tool:
     modelos-openrouter: ${LUGIA_MODELOS_OPENROUTER:openrouter/free}
     # SPEC-20 E07: deny = só provedores que não guardam nem treinam com o pedido; allow volta ao comportamento antigo.
     openrouter-coleta-dados: ${LUGIA_OPENROUTER_COLETA_DADOS:deny}
+    # SPEC-10 E02: lista fechada por modelo, em JSON ({"modelo": ["endpoint", ...]}). Modelo de empresa chinesa (DeepSeek,
+    # Qwen, Kimi, GLM...) sem lista não aparece e é recusado; com lista, vai com provider.only e sem fallback.
+    openrouter-endpoints: ${LUGIA_OPENROUTER_ENDPOINTS:}
     mistral-api-key: ${MISTRAL_API_KEY:}
     modelos-mistral: ${LUGIA_MODELOS_MISTRAL:mistral-small-latest}
     nvidia-api-key: ${NVIDIA_API_KEY:}
@@ -198,6 +201,9 @@ nord-tool:
     # Modo Automático: ordem dos modelos (ids separados por vírgula). Vazio = todos os gratuitos com chave,
     # na ordem Gemini, Groq, OpenRouter, Mistral, NVIDIA. Quem bate no limite fica de fora até a cota voltar.
     cadeia-automatico: ${LUGIA_CADEIA_AUTOMATICO:}
+    # SPEC-10 E02: provedores compatíveis com a OpenAI só por configuração, numa lista JSON. Cada item: id, nome, baseUrl
+    # (HTTPS), chave (nome de uma variável LUGIA_CHAVE_*), modelos, leAnexos, gratuito e sede. Vazio = nenhum.
+    provedores-compativeis: ${LUGIA_PROVEDORES_COMPATIVEIS:}
     anexo-max-mb: ${LUGIA_ANEXO_MAX_MB:10}
     # Secretária local: Ollama na máquina do dono, por túnel (Cloudflare Tunnel + Access). Liga com URL e modelo; fora de
     # localhost exige HTTPS e o service token do Access (ou OLLAMA_TOKEN). Fila, tempos e limites protegem o hardware.

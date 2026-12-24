@@ -29,6 +29,7 @@ import br.com.nord_tool_backend.service.lugia.LugiaSaida;
 import br.com.nord_tool_backend.service.lugia.LugiaGroqProvider;
 import br.com.nord_tool_backend.service.lugia.LugiaOpenAiProvider;
 import br.com.nord_tool_backend.service.lugia.LugiaOpenRouterProvider;
+import br.com.nord_tool_backend.service.lugia.LugiaProvedoresCompativeis;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
@@ -946,5 +947,41 @@ class LugiaServiceImplTest {
         assertFalse(corpo.has("provider"));
         assertFalse(corpo.has("store"));
         assertTrue(corpo.path("stream_options").path("include_usage").asBoolean());
+    }
+
+    // ---------- SPEC-10 E02: provedor compatível só por configuração e lista fechada do OpenRouter ----------
+
+    private static LugiaProperties propriedadesOpenRouter(String modelos) {
+        return new LugiaProperties("", "", "", "", "", "", 1, "", "", "", "", "", "", "", "",
+                "sk-or", modelos, "", "", "", "", "", "");
+    }
+
+    @Test
+    void provedorDaListaApareceNosModelosComONomeDele() {
+        LugiaProvedoresCompativeis registro = new LugiaProvedoresCompativeis("[{\"id\":\"exemplo\",\"nome\":\"Exemplo IA\","
+                + "\"baseUrl\":\"https://api.exemplo.test/v1\",\"chave\":\"LUGIA_CHAVE_EXEMPLO\",\"modelos\":[\"modelo-a\"],\"gratuito\":true}]",
+                v -> "sk-teste", new ObjectMapper());
+        LugiaServiceImpl comLista = new LugiaServiceImpl(repository, autorizacao, Arrays.asList(claude, gemini), registro, agente,
+                propriedades(""), blocoAssistente, relogio, tempoReal);
+        LugiaModelosDto dto = comLista.modelos();
+        assertTrue(dto.getModelos().stream().anyMatch(m -> "exemplo".equals(m.getProvedor()) && "modelo-a".equals(m.getId())
+                && "Exemplo IA".equals(m.getNomeProvedor())));
+        assertEquals("automatico", dto.getModelos().get(0).getId(), "gratuito da lista entra no Automático");
+        assertEquals("exemplo", comLista.cadeiaAutomatico().get(0).chave().split(":")[0]);
+    }
+
+    @Test
+    void modeloChinesSemListaNaoApareceEPedidoPorIdERecusadoSemChamar() {
+        LugiaOpenRouterProvider openRouter = new LugiaOpenRouterProvider(propriedadesOpenRouter("deepseek/deepseek-chat-v3:free,openrouter/free"),
+                new ObjectMapper(), "");
+        LugiaServiceImpl comOpenRouter = new LugiaServiceImpl(repository, autorizacao, Arrays.asList(claude, openRouter), agente,
+                propriedades(""), blocoAssistente, relogio, tempoReal);
+        assertFalse(comOpenRouter.modelos().getModelos().stream().anyMatch(m -> m.getId().startsWith("deepseek/")));
+        assertTrue(comOpenRouter.cadeiaAutomatico().stream().noneMatch(o -> o.chave().contains("deepseek")));
+        LugiaChatForm pedido = chat("Oi");
+        pedido.setModelo("deepseek/deepseek-chat-v3:free");
+        assertThrows(EntradaInvalidaException.class, () -> comOpenRouter.conversar(pedido, saida));
+        verify(repository, never()).criarConversa(anyLong(), anyString());
+        assertTrue(saida.eventos.isEmpty(), "nada foi aberto nem enviado");
     }
 }

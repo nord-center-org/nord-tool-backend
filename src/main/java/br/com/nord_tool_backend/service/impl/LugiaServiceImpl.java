@@ -26,9 +26,11 @@ import br.com.nord_tool_backend.service.lugia.LugiaAgenteClient;
 import br.com.nord_tool_backend.service.lugia.LugiaFalhaException;
 import br.com.nord_tool_backend.service.lugia.LugiaIaProvider;
 import br.com.nord_tool_backend.service.lugia.LugiaProperties;
+import br.com.nord_tool_backend.service.lugia.LugiaProvedoresCompativeis;
 import br.com.nord_tool_backend.service.lugia.LugiaResposta;
 import br.com.nord_tool_backend.service.lugia.LugiaSaida;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -80,6 +82,14 @@ public class LugiaServiceImpl implements LugiaService {
     /** Modelo (provedor:modelo) → até quando fica no fim da fila do modo Automático. Só em memória: some no restart. */
     private final Map<String, Instant> pausados = new ConcurrentHashMap<>();
 
+    /** Os provedores com classe própria e, depois deles, os de LUGIA_PROVEDORES_COMPATIVEIS (SPEC-10 E02). */
+    @Autowired
+    public LugiaServiceImpl(LugiaRepository repository, AutorizacaoService autorizacao, List<LugiaIaProvider> provedores,
+                            LugiaProvedoresCompativeis compativeis, LugiaAgenteClient agente, LugiaProperties props,
+                            BlocoAssistenteService blocoAssistente, Clock clock, LugiaTempoRealService tempoReal) {
+        this(repository, autorizacao, juntar(provedores, compativeis.provedores()), agente, props, blocoAssistente, clock, tempoReal);
+    }
+
     public LugiaServiceImpl(LugiaRepository repository, AutorizacaoService autorizacao, List<LugiaIaProvider> provedores,
                             LugiaAgenteClient agente, LugiaProperties props, BlocoAssistenteService blocoAssistente, Clock clock,
                             LugiaTempoRealService tempoReal) {
@@ -93,16 +103,22 @@ public class LugiaServiceImpl implements LugiaService {
         this.tempoReal = tempoReal;
     }
 
+    static List<LugiaIaProvider> juntar(List<LugiaIaProvider> fixos, List<? extends LugiaIaProvider> compativeis) {
+        List<LugiaIaProvider> todos = new ArrayList<>(fixos);
+        todos.addAll(compativeis);
+        return Collections.unmodifiableList(todos);
+    }
+
     @Override
     public LugiaModelosDto modelos() {
         UsuarioAutenticado u = autorizacao.exigir(Modulo.LUGIA, Acao.LEITURA);
         List<LugiaModeloDto> modelos = new ArrayList<>();
         if (!cadeiaAutomatico().isEmpty()) {
-            modelos.add(new LugiaModeloDto(AUTOMATICO, AUTOMATICO, "Automático · troca sozinho entre as IAs gratuitas"));
+            modelos.add(new LugiaModeloDto(AUTOMATICO, AUTOMATICO, "Automático · troca sozinho entre as IAs gratuitas", "Automático"));
         }
         for (LugiaIaProvider p : provedores) {
             if (!p.disponivel()) continue;
-            for (String m : p.modelos()) modelos.add(new LugiaModeloDto(p.id(), m, p.nome() + " · " + m));
+            for (String m : p.modelos()) modelos.add(new LugiaModeloDto(p.id(), m, p.nome() + " · " + m, p.nome()));
         }
         Acao nivel = u.acao(Modulo.LUGIA);
         return new LugiaModelosDto(modelos, nivel.name(), nivel.atende(Acao.ADMIN) && agente.disponivel());
