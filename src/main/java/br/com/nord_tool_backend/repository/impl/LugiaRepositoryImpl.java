@@ -39,6 +39,7 @@ public class LugiaRepositoryImpl implements LugiaRepository {
     private final String qTitulo;
     private final String qSessao;
     private final String qTocar;
+    private final String qDadoSensivel;
     private final String qExcluir;
     private final String qMensagens;
     private final String qMensagem;
@@ -60,6 +61,7 @@ public class LugiaRepositoryImpl implements LugiaRepository {
         this.qTitulo = queries.get("SPU.LUGIA.CONVERSA.TITULO");
         this.qSessao = queries.get("SPU.LUGIA.CONVERSA.SESSAO");
         this.qTocar = queries.get("SPU.LUGIA.CONVERSA.TOCAR");
+        this.qDadoSensivel = queries.get("SPU.LUGIA.CONVERSA.DADO_SENSIVEL");
         this.qExcluir = queries.get("SPD.LUGIA.CONVERSA");
         this.qMensagens = queries.get("SPS.LUGIA.MENSAGENS");
         this.qMensagem = queries.get("SPI.LUGIA.MENSAGEM");
@@ -149,6 +151,13 @@ public class LugiaRepositoryImpl implements LugiaRepository {
     public void definirSessaoAgente(Long idConversa, String sessao) {
         executor.executar("Erro ao gravar sessão do agente", () -> {
             jdbc.update(qSessao, new MapSqlParameterSource("id", idConversa).addValue("sessao", sessao));
+        });
+    }
+
+    @Override
+    public void marcarDadoSensivel(Long idConversa) {
+        executor.executar("Erro ao marcar a conversa da Lugia com dado sensível", () -> {
+            jdbc.update(qDadoSensivel, new MapSqlParameterSource("id", idConversa));
         });
     }
 
