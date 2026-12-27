@@ -19,6 +19,7 @@ import br.com.nord_tool_backend.service.FinanceiroImportacaoService;
 import br.com.nord_tool_backend.service.financeiro.importacao.LeitorExtrato;
 import br.com.nord_tool_backend.service.financeiro.importacao.MovimentoExtrato;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,12 +53,13 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
     private final FinanceiroImportacaoRepository importacoes;
     private final FinanceiroRepository financeiro;
     private final FinanceiroProjecaoRepository projecao;
-    private final List<LeitorExtrato> leitores;
+    /** Os leitores de formato (E03); ObjectProvider para o contexto subir mesmo sem nenhum. Em ordem de @Order. */
+    private final ObjectProvider<LeitorExtrato> leitores;
     private final EscopoDono escopo;
     private final AutorizacaoService autorizacao;
 
     public FinanceiroImportacaoServiceImpl(FinanceiroImportacaoRepository importacoes, FinanceiroRepository financeiro,
-            FinanceiroProjecaoRepository projecao, List<LeitorExtrato> leitores, EscopoDono escopo, AutorizacaoService autorizacao) {
+            FinanceiroProjecaoRepository projecao, ObjectProvider<LeitorExtrato> leitores, EscopoDono escopo, AutorizacaoService autorizacao) {
         this.importacoes = importacoes;
         this.financeiro = financeiro;
         this.projecao = projecao;
@@ -72,7 +74,7 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
         autorizacao.exigir(Modulo.FINANCEIRO, Acao.ESCRITA);
         if (conteudo == null || conteudo.length == 0) throw invalido("Anexe o arquivo do extrato");
         if (conteudo.length > TAMANHO_MAXIMO) throw invalido("O extrato deve ter até 5 MB");
-        LeitorExtrato leitor = leitores.stream().filter(l -> l.reconhece(nomeArquivo, conteudo)).findFirst()
+        LeitorExtrato leitor = leitores.orderedStream().filter(l -> l.reconhece(nomeArquivo, conteudo)).findFirst()
                 .orElseThrow(() -> invalido("Formato de extrato não reconhecido. Baixe o extrato do banco em OFX, CSV ou XLSX."));
         List<MovimentoExtrato> movimentos = leitor.ler(conteudo);
         if (movimentos.isEmpty()) throw invalido("Nenhuma movimentação encontrada no extrato");

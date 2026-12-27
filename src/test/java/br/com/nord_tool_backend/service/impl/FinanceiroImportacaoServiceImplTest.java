@@ -17,6 +17,7 @@ import br.com.nord_tool_backend.service.financeiro.importacao.MovimentoExtrato;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.ObjectProvider;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -25,6 +26,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -61,7 +63,10 @@ class FinanceiroImportacaoServiceImplTest {
         financeiro = mock(FinanceiroRepository.class);
         projecao = mock(FinanceiroProjecaoRepository.class);
         escopo = mock(EscopoDono.class);
-        service = new FinanceiroImportacaoServiceImpl(importacoes, financeiro, projecao, List.of(leitor), escopo, mock(AutorizacaoService.class));
+        @SuppressWarnings("unchecked")
+        ObjectProvider<LeitorExtrato> provedor = mock(ObjectProvider.class);
+        when(provedor.orderedStream()).thenAnswer(i -> Stream.of(leitor));
+        service = new FinanceiroImportacaoServiceImpl(importacoes, financeiro, projecao, provedor, escopo, mock(AutorizacaoService.class));
         FinanceiroPessoa eu = new FinanceiroPessoa();
         eu.setId(3L);
         eu.setInAtivo(true);
