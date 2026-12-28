@@ -1,0 +1,160 @@
+package br.com.nord_tool_backend.service.impl;
+
+import br.com.nord_tool_backend.domain.FinanceiroCategoria;
+import br.com.nord_tool_backend.domain.FinanceiroImportacao;
+import br.com.nord_tool_backend.domain.FinanceiroLancamento;
+import br.com.nord_tool_backend.domain.FinanceiroMes;
+import br.com.nord_tool_backend.domain.FinanceiroPessoa;
+import br.com.nord_tool_backend.dto.FinanceiroImportacaoDto;
+import br.com.nord_tool_backend.exception.EntradaInvalidaException;
+import br.com.nord_tool_backend.repository.FinanceiroImportacaoRepository;
+import br.com.nord_tool_backend.repository.FinanceiroProjecaoRepository;
+import br.com.nord_tool_backend.repository.FinanceiroRepository;
+import br.com.nord_tool_backend.security.EscopoDono;
+import br.com.nord_tool_backend.service.AutorizacaoService;
+import br.com.nord_tool_backend.service.financeiro.importacao.LeitorExtrato;
+import br.com.nord_tool_backend.service.financeiro.importacao.MovimentoExtrato;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.ObjectProvider;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/** Dados fictícios: nenhum extrato real. */
+class FinanceiroImportacaoServiceImplTest {
+
+    private FinanceiroImportacaoRepository importacoes;
+    private FinanceiroRepository financeiro;
+    private FinanceiroProjecaoRepository projecao;
+    private EscopoDono escopo;
+    private final List<MovimentoExtrato> lidos = new ArrayList<>();
+    private final Set<String> gravados = new HashSet<>();
+    private FinanceiroImportacaoServiceImpl service;
+
+    private final LeitorExtrato leitor = new LeitorExtrato() {
+        @Override public String formato() { return "TESTE"; }
+        @Override public boolean reconhece(String nome, byte[] conteudo) { return nome.endsWith(".teste"); }
+        @Override public List<MovimentoExtrato> ler(byte[] conteudo) { return lidos; }
+    };
+
+    @BeforeEach
+    void setUp() {
+        importacoes = mock(FinanceiroImportacaoRepository.class);
+        financeiro = mock(FinanceiroRepository.class);
+        projecao = mock(FinanceiroProjecaoRepository.class);
+        escopo = mock(EscopoDono.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<LeitorExtrato> provedor = mock(ObjectProvider.class);
+        when(provedor.orderedStream()).thenAnswer(i -> Stream.of(leitor));
+        service = new FinanceiroImportacaoServiceImpl(importacoes, financeiro, projecao, provedor, escopo, mock(AutorizacaoService.class));
+        FinanceiroPessoa eu = new FinanceiroPessoa();
+        eu.setId(3L);
+        eu.setInAtivo(true);
+        when(financeiro.listarPessoas()).thenReturn(List.of(eu));
+        when(financeiro.listarCategorias()).thenReturn(List.of());
+        when(financeiro.inserirCategoria(any())).thenAnswer(i -> "ENTRADA".equals(((FinanceiroCategoria) i.getArgument(0)).getCdTipo()) ? 20L : 21L);
+        when(importacoes.inserir(any())).thenReturn(9L);
+        when(importacoes.buscar(9L)).thenReturn(Optional.empty());
+        when(projecao.buscarMes(any())).thenReturn(Optional.empty());
+        when(financeiro.buscarLancamentoPorRequisicao(anyString())).thenAnswer(i -> gravados.contains((String) i.getArgument(0)) ? Optional.of(1L) : Optional.empty());
+        when(financeiro.inserirLancamento(any())).thenAnswer(i -> {
+            FinanceiroLancamento l = i.getArgument(0);
+            return gravados.add(l.getCdRequisicao()) ? Optional.of(100L + gravados.size()) : Optional.empty();
+        });
+    }
+
+    private static MovimentoExtrato mov(String data, String descricao, String valor) {
+        return new MovimentoExtrato(LocalDate.parse(data), descricao, new BigDecimal(valor));
+    }
+
+    @Test
+    void lancaCadaMovimentacaoRealizadaComOSinalVirandoTipo() {
+        lidos.addAll(List.of(mov("2026-11-03", "PIX RECEBIDO FULANO TESTE", "1500.00"), mov("2026-11-04", "MERCADO EXEMPLO", "-87.40")));
+        FinanceiroImportacaoDto r = service.importar("extrato.teste", new byte[]{1}, null, 7L);
+
+        ArgumentCaptor<FinanceiroLancamento> c = ArgumentCaptor.forClass(FinanceiroLancamento.class);
+        verify(financeiro, times(2)).inserirLancamento(c.capture());
+        FinanceiroLancamento entrada = c.getAllValues().get(0);
+        FinanceiroLancamento saida = c.getAllValues().get(1);
+        assertEquals(20L, entrada.getIdCategoria());
+        assertEquals(21L, saida.getIdCategoria());
+        assertEquals(new BigDecimal("87.40"), saida.getVlLancamento());
+        assertEquals(LocalDate.parse("2026-11-01"), saida.getDtCompetencia());
+        assertTrue(saida.getInRealizado());
+        assertEquals(9L, saida.getIdImportacao());
+        assertEquals(3L, saida.getIdPessoa());
+        assertEquals(2, r.getQtLancadas());
+        assertEquals(2, r.getQtAClassificar());
+        assertEquals(LocalDate.parse("2026-11-03"), r.getDtInicio());
+    }
+
+    @Test
+    void oMesmoExtratoDeNovoNaoDuplicaMasDoisGastosIguaisNoMesmoDiaEntram() {
+        lidos.addAll(List.of(mov("2026-11-05", "CAFE EXEMPLO", "-6.50"), mov("2026-11-05", "CAFE EXEMPLO", "-6.50")));
+        FinanceiroImportacaoDto primeira = service.importar("a.teste", new byte[]{1}, null, 7L);
+        FinanceiroImportacaoDto segunda = service.importar("a.teste", new byte[]{1}, null, 7L);
+        assertEquals(2, primeira.getQtLancadas());
+        assertEquals(0, segunda.getQtLancadas());
+        assertEquals(2, segunda.getQtRepetidas());
+    }
+
+    @Test
+    void mesFechadoFicaDeFora() {
+        FinanceiroMes mes = new FinanceiroMes();
+        mes.setInFechado(true);
+        when(projecao.buscarMes(LocalDate.parse("2026-10-01"))).thenReturn(Optional.of(mes));
+        lidos.addAll(List.of(mov("2026-10-30", "CONTA EXEMPLO", "-50"), mov("2026-11-02", "CONTA EXEMPLO", "-50")));
+        FinanceiroImportacaoDto r = service.importar("a.teste", new byte[]{1}, null, 7L);
+        assertEquals(1, r.getQtLancadas());
+        assertEquals(1, r.getQtMesFechado());
+    }
+
+    @Test
+    void formatoDesconhecidoEArquivoVazioSaoRecusados() {
+        assertThrows(EntradaInvalidaException.class, () -> service.importar("x.pdf", new byte[]{1}, null, 7L));
+        assertThrows(EntradaInvalidaException.class, () -> service.importar("x.teste", new byte[0], null, 7L));
+        verify(importacoes, never()).inserir(any());
+    }
+
+    @Test
+    void aChaveMudaComODonoEIgnoraAcentoECaixa() {
+        MovimentoExtrato m = mov("2026-11-05", "Padaria São João", "-10.00");
+        assertEquals(FinanceiroImportacaoServiceImpl.chave(1L, m), FinanceiroImportacaoServiceImpl.chave(1L, mov("2026-11-05", "PADARIA SAO JOAO", "-10")));
+        assertNotEquals(FinanceiroImportacaoServiceImpl.chave(1L, m), FinanceiroImportacaoServiceImpl.chave(2L, m));
+    }
+
+    @Test
+    void desfazerRecusaQuandoSobraLancamentoEmMesFechado() {
+        FinanceiroImportacao imp = new FinanceiroImportacao();
+        imp.setId(9L);
+        imp.setCdSituacao("CONCLUIDA");
+        when(importacoes.buscar(9L)).thenReturn(Optional.of(imp));
+        when(importacoes.contarLancamentos(9L)).thenReturn(2);
+        assertThrows(EntradaInvalidaException.class, () -> service.desfazer(9L));
+        verify(importacoes, never()).marcarDesfeita(any());
+
+        when(importacoes.contarLancamentos(9L)).thenReturn(0);
+        service.desfazer(9L);
+        verify(importacoes).marcarDesfeita(9L);
+    }
+}

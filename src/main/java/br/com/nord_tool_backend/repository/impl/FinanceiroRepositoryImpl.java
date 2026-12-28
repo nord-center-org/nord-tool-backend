@@ -17,6 +17,7 @@ import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Date;
+import java.sql.Types;
 import java.util.List;
 import java.util.Optional;
 
@@ -184,7 +185,8 @@ public class FinanceiroRepositoryImpl implements FinanceiroRepository {
                         .addValue("nrParcela", l.getNrParcela())
                         .addValue("qtParcela", l.getQtParcela())
                         .addValue("idUsuarioCriacao", l.getIdUsuarioCriacao())
-                        .addValue("idRecorrencia", l.getIdRecorrencia()), Long.class)
+                        .addValue("idRecorrencia", l.getIdRecorrencia())
+                        .addValue("idImportacao", l.getIdImportacao(), Types.BIGINT), Long.class)
                         .stream().findFirst());
     }
 

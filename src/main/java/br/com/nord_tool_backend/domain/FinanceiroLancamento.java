@@ -25,6 +25,8 @@ public class FinanceiroLancamento extends GlobalDomain {
     private Boolean inRealizado;
     /** Preenchido nos lançamentos gerados por uma recorrência. */
     private Long idRecorrencia;
+    /** Preenchido nos lançamentos criados por uma importação de extrato (SPEC-39). */
+    private Long idImportacao;
     private Integer nrParcela;
     private Integer qtParcela;
     private Long idUsuarioCriacao;
