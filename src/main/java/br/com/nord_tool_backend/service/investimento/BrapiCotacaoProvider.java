@@ -81,11 +81,41 @@ public class BrapiCotacaoProvider implements CotacaoProvider {
         return proventos;
     }
 
+    /**
+     * Fechamentos diários de 1 ano ({@code range=1y}); se o plano não devolver o histórico, usa o meio entre a máxima e
+     * a mínima de 52 semanas que vêm na própria cotação.
+     */
+    @Override
+    public Optional<BigDecimal> media52Semanas(String ticker) {
+        JsonNode resultado = consultar(ticker, "?range=1y&interval=1d");
+        if (resultado == null) return Optional.empty();
+        BigDecimal soma = BigDecimal.ZERO;
+        int n = 0;
+        for (JsonNode d : resultado.path("historicalDataPrice")) {
+            JsonNode fechamento = d.path("close");
+            if (fechamento.isNumber() && fechamento.decimalValue().signum() > 0) {
+                soma = soma.add(fechamento.decimalValue());
+                n++;
+            }
+        }
+        if (n > 0) return Optional.of(soma.divide(BigDecimal.valueOf(n), 4, java.math.RoundingMode.HALF_UP));
+        JsonNode alta = resultado.path("fiftyTwoWeekHigh");
+        JsonNode baixa = resultado.path("fiftyTwoWeekLow");
+        if (alta.isNumber() && baixa.isNumber() && alta.decimalValue().signum() > 0 && baixa.decimalValue().signum() > 0) {
+            return Optional.of(alta.decimalValue().add(baixa.decimalValue()).divide(BigDecimal.valueOf(2), 4, java.math.RoundingMode.HALF_UP));
+        }
+        return Optional.empty();
+    }
+
     private JsonNode consultar(String ticker, boolean comProventos) {
+        return consultar(ticker, comProventos ? "?dividends=true" : "");
+    }
+
+    private JsonNode consultar(String ticker, String parametros) {
         try {
             HttpHeaders headers = new HttpHeaders();
             if (!token.isEmpty()) headers.setBearerAuth(token);
-            String alvo = url + "/quote/" + ticker + (comProventos ? "?dividends=true" : "");
+            String alvo = url + "/quote/" + ticker + parametros;
             JsonNode corpo = http.exchange(alvo, HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class).getBody();
             JsonNode resultados = corpo == null ? null : corpo.path("results");
             return resultados != null && resultados.isArray() && resultados.size() > 0 ? resultados.get(0) : null;

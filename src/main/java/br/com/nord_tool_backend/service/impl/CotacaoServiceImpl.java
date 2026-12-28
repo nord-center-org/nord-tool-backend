@@ -34,6 +34,8 @@ public class CotacaoServiceImpl implements CotacaoService {
     private final Clock clock;
     private final Duration ttl;
     private final Map<String, Entrada> cache = new ConcurrentHashMap<>();
+    private static final Duration TTL_MEDIA = Duration.ofHours(6);
+    private final Map<String, Media> medias = new ConcurrentHashMap<>();
 
     public CotacaoServiceImpl(CotacaoProvider provider, Clock clock,
                               @Value("${nord-tool.cotacao.ttl-seconds:60}") long ttlSegundos) {
@@ -60,5 +62,19 @@ public class CotacaoServiceImpl implements CotacaoService {
     @Override
     public java.util.List<ProventoCotado> proventos(String ticker) {
         return provider.proventos(ticker);
+    }
+
+    @Override
+    public Optional<java.math.BigDecimal> media52Semanas(String ticker) {
+        Instant agora = clock.instant();
+        Media m = medias.get(ticker);
+        if (m == null || Duration.between(m.busca, agora).compareTo(TTL_MEDIA) >= 0) {
+            m = new Media(provider.media52Semanas(ticker), agora);
+            medias.put(ticker, m);
+        }
+        return m.media;
+    }
+
+    private record Media(Optional<java.math.BigDecimal> media, Instant busca) {
     }
 }
