@@ -14,6 +14,8 @@ import br.com.nord_tool_backend.repository.FinanceiroRepository;
 import br.com.nord_tool_backend.security.EscopoDono;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.financeiro.importacao.LeitorExtrato;
+import br.com.nord_tool_backend.service.financeiro.importacao.LeitorPdf;
+import br.com.nord_tool_backend.service.financeiro.importacao.LeituraTextoExtrato;
 import br.com.nord_tool_backend.service.financeiro.importacao.MovimentoExtrato;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -374,5 +376,77 @@ class FinanceiroImportacaoServiceImplTest {
         assertEquals(new BigDecimal("-150.00"), LeituraTabela.numero("150,00 D").orElseThrow());
         assertEquals(new BigDecimal("-1234.56"), LeituraTabela.numero("-1,234.56").orElseThrow());
         assertTrue(LeituraTabela.numero("abc").isEmpty());
+    }
+
+    // ---------- LeitorPdf e LeituraTextoExtrato (E04) ----------
+
+    private static byte[] pdf(String... linhas) throws Exception {
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = new org.apache.pdfbox.pdmodel.PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            org.apache.pdfbox.pdmodel.PDPage page = new org.apache.pdfbox.pdmodel.PDPage();
+            doc.addPage(page);
+            if (linhas.length > 0) {
+                try (org.apache.pdfbox.pdmodel.PDPageContentStream cs = new org.apache.pdfbox.pdmodel.PDPageContentStream(doc, page)) {
+                    cs.beginText();
+                    cs.setFont(new org.apache.pdfbox.pdmodel.font.PDType1Font(org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName.HELVETICA), 10);
+                    cs.newLineAtOffset(40, 740);
+                    for (String l : linhas) {
+                        cs.showText(l);
+                        cs.newLineAtOffset(0, -14);
+                    }
+                    cs.endText();
+                }
+            }
+            doc.save(out);
+            return out.toByteArray();
+        }
+    }
+
+    @Test
+    void pdfComValorESaldoNaMesmaLinha() throws Exception {
+        byte[] b = pdf("Banco Ficticio S.A.  Extrato de conta corrente",
+                "Periodo: 01/11/2026 a 30/11/2026",
+                "Data   Lancamento   Valor   Saldo",
+                "01/11  SALDO ANTERIOR  1.000,00",
+                "03/11  PIX RECEBIDO PESSOA TESTE  1.500,00  2.500,00",
+                "04/11  MERCADO EXEMPLO  -87,40  2.412,60",
+                "05/11  TARIFA PACOTE TESTE  25,00 D  2.387,60",
+                "06/11  ESTORNO LOJA FICTICIA  10,00 C  2.397,60",
+                "Total de lancamentos  1.397,60");
+        LeitorPdf l = new LeitorPdf();
+        assertTrue(l.reconhece("qualquer.pdf", b));
+        assertFalse(new LeitorCsv().reconhece("sem-extensao", b));
+        List<MovimentoExtrato> m = l.ler(b);
+        assertEquals(4, m.size());
+        assertEquals(LocalDate.of(2026, 11, 3), m.get(0).data());
+        assertEquals("PIX RECEBIDO PESSOA TESTE", m.get(0).descricao());
+        assertEquals(new BigDecimal("1500.00"), m.get(0).valor());
+        assertEquals(new BigDecimal("-87.40"), m.get(1).valor());
+        assertEquals(new BigDecimal("-25.00"), m.get(2).valor());
+        assertEquals(new BigDecimal("10.00"), m.get(3).valor());
+    }
+
+    @Test
+    void pdfSemTextoESemSinalDeSaidaSaoRecusados() throws Exception {
+        LeitorPdf l = new LeitorPdf();
+        assertThrows(ExtratoIlegivelException.class, () -> l.ler(pdf()));
+        assertThrows(ExtratoIlegivelException.class, () -> l.ler(pdf("Periodo 01/11/2026 a 30/11/2026", "03/11  COMPRA EXEMPLO  50,00")));
+        assertThrows(ExtratoIlegivelException.class, () -> l.ler("%PDF-1.7 corrompido".getBytes(StandardCharsets.US_ASCII)));
+        assertFalse(l.reconhece("extrato.pdf", "Data;Valor".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void textoDeExtratoViraOAnoQuandoODiaNaoTemAno() {
+        List<MovimentoExtrato> m = LeituraTextoExtrato.ler("""
+                Extrato de 20/12/2026 a 10/01/2027
+                28/12 LOJA TESTE -30,00
+                05/01 SALARIO EMPRESA FICTICIA R$ 4.000,00
+                07/01/2027 CONTA DE LUZ EXEMPLO -120,15
+                linha sem valor 08/01
+                """);
+        assertEquals(3, m.size());
+        assertEquals(LocalDate.of(2026, 12, 28), m.get(0).data());
+        assertEquals(LocalDate.of(2027, 1, 5), m.get(1).data());
+        assertEquals(new BigDecimal("4000.00"), m.get(1).valor());
+        assertEquals(LocalDate.of(2027, 1, 7), m.get(2).data());
     }
 }

@@ -86,7 +86,7 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
         if (conteudo == null || conteudo.length == 0) throw invalido("Anexe o arquivo do extrato");
         if (conteudo.length > TAMANHO_MAXIMO) throw invalido("O extrato deve ter até 5 MB");
         LeitorExtrato leitor = leitores.orderedStream().filter(l -> l.reconhece(nomeArquivo, conteudo)).findFirst()
-                .orElseThrow(() -> invalido("Formato de extrato não reconhecido. Baixe o extrato do banco em OFX, CSV ou XLSX."));
+                .orElseThrow(() -> invalido("Formato de extrato não reconhecido. Baixe o extrato do banco em OFX, CSV, XLSX ou PDF."));
         List<MovimentoExtrato> movimentos = leitor.ler(conteudo);
         if (movimentos.isEmpty()) throw invalido("Nenhuma movimentação encontrada no extrato");
         if (movimentos.size() > LINHAS_MAXIMAS) throw invalido("O extrato pode ter até " + LINHAS_MAXIMAS + " movimentações por vez");
