@@ -47,7 +47,7 @@ public final class AnaliseFinanceira {
         Map<Long, Map<YearMonth, BigDecimal>> saidas = new LinkedHashMap<>();
         Map<YearMonth, BigDecimal> entradasPorMes = new LinkedHashMap<>();
         for (FinanceiroLancamento l : historico) {
-            if (l.getDtLancamento() == null || l.getVlLancamento() == null) continue;
+            if (l.getDtLancamento() == null || l.getVlLancamento() == null || Boolean.TRUE.equals(l.getInTransferencia())) continue;
             YearMonth m = YearMonth.from(l.getDtLancamento());
             if (m.isBefore(inicio) || !m.isBefore(competencia)) continue;
             comDados.add(m);

@@ -33,6 +33,9 @@ public class FinanceiroImportacaoRepositoryImpl implements FinanceiroImportacaoR
     private final String qCandidatos;
     private final String qConfirmar;
     private final String qRevisado;
+    private final String qParear;
+    private final String qSoltar;
+    private final String qSoltarImportacao;
 
     public FinanceiroImportacaoRepositoryImpl(NamedParameterJdbcTemplate jdbc, EscopoDono escopo, JdbcExecutor executor, SqlQueries queries) {
         this.jdbc = new JdbcComDono(jdbc, escopo);
@@ -47,6 +50,9 @@ public class FinanceiroImportacaoRepositoryImpl implements FinanceiroImportacaoR
         this.qCandidatos = queries.get("SPS.FINANCEIRO.CONFERENCIA.CANDIDATOS");
         this.qConfirmar = queries.get("SPU.FINANCEIRO.CONFERENCIA.CONFIRMAR");
         this.qRevisado = queries.get("SPU.FINANCEIRO.CONFERENCIA.REVISADO");
+        this.qParear = queries.get("SPU.FINANCEIRO.TRANSFERENCIA.PAREAR");
+        this.qSoltar = queries.get("SPU.FINANCEIRO.TRANSFERENCIA.SOLTAR");
+        this.qSoltarImportacao = queries.get("SPU.FINANCEIRO.TRANSFERENCIA.SOLTAR_DA_IMPORTACAO");
     }
 
     @Override
@@ -121,6 +127,23 @@ public class FinanceiroImportacaoRepositoryImpl implements FinanceiroImportacaoR
     @Override
     public int marcarRevisado(Long idLancamento) {
         return executor.executar("Erro ao marcar como revisado", () -> jdbc.update(qRevisado, new MapSqlParameterSource("id", idLancamento)));
+    }
+
+    @Override
+    public void parear(Long idLancamento, Long par, Long idCategoria) {
+        executor.executar("Erro ao registrar a transferência", () -> jdbc.update(qParear, new MapSqlParameterSource()
+                .addValue("id", idLancamento).addValue("par", par).addValue("idCategoria", idCategoria)));
+    }
+
+    @Override
+    public int soltar(Long idLancamento, Long idCategoria) {
+        return executor.executar("Erro ao desfazer a transferência", () -> jdbc.update(qSoltar, new MapSqlParameterSource()
+                .addValue("id", idLancamento).addValue("idCategoria", idCategoria)));
+    }
+
+    @Override
+    public void soltarDaImportacao(Long idImportacao) {
+        executor.executar("Erro ao desfazer a importação", () -> jdbc.update(qSoltarImportacao, new MapSqlParameterSource("id", idImportacao)));
     }
 
     private static int n(Integer v) {

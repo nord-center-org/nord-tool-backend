@@ -25,6 +25,7 @@ import br.com.nord_tool_backend.service.financeiro.importacao.CategorizadorExtra
 import br.com.nord_tool_backend.service.financeiro.importacao.ConciliadorExtrato;
 import br.com.nord_tool_backend.service.financeiro.importacao.LeitorExtrato;
 import br.com.nord_tool_backend.service.financeiro.importacao.MovimentoExtrato;
+import br.com.nord_tool_backend.service.financeiro.importacao.ParTransferencia;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
@@ -61,6 +62,7 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
     static final int TAMANHO_MAXIMO = 5 * 1024 * 1024;
     static final int LINHAS_MAXIMAS = 5000;
     static final String A_CLASSIFICAR = "A classificar";
+    static final String TRANSFERENCIA = "Transferência entre contas";
     private static final int TAMANHO_DESCRICAO = 500;
     private static final int MAXIMO_ACHADOS = 50;
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -98,7 +100,8 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
         if (movimentos.size() > LINHAS_MAXIMAS) throw invalido("O extrato pode ter até " + LINHAS_MAXIMAS + " movimentações por vez");
 
         financeiro.garantirInicio();
-        Long pessoa = pessoa(idPessoa);
+        FinanceiroPessoa dePessoa = pessoa(idPessoa);
+        Long pessoa = dePessoa.getId();
         Map<String, Long> aClassificar = new HashMap<>();
         List<FinanceiroCategoria> categorias = financeiro.listarCategorias();
         List<FinanceiroRegraCategoria> aprendidas = regras.listar();
@@ -107,6 +110,9 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
         LocalDate inicio = movimentos.stream().map(MovimentoExtrato::data).min(LocalDate::compareTo).orElseThrow();
         LocalDate fim = movimentos.stream().map(MovimentoExtrato::data).max(LocalDate::compareTo).orElseThrow();
         ConciliadorExtrato conferencia = new ConciliadorExtrato(importacoes.candidatos(ConciliadorExtrato.inicioDaBusca(inicio), ConciliadorExtrato.fimDaBusca(fim)));
+
+        ParTransferencia pares = new ParTransferencia(conferencia.existentes(), dePessoa.getNmPessoa());
+        Map<String, Long> transferencia = new HashMap<>();
 
         FinanceiroImportacao imp = new FinanceiroImportacao();
         imp.setNmConta(conta);
@@ -123,6 +129,7 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
         int semCategoria = 0;
         int jaLancadas = 0;
         int revisar = 0;
+        int transferencias = 0;
         List<FinanceiroAchadoDto> achados = new ArrayList<>();
         for (MovimentoExtrato m : movimentos) {
             String chave = chave(dono, conta, m);
@@ -170,11 +177,18 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
             if (id.isPresent()) {
                 lancadas++;
                 if (categoria == null) semCategoria++;
+                l.setId(id.get());
+                l.setCdTipo(tipo);
                 if (Boolean.TRUE.equals(l.getInRevisar())) {
                     revisar++;
-                    l.setId(id.get());
-                    l.setCdTipo(tipo);
                     achar(achados, "REVISAR", l, l.getDsRevisar());
+                }
+                Optional<FinanceiroLancamento> outro = pares.par(l);
+                if (outro.isPresent()) {
+                    transferencias++;
+                    if (categoria == null) semCategoria--;
+                    parear(l, outro.get(), transferencia);
+                    achar(achados, "TRANSFERENCIA", l, motivoTransferencia(l, outro.get()));
                 }
             } else {
                 repetidas++;
@@ -189,9 +203,11 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
         imp.setQtAClassificar(semCategoria);
         imp.setQtJaLancadas(jaLancadas);
         imp.setQtRevisar(revisar);
+        imp.setQtTransferencias(transferencias);
         importacoes.gravarTotais(imp);
         log.info("Extrato importado: formato={}, linhas={}, lancadas={}, repetidas={}, jaLancadas={}, revisar={}, mesFechado={}",
                 leitor.formato(), movimentos.size(), lancadas, repetidas, jaLancadas, revisar, mesFechado);
+        if (transferencias > 0) log.info("Transferências entre contas reconhecidas: {}", transferencias);
         FinanceiroImportacaoDto dto = FinanceiroImportacaoDto.de(importacoes.buscar(imp.getId()).orElse(imp));
         dto.setAchados(achados);
         return dto;
@@ -202,6 +218,37 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
     public void marcarRevisado(Long idLancamento) {
         autorizacao.exigir(Modulo.FINANCEIRO, Acao.ESCRITA);
         if (importacoes.marcarRevisado(idLancamento) == 0) throw new NaoEncontradoException("Lançamento para revisar não encontrado");
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void desfazerTransferencia(Long idLancamento) {
+        autorizacao.exigir(Modulo.FINANCEIRO, Acao.ESCRITA);
+        FinanceiroLancamento l = financeiro.buscarLancamento(idLancamento).orElseThrow(() -> new NaoEncontradoException("Lançamento não encontrado"));
+        if (!Boolean.TRUE.equals(l.getInTransferencia())) throw invalido("Este lançamento não está marcado como transferência");
+        importacoes.soltar(l.getId(), categoriaAClassificar(l.getCdTipo()));
+        if (l.getIdLancamentoPar() != null) {
+            financeiro.buscarLancamento(l.getIdLancamentoPar()).ifPresent(p -> importacoes.soltar(p.getId(), categoriaAClassificar(p.getCdTipo())));
+        }
+        log.info("Transferência entre contas desfeita pela pessoa");
+    }
+
+    /** Os dois lados vão para "Transferência entre contas" (de entrada e de saída) e ficam fora dos totais. */
+    private void parear(FinanceiroLancamento novo, FinanceiroLancamento outro, Map<String, Long> categorias) {
+        importacoes.parear(novo.getId(), outro.getId(), categorias.computeIfAbsent(novo.getCdTipo(), t -> categoriaDoSistema(TRANSFERENCIA, t)));
+        importacoes.parear(outro.getId(), novo.getId(), categorias.computeIfAbsent(outro.getCdTipo(), t -> categoriaDoSistema(TRANSFERENCIA, t)));
+        outro.setInTransferencia(true);
+    }
+
+    private static String motivoTransferencia(FinanceiroLancamento novo, FinanceiroLancamento outro) {
+        FinanceiroLancamento saida = "SAIDA".equals(novo.getCdTipo()) ? novo : outro;
+        FinanceiroLancamento entrada = saida == novo ? outro : novo;
+        return "Saiu de " + nomeConta(saida) + " em " + saida.getDtLancamento().format(DIA) + " e entrou em " + nomeConta(entrada)
+                + " em " + entrada.getDtLancamento().format(DIA) + ". Não conta como gasto nem como receita.";
+    }
+
+    private static String nomeConta(FinanceiroLancamento l) {
+        return l.getNmConta() == null || l.getNmConta().isBlank() ? "uma conta" : l.getNmConta();
     }
 
     private static void achar(List<FinanceiroAchadoDto> achados, String tipo, FinanceiroLancamento l, String motivo) {
@@ -236,6 +283,7 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
         autorizacao.exigir(Modulo.FINANCEIRO, Acao.ESCRITA);
         FinanceiroImportacao imp = importacoes.buscar(id).orElseThrow(() -> new NaoEncontradoException("Importação não encontrada"));
         if ("DESFEITA".equals(imp.getCdSituacao())) throw invalido("Esta importação já foi desfeita");
+        importacoes.soltarDaImportacao(id);
         importacoes.desfazerLancamentos(id);
         int ficaram = importacoes.contarLancamentos(id);
         if (ficaram > 0) {
@@ -300,23 +348,27 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
         return projecao.buscarMes(competencia).map(m -> Boolean.TRUE.equals(m.getInFechado())).orElse(false);
     }
 
-    private Long pessoa(Long idPessoa) {
+    private FinanceiroPessoa pessoa(Long idPessoa) {
         List<FinanceiroPessoa> pessoas = financeiro.listarPessoas();
         if (idPessoa != null) {
             return pessoas.stream().filter(p -> idPessoa.equals(p.getId()) && !Boolean.FALSE.equals(p.getInAtivo()))
-                    .findFirst().map(FinanceiroPessoa::getId).orElseThrow(() -> invalido("Pessoa não encontrada"));
+                    .findFirst().orElseThrow(() -> invalido("Pessoa não encontrada"));
         }
         return pessoas.stream().filter(p -> !Boolean.FALSE.equals(p.getInAtivo())).findFirst()
-                .map(FinanceiroPessoa::getId).orElseThrow(() -> invalido("Cadastre uma pessoa antes de importar o extrato"));
+                .orElseThrow(() -> invalido("Cadastre uma pessoa antes de importar o extrato"));
     }
 
     /** "A classificar" de entrada ou de saída: usa a que existe ou cria, sem projeção (cd_projecao MANUAL). */
     private Long categoriaAClassificar(String tipo) {
+        return categoriaDoSistema(A_CLASSIFICAR, tipo);
+    }
+
+    private Long categoriaDoSistema(String nome, String tipo) {
         return financeiro.listarCategorias().stream()
-                .filter(c -> tipo.equals(c.getCdTipo()) && A_CLASSIFICAR.equalsIgnoreCase(c.getNmCategoria()))
+                .filter(c -> tipo.equals(c.getCdTipo()) && nome.equalsIgnoreCase(c.getNmCategoria()))
                 .findFirst().map(FinanceiroCategoria::getId).orElseGet(() -> {
                     FinanceiroCategoria c = new FinanceiroCategoria();
-                    c.setNmCategoria(A_CLASSIFICAR);
+                    c.setNmCategoria(nome);
                     c.setCdTipo(tipo);
                     c.setCdProjecao(TipoProjecaoEnum.MANUAL.name());
                     c.setInFixa(false);

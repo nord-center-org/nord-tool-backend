@@ -31,7 +31,7 @@ public final class DetectorRecorrencia {
         Map<String, TreeMap<YearMonth, FinanceiroLancamento>> grupos = new LinkedHashMap<>();
         for (FinanceiroLancamento l : historico) {
             String padrao = CategorizadorExtrato.padrao(l.getDsLancamento());
-            if (padrao.isEmpty() || l.getVlLancamento() == null || l.getDtLancamento() == null) continue;
+            if (padrao.isEmpty() || l.getVlLancamento() == null || l.getDtLancamento() == null || Boolean.TRUE.equals(l.getInTransferencia())) continue;
             // um por mês: o primeiro do mês
             grupos.computeIfAbsent(l.getCdTipo() + "|" + padrao, k -> new TreeMap<>())
                     .merge(YearMonth.from(l.getDtLancamento()), l, (a, b) -> a.getDtLancamento().isAfter(b.getDtLancamento()) ? b : a);
