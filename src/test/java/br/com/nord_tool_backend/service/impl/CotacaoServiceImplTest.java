@@ -121,5 +121,38 @@ class CotacaoServiceImplTest {
             assertEquals(0, new BigDecimal("1.10").compareTo(p.get(0).getValorPorCota()));
             assertEquals("2026-08-29", p.get(1).getDtCom().toString());
         }
+    
+        @Test
+        void media52SemanasPeloHistoricoOuPelaMaximaEMinima() {
+            servidor.expect(requestTo("https://brapi.test/api/quote/HGLG11?range=1y&interval=1d")).andExpect(method(HttpMethod.GET))
+                    .andRespond(withSuccess("{\"results\":[{\"historicalDataPrice\":[{\"close\":10},{\"close\":12},{\"close\":null}]}]}",
+                            MediaType.APPLICATION_JSON));
+            servidor.expect(requestTo("https://brapi.test/api/quote/MXRF11?range=1y&interval=1d"))
+                    .andRespond(withSuccess("{\"results\":[{\"fiftyTwoWeekHigh\":11,\"fiftyTwoWeekLow\":9}]}", MediaType.APPLICATION_JSON));
+            servidor.expect(requestTo("https://brapi.test/api/quote/XPTO11?range=1y&interval=1d")).andRespond(withStatus(HttpStatus.BAD_GATEWAY));
+            assertEquals(0, new BigDecimal("11").compareTo(provider.media52Semanas("HGLG11").orElseThrow()));
+            assertEquals(0, new BigDecimal("10").compareTo(provider.media52Semanas("MXRF11").orElseThrow()));
+            assertTrue(provider.media52Semanas("XPTO11").isEmpty());
+            servidor.verify();
+        }
+    }
+
+    @Test
+    void media52SemanasFicaGuardadaPorSeisHoras() {
+        AtomicInteger chamadas = new AtomicInteger();
+        CotacaoProvider provider = new CotacaoProvider() {
+            @Override public Optional<Cotacao> cotar(String t) { return Optional.empty(); }
+            @Override public java.util.List<ProventoCotado> proventos(String t) { return Collections.emptyList(); }
+            @Override public Optional<BigDecimal> media52Semanas(String t) { chamadas.incrementAndGet(); return Optional.of(BigDecimal.TEN); }
+        };
+        RelogioMutavel relogio = new RelogioMutavel();
+        CotacaoService service = new CotacaoServiceImpl(provider, relogio, 60);
+        service.media52Semanas("HGLG11");
+        relogio.agora = relogio.agora.plusSeconds(5 * 3600);
+        service.media52Semanas("HGLG11");
+        assertEquals(1, chamadas.get());
+        relogio.agora = relogio.agora.plusSeconds(3600);
+        assertEquals(BigDecimal.TEN, service.media52Semanas("HGLG11").orElseThrow());
+        assertEquals(2, chamadas.get());
     }
 }
