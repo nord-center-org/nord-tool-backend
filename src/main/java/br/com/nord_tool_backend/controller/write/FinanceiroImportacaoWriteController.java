@@ -52,6 +52,13 @@ public class FinanceiroImportacaoWriteController implements FinanceiroResponse {
         return ok(Map.of("inRevisado", true));
     }
 
+    @Operation(summary = "Não é transferência: os dois lados do par voltam a contar como entrada e saída, em \"A classificar\"")
+    @PostMapping("/lancamentos/{id}/nao-e-transferencia")
+    public ResponseEntity<ApiResponseBody<Map<String, Boolean>>> naoETransferencia(@PathVariable Long id) {
+        service.desfazerTransferencia(id);
+        return ok(Map.of("inTransferencia", false));
+    }
+
     @Operation(summary = "Desfaz a importação: apaga os lançamentos dela (todos precisam estar em mês aberto)")
     @PostMapping("/{id}/desfazer")
     public ResponseEntity<ApiResponseBody<FinanceiroImportacaoDto>> desfazer(@PathVariable Long id) {

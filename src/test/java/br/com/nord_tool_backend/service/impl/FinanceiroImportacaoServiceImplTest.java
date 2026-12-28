@@ -5,6 +5,7 @@ import br.com.nord_tool_backend.domain.FinanceiroImportacao;
 import br.com.nord_tool_backend.domain.FinanceiroLancamento;
 import br.com.nord_tool_backend.domain.FinanceiroMes;
 import br.com.nord_tool_backend.domain.FinanceiroPessoa;
+import br.com.nord_tool_backend.dto.FinanceiroAchadoDto;
 import br.com.nord_tool_backend.dto.FinanceiroImportacaoDto;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.repository.FinanceiroImportacaoRepository;
@@ -610,5 +611,68 @@ class FinanceiroImportacaoServiceImplTest {
         assertFalse(ConciliadorExtrato.mesmaConta("Banco Alfa", "Banco Beta"));
         assertEquals("Banco Alfa", FinanceiroImportacaoServiceImpl.conta("  Banco   Alfa "));
         assertEquals(null, FinanceiroImportacaoServiceImpl.conta("   "));
+    }
+
+    // ---------- SPEC-39 E14: transferência entre contas próprias, dois bancos fictícios ----------
+
+    @Test
+    void transferenciaDeUmBancoParaOOutroViraParForaDosTotais() {
+        usarBaseEmMemoria();
+        anexar("Banco Alfa", mov("2026-11-15", "TED ENVIADA MESMA TITULARIDADE", "-500.00"), mov("2026-11-15", "MERCADO EXEMPLO", "-80.00"));
+        FinanceiroImportacaoDto r = anexar("Banco Beta", mov("2026-11-16", "TED RECEBIDA CONTA 1234", "500.00"));
+        assertEquals(1, r.getQtTransferencias());
+        assertEquals(0, r.getQtAClassificar());
+        Long saida = base.get(0).getId();
+        Long entrada = base.get(2).getId();
+        verify(importacoes).parear(org.mockito.ArgumentMatchers.eq(entrada), org.mockito.ArgumentMatchers.eq(saida), any());
+        verify(importacoes).parear(org.mockito.ArgumentMatchers.eq(saida), org.mockito.ArgumentMatchers.eq(entrada), any());
+        FinanceiroAchadoDto achado = r.getAchados().get(0);
+        assertEquals("TRANSFERENCIA", achado.getCdAchado());
+        assertTrue(achado.getDsMotivo().startsWith("Saiu de Banco Alfa em 15/11/2026 e entrou em Banco Beta em 16/11/2026"));
+    }
+
+    @Test
+    void oNomeDaPessoaNaDescricaoTambemIndicaTransferencia() {
+        FinanceiroPessoa eu = new FinanceiroPessoa();
+        eu.setId(3L);
+        eu.setInAtivo(true);
+        eu.setNmPessoa("Fulano Exemplo");
+        when(financeiro.listarPessoas()).thenReturn(List.of(eu));
+        usarBaseEmMemoria();
+        anexar("Banco Beta", mov("2026-11-20", "PIX RECEBIDO FULANO EXEMPLO", "250.00"));
+        FinanceiroImportacaoDto r = anexar("Banco Alfa", mov("2026-11-18", "ENVIO PARA FULANO", "-250.00"));
+        assertEquals(1, r.getQtTransferencias());
+    }
+
+    @Test
+    void naoPareiaCompraComEntradaNemMesmaContaNemForaDoPrazo() {
+        usarBaseEmMemoria();
+        anexar("Banco Alfa", mov("2026-11-03", "LOJA EXEMPLO", "-300.00"), mov("2026-11-04", "PIX ENVIADO", "-100.00"),
+                mov("2026-11-05", "TED ENVIADA", "-700.00"));
+        FinanceiroImportacaoDto r = anexar("Banco Alfa", mov("2026-11-03", "SALARIO EMPRESA EXEMPLO", "300.00"),
+                mov("2026-11-04", "PIX RECEBIDO", "100.00"));
+        assertEquals(0, r.getQtTransferencias());
+        FinanceiroImportacaoDto beta = anexar("Banco Beta", mov("2026-11-10", "TED RECEBIDA", "700.00"));
+        assertEquals(0, beta.getQtTransferencias());
+        verify(importacoes, never()).parear(any(), any(), any());
+    }
+
+    @Test
+    void naoETransferenciaSoltaOsDoisLados() {
+        FinanceiroLancamento l = new FinanceiroLancamento();
+        l.setId(70L);
+        l.setCdTipo("SAIDA");
+        l.setInTransferencia(true);
+        l.setIdLancamentoPar(71L);
+        FinanceiroLancamento par = new FinanceiroLancamento();
+        par.setId(71L);
+        par.setCdTipo("ENTRADA");
+        when(financeiro.buscarLancamento(70L)).thenReturn(Optional.of(l));
+        when(financeiro.buscarLancamento(71L)).thenReturn(Optional.of(par));
+        service.desfazerTransferencia(70L);
+        verify(importacoes).soltar(70L, 21L);
+        verify(importacoes).soltar(71L, 20L);
+        l.setInTransferencia(false);
+        assertThrows(EntradaInvalidaException.class, () -> service.desfazerTransferencia(70L));
     }
 }

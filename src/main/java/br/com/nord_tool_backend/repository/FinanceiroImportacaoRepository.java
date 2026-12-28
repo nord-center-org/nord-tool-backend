@@ -33,6 +33,15 @@ public interface FinanceiroImportacaoRepository {
     /** Um manual que o extrato confirmou passa a pago ou recebido (se ainda não estava). */
     void confirmar(Long idLancamento);
 
+    /** SPEC-39 E14: marca o lançamento como um lado da transferência {@code par}, na categoria de transferência. */
+    void parear(Long idLancamento, Long par, Long idCategoria);
+
+    /** Tira o lançamento do par e o põe na categoria indicada; devolve 1 se ele era transferência. */
+    int soltar(Long idLancamento, Long idCategoria);
+
+    /** Antes de desfazer a importação: o outro lado das transferências dela fica para revisar. */
+    void soltarDaImportacao(Long idImportacao);
+
     /** Tira a marca "Revisar"; devolve 1 se o lançamento estava marcado. */
     int marcarRevisado(Long idLancamento);
 }

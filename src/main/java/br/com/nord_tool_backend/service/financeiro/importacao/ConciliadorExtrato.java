@@ -50,6 +50,11 @@ public final class ConciliadorExtrato {
         this.existentes = existentes == null ? List.of() : existentes;
     }
 
+    /** Os lançamentos que já existiam no período (para parear transferência, E14). */
+    public List<FinanceiroLancamento> existentes() {
+        return existentes;
+    }
+
     /** O período a buscar no banco para um extrato de {@code inicio} a {@code fim}. */
     public static LocalDate inicioDaBusca(LocalDate inicio) {
         return inicio.minusDays(DIAS_ANTES);

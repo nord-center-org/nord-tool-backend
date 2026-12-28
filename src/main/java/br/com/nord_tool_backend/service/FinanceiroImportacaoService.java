@@ -23,6 +23,9 @@ public interface FinanceiroImportacaoService {
     /** SPEC-39 E13: a pessoa olhou o lançamento marcado "Revisar" e ele está certo. */
     void marcarRevisado(Long idLancamento);
 
+    /** SPEC-39 E14: "Não é transferência": os dois lados saem do par e vão para "A classificar". */
+    void desfazerTransferencia(Long idLancamento);
+
     List<FinanceiroImportacaoDto> listar();
 
     /** Apaga os lançamentos da importação que estão em mês aberto e marca a importação como desfeita. */
