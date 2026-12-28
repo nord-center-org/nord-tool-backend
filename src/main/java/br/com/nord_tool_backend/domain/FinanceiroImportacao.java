@@ -19,6 +19,12 @@ public class FinanceiroImportacao extends GlobalDomain {
     private Integer qtRepetidas;
     private Integer qtMesFechado;
     private Integer qtAClassificar;
+    /** SPEC-39 E13 e E14: de que conta é o extrato e o que a conferência achou. */
+    private String nmConta;
+    private Integer qtJaLancadas;
+    private Integer qtTransferencias;
+    private Integer qtRevisar;
+    private Integer qtCategoriasNovas;
     /** CONCLUIDA | DESFEITA */
     private String cdSituacao;
     private Long idUsuarioCriacao;

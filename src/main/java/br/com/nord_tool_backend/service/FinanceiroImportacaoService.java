@@ -13,7 +13,15 @@ public interface FinanceiroImportacaoService {
      * Lê o extrato, lança cada movimentação como realizada (sem duplicar o que já entrou) e devolve o resumo.
      * {@code idPessoa} nulo usa a primeira pessoa ativa. O arquivo não é gravado.
      */
-    FinanceiroImportacaoDto importar(String nomeArquivo, byte[] conteudo, Long idPessoa, Long idUsuario);
+    FinanceiroImportacaoDto importar(String nomeArquivo, byte[] conteudo, Long idPessoa, String nmConta, Long idUsuario);
+
+    /** Sem nome de conta (extrato de uma conta só). */
+    default FinanceiroImportacaoDto importar(String nomeArquivo, byte[] conteudo, Long idPessoa, Long idUsuario) {
+        return importar(nomeArquivo, conteudo, idPessoa, null, idUsuario);
+    }
+
+    /** SPEC-39 E13: a pessoa olhou o lançamento marcado "Revisar" e ele está certo. */
+    void marcarRevisado(Long idLancamento);
 
     List<FinanceiroImportacaoDto> listar();
 

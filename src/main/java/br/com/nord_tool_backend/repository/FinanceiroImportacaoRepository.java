@@ -1,7 +1,9 @@
 package br.com.nord_tool_backend.repository;
 
 import br.com.nord_tool_backend.domain.FinanceiroImportacao;
+import br.com.nord_tool_backend.domain.FinanceiroLancamento;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -24,4 +26,13 @@ public interface FinanceiroImportacaoRepository {
     int contarLancamentos(Long id);
 
     void marcarDesfeita(Long id);
+
+    /** SPEC-39 E13: lançamentos do dono com data no período, para conferir o extrato contra o que já existe. */
+    List<FinanceiroLancamento> candidatos(LocalDate inicio, LocalDate fim);
+
+    /** Um manual que o extrato confirmou passa a pago ou recebido (se ainda não estava). */
+    void confirmar(Long idLancamento);
+
+    /** Tira a marca "Revisar"; devolve 1 se o lançamento estava marcado. */
+    int marcarRevisado(Long idLancamento);
 }

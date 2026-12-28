@@ -1,6 +1,7 @@
 package br.com.nord_tool_backend.repository.impl;
 
 import br.com.nord_tool_backend.domain.FinanceiroImportacao;
+import br.com.nord_tool_backend.domain.FinanceiroLancamento;
 import br.com.nord_tool_backend.repository.FinanceiroImportacaoRepository;
 import br.com.nord_tool_backend.repository.jdbc.JdbcComDono;
 import br.com.nord_tool_backend.repository.jdbc.JdbcExecutor;
@@ -29,6 +30,9 @@ public class FinanceiroImportacaoRepositoryImpl implements FinanceiroImportacaoR
     private final String qDesfazer;
     private final String qContar;
     private final String qDesfeita;
+    private final String qCandidatos;
+    private final String qConfirmar;
+    private final String qRevisado;
 
     public FinanceiroImportacaoRepositoryImpl(NamedParameterJdbcTemplate jdbc, EscopoDono escopo, JdbcExecutor executor, SqlQueries queries) {
         this.jdbc = new JdbcComDono(jdbc, escopo);
@@ -40,6 +44,9 @@ public class FinanceiroImportacaoRepositoryImpl implements FinanceiroImportacaoR
         this.qDesfazer = queries.get("SPD.FINANCEIRO.IMPORTACAO.DESFAZER_LANCAMENTOS");
         this.qContar = queries.get("SPS.FINANCEIRO.IMPORTACAO.CONTAR_LANCAMENTOS");
         this.qDesfeita = queries.get("SPU.FINANCEIRO.IMPORTACAO.DESFEITA");
+        this.qCandidatos = queries.get("SPS.FINANCEIRO.CONFERENCIA.CANDIDATOS");
+        this.qConfirmar = queries.get("SPU.FINANCEIRO.CONFERENCIA.CONFIRMAR");
+        this.qRevisado = queries.get("SPU.FINANCEIRO.CONFERENCIA.REVISADO");
     }
 
     @Override
@@ -47,7 +54,8 @@ public class FinanceiroImportacaoRepositoryImpl implements FinanceiroImportacaoR
         return executor.executar("Erro ao registrar a importação", () -> jdbc.queryForObject(qInserir, new MapSqlParameterSource()
                 .addValue("cdFormato", i.getCdFormato())
                 .addValue("cdHashArquivo", i.getCdHashArquivo())
-                .addValue("idUsuarioCriacao", i.getIdUsuarioCriacao(), Types.BIGINT), Long.class));
+                .addValue("idUsuarioCriacao", i.getIdUsuarioCriacao(), Types.BIGINT)
+                .addValue("nmConta", i.getNmConta(), Types.VARCHAR), Long.class));
     }
 
     @Override
@@ -60,7 +68,11 @@ public class FinanceiroImportacaoRepositoryImpl implements FinanceiroImportacaoR
                 .addValue("qtLancadas", i.getQtLancadas())
                 .addValue("qtRepetidas", i.getQtRepetidas())
                 .addValue("qtMesFechado", i.getQtMesFechado())
-                .addValue("qtAClassificar", i.getQtAClassificar())));
+                .addValue("qtAClassificar", i.getQtAClassificar())
+                .addValue("qtJaLancadas", n(i.getQtJaLancadas()))
+                .addValue("qtTransferencias", n(i.getQtTransferencias()))
+                .addValue("qtRevisar", n(i.getQtRevisar()))
+                .addValue("qtCategoriasNovas", n(i.getQtCategoriasNovas()))));
     }
 
     @Override
@@ -92,6 +104,27 @@ public class FinanceiroImportacaoRepositoryImpl implements FinanceiroImportacaoR
     @Override
     public void marcarDesfeita(Long id) {
         executor.executar("Erro ao desfazer a importação", () -> jdbc.update(qDesfeita, new MapSqlParameterSource("id", id)));
+    }
+
+    @Override
+    public List<FinanceiroLancamento> candidatos(LocalDate inicio, LocalDate fim) {
+        return executor.executar("Erro ao conferir o extrato", () -> jdbc.query(qCandidatos, new MapSqlParameterSource()
+                .addValue("inicio", Date.valueOf(inicio)).addValue("fim", Date.valueOf(fim)),
+                BeanPropertyRowMapper.newInstance(FinanceiroLancamento.class)));
+    }
+
+    @Override
+    public void confirmar(Long idLancamento) {
+        executor.executar("Erro ao conferir o extrato", () -> jdbc.update(qConfirmar, new MapSqlParameterSource("id", idLancamento)));
+    }
+
+    @Override
+    public int marcarRevisado(Long idLancamento) {
+        return executor.executar("Erro ao marcar como revisado", () -> jdbc.update(qRevisado, new MapSqlParameterSource("id", idLancamento)));
+    }
+
+    private static int n(Integer v) {
+        return v == null ? 0 : v;
     }
 
     private static Date data(LocalDate d) {

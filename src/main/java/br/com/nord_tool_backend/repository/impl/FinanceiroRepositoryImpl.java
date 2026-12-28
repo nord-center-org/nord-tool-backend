@@ -185,6 +185,9 @@ public class FinanceiroRepositoryImpl implements FinanceiroRepository {
                         .addValue("nrParcela", l.getNrParcela())
                         .addValue("qtParcela", l.getQtParcela())
                         .addValue("idUsuarioCriacao", l.getIdUsuarioCriacao())
+                        .addValue("nmConta", l.getNmConta(), Types.VARCHAR)
+                        .addValue("inRevisar", Boolean.TRUE.equals(l.getInRevisar()))
+                        .addValue("dsRevisar", l.getDsRevisar(), Types.VARCHAR)
                         .addValue("idRecorrencia", l.getIdRecorrencia())
                         .addValue("idImportacao", l.getIdImportacao(), Types.BIGINT), Long.class)
                         .stream().findFirst());

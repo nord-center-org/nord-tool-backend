@@ -32,6 +32,11 @@ public class FinanceiroLancamentoDto {
     private String nmUsuarioCriacao;
     /** Revisão para controle de concorrência: devolver na edição/marcação/exclusão. */
     private Integer nrVersao;
+    /** SPEC-39 E13 e E14: conta do extrato, marca de revisar e transferência entre contas próprias. */
+    private String nmConta;
+    private boolean inRevisar;
+    private String dsRevisar;
+    private boolean inTransferencia;
 
     public static FinanceiroLancamentoDto de(FinanceiroLancamento l) {
         String competencia = l.getDtCompetencia() == null ? null
@@ -39,6 +44,7 @@ public class FinanceiroLancamentoDto {
         return new FinanceiroLancamentoDto(l.getId(), competencia, l.getDtLancamento(), l.getIdCategoria(),
                 l.getNmCategoria(), l.getCdTipo(), l.getIdPessoa(), l.getNmPessoa(), l.getDsLancamento(),
                 l.getVlLancamento(), Boolean.TRUE.equals(l.getInRealizado()), l.getNrParcela(), l.getQtParcela(),
-                l.getIdUsuarioCriacao(), l.getNmUsuarioCriacao(), l.getNrVersao());
+                l.getIdUsuarioCriacao(), l.getNmUsuarioCriacao(), l.getNrVersao(), l.getNmConta(), Boolean.TRUE.equals(l.getInRevisar()),
+                l.getDsRevisar(), Boolean.TRUE.equals(l.getInTransferencia()));
     }
 }

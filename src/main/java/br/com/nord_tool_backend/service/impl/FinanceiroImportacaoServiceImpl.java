@@ -6,6 +6,7 @@ import br.com.nord_tool_backend.domain.FinanceiroLancamento;
 import br.com.nord_tool_backend.domain.FinanceiroPessoa;
 import br.com.nord_tool_backend.domain.FinanceiroRegraCategoria;
 import br.com.nord_tool_backend.domain.enums.TipoProjecaoEnum;
+import br.com.nord_tool_backend.dto.FinanceiroAchadoDto;
 import br.com.nord_tool_backend.dto.FinanceiroImportacaoDto;
 import br.com.nord_tool_backend.dto.FinanceiroSugestaoCategoriaDto;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
@@ -21,6 +22,7 @@ import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.FinanceiroImportacaoService;
 import br.com.nord_tool_backend.service.financeiro.importacao.CategorizadorExtrato;
+import br.com.nord_tool_backend.service.financeiro.importacao.ConciliadorExtrato;
 import br.com.nord_tool_backend.service.financeiro.importacao.LeitorExtrato;
 import br.com.nord_tool_backend.service.financeiro.importacao.MovimentoExtrato;
 import lombok.extern.slf4j.Slf4j;
@@ -34,6 +36,7 @@ import java.security.NoSuchAlgorithmException;
 import java.text.Normalizer;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -42,6 +45,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -58,6 +62,8 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
     static final int LINHAS_MAXIMAS = 5000;
     static final String A_CLASSIFICAR = "A classificar";
     private static final int TAMANHO_DESCRICAO = 500;
+    private static final int MAXIMO_ACHADOS = 50;
+    private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final FinanceiroImportacaoRepository importacoes;
     private final FinanceiroRepository financeiro;
@@ -81,7 +87,7 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public FinanceiroImportacaoDto importar(String nomeArquivo, byte[] conteudo, Long idPessoa, Long idUsuario) {
+    public FinanceiroImportacaoDto importar(String nomeArquivo, byte[] conteudo, Long idPessoa, String nmConta, Long idUsuario) {
         autorizacao.exigir(Modulo.FINANCEIRO, Acao.ESCRITA);
         if (conteudo == null || conteudo.length == 0) throw invalido("Anexe o arquivo do extrato");
         if (conteudo.length > TAMANHO_MAXIMO) throw invalido("O extrato deve ter até 5 MB");
@@ -97,8 +103,13 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
         List<FinanceiroCategoria> categorias = financeiro.listarCategorias();
         List<FinanceiroRegraCategoria> aprendidas = regras.listar();
         Long dono = escopo.dono();
+        String conta = conta(nmConta);
+        LocalDate inicio = movimentos.stream().map(MovimentoExtrato::data).min(LocalDate::compareTo).orElseThrow();
+        LocalDate fim = movimentos.stream().map(MovimentoExtrato::data).max(LocalDate::compareTo).orElseThrow();
+        ConciliadorExtrato conferencia = new ConciliadorExtrato(importacoes.candidatos(ConciliadorExtrato.inicioDaBusca(inicio), ConciliadorExtrato.fimDaBusca(fim)));
 
         FinanceiroImportacao imp = new FinanceiroImportacao();
+        imp.setNmConta(conta);
         imp.setCdFormato(leitor.formato());
         imp.setCdHashArquivo(sha256(conteudo));
         imp.setIdUsuarioCriacao(idUsuario);
@@ -110,12 +121,11 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
         int repetidas = 0;
         int mesFechado = 0;
         int semCategoria = 0;
-        LocalDate inicio = null;
-        LocalDate fim = null;
+        int jaLancadas = 0;
+        int revisar = 0;
+        List<FinanceiroAchadoDto> achados = new ArrayList<>();
         for (MovimentoExtrato m : movimentos) {
-            inicio = inicio == null || m.data().isBefore(inicio) ? m.data() : inicio;
-            fim = fim == null || m.data().isAfter(fim) ? m.data() : fim;
-            String chave = chave(dono, m);
+            String chave = chave(dono, conta, m);
             int ordem = ocorrencias.merge(chave, 1, Integer::sum);
             String requisicao = UUID.nameUUIDFromBytes((chave + "#" + ordem).getBytes(StandardCharsets.UTF_8)).toString();
             LocalDate competencia = m.data().withDayOfMonth(1);
@@ -127,8 +137,24 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
                 repetidas++;
                 continue;
             }
+            ConciliadorExtrato.Casamento casou = conferencia.conferir(m, conta);
+            if (casou.resultado() == ConciliadorExtrato.Resultado.REPETIDA) {
+                repetidas++;
+                continue;
+            }
+            if (casou.resultado() == ConciliadorExtrato.Resultado.JA_LANCADA) {
+                jaLancadas++;
+                if (!Boolean.TRUE.equals(casou.existente().getInRealizado())) importacoes.confirmar(casou.existente().getId());
+                achar(achados, "JA_LANCADA", casou.existente(), "Já estava lançado à mão; o extrato confirmou e não criou outro");
+                continue;
+            }
             String tipo = m.entrada() ? "ENTRADA" : "SAIDA";
             FinanceiroLancamento l = new FinanceiroLancamento();
+            l.setNmConta(conta);
+            if (casou.resultado() == ConciliadorExtrato.Resultado.PARECIDA) {
+                l.setInRevisar(true);
+                l.setDsRevisar(motivoParecida(casou.existente()));
+            }
             l.setCdRequisicao(requisicao);
             l.setDtCompetencia(competencia);
             l.setDtLancamento(m.data());
@@ -140,9 +166,16 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
             l.setInRealizado(true);
             l.setIdUsuarioCriacao(idUsuario);
             l.setIdImportacao(imp.getId());
-            if (financeiro.inserirLancamento(l).isPresent()) {
+            Optional<Long> id = financeiro.inserirLancamento(l);
+            if (id.isPresent()) {
                 lancadas++;
                 if (categoria == null) semCategoria++;
+                if (Boolean.TRUE.equals(l.getInRevisar())) {
+                    revisar++;
+                    l.setId(id.get());
+                    l.setCdTipo(tipo);
+                    achar(achados, "REVISAR", l, l.getDsRevisar());
+                }
             } else {
                 repetidas++;
             }
@@ -154,10 +187,40 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
         imp.setQtRepetidas(repetidas);
         imp.setQtMesFechado(mesFechado);
         imp.setQtAClassificar(semCategoria);
+        imp.setQtJaLancadas(jaLancadas);
+        imp.setQtRevisar(revisar);
         importacoes.gravarTotais(imp);
-        log.info("Extrato importado: formato={}, linhas={}, lancadas={}, repetidas={}, mesFechado={}",
-                leitor.formato(), movimentos.size(), lancadas, repetidas, mesFechado);
-        return FinanceiroImportacaoDto.de(importacoes.buscar(imp.getId()).orElse(imp));
+        log.info("Extrato importado: formato={}, linhas={}, lancadas={}, repetidas={}, jaLancadas={}, revisar={}, mesFechado={}",
+                leitor.formato(), movimentos.size(), lancadas, repetidas, jaLancadas, revisar, mesFechado);
+        FinanceiroImportacaoDto dto = FinanceiroImportacaoDto.de(importacoes.buscar(imp.getId()).orElse(imp));
+        dto.setAchados(achados);
+        return dto;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void marcarRevisado(Long idLancamento) {
+        autorizacao.exigir(Modulo.FINANCEIRO, Acao.ESCRITA);
+        if (importacoes.marcarRevisado(idLancamento) == 0) throw new NaoEncontradoException("Lançamento para revisar não encontrado");
+    }
+
+    private static void achar(List<FinanceiroAchadoDto> achados, String tipo, FinanceiroLancamento l, String motivo) {
+        if (achados.size() < MAXIMO_ACHADOS) {
+            achados.add(new FinanceiroAchadoDto(tipo, l.getId(), l.getDtLancamento(), l.getDsLancamento(), l.getVlLancamento(), l.getCdTipo(), motivo));
+        }
+    }
+
+    private static String motivoParecida(FinanceiroLancamento outro) {
+        String conta = outro.getNmConta() == null || outro.getNmConta().isBlank() ? "" : " (" + outro.getNmConta() + ")";
+        return "Mesmo valor de um lançamento de " + outro.getDtLancamento().format(DIA) + conta + ". Se for o mesmo, apague este.";
+    }
+
+    /** Nome da conta como a pessoa escreveu, sem espaços sobrando; vazio vira nulo (extrato sem conta). */
+    static String conta(String nmConta) {
+        if (nmConta == null) return null;
+        String c = nmConta.trim().replaceAll("\\s+", " ");
+        if (c.isEmpty()) return null;
+        return c.length() > 60 ? c.substring(0, 60) : c;
     }
 
     @Override
@@ -261,6 +324,12 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
                     c.setInAtivo(true);
                     return financeiro.inserirCategoria(c);
                 });
+    }
+
+    /** Com conta, a chave leva o nome dela: o mesmo gasto em dois bancos são dois lançamentos. */
+    static String chave(Long dono, String conta, MovimentoExtrato m) {
+        String base = chave(dono, m);
+        return conta == null ? base : base + "|" + normalizar(conta);
     }
 
     /** A mesma movimentação gera sempre a mesma chave, em qualquer arquivo do mesmo dono. */
