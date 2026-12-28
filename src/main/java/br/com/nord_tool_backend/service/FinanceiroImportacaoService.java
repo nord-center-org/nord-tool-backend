@@ -1,6 +1,8 @@
 package br.com.nord_tool_backend.service;
 
 import br.com.nord_tool_backend.dto.FinanceiroImportacaoDto;
+import br.com.nord_tool_backend.dto.FinanceiroSugestaoCategoriaDto;
+import br.com.nord_tool_backend.form.FinanceiroRegraCategoriaForm;
 
 import java.util.List;
 
@@ -17,4 +19,13 @@ public interface FinanceiroImportacaoService {
 
     /** Apaga os lançamentos da importação que estão em mês aberto e marca a importação como desfeita. */
     FinanceiroImportacaoDto desfazer(Long id);
+
+    /** Os grupos de importados em "A classificar" (mesma descrição), dos maiores para os menores, até 30. */
+    List<FinanceiroSugestaoCategoriaDto> sugestoesDeCategoria();
+
+    /**
+     * Grava a regra (descrição → categoria) para as próximas importações e já move para a categoria os importados
+     * em "A classificar" com essa descrição, em mês aberto. Devolve quantos mudaram.
+     */
+    int aprenderCategoria(FinanceiroRegraCategoriaForm form, Long idUsuario);
 }

@@ -4,18 +4,23 @@ import br.com.nord_tool_backend.domain.FinanceiroCategoria;
 import br.com.nord_tool_backend.domain.FinanceiroImportacao;
 import br.com.nord_tool_backend.domain.FinanceiroLancamento;
 import br.com.nord_tool_backend.domain.FinanceiroPessoa;
+import br.com.nord_tool_backend.domain.FinanceiroRegraCategoria;
 import br.com.nord_tool_backend.domain.enums.TipoProjecaoEnum;
 import br.com.nord_tool_backend.dto.FinanceiroImportacaoDto;
+import br.com.nord_tool_backend.dto.FinanceiroSugestaoCategoriaDto;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.exception.NaoEncontradoException;
+import br.com.nord_tool_backend.form.FinanceiroRegraCategoriaForm;
 import br.com.nord_tool_backend.repository.FinanceiroImportacaoRepository;
 import br.com.nord_tool_backend.repository.FinanceiroProjecaoRepository;
+import br.com.nord_tool_backend.repository.FinanceiroRegraCategoriaRepository;
 import br.com.nord_tool_backend.repository.FinanceiroRepository;
 import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.EscopoDono;
 import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.service.FinanceiroImportacaoService;
+import br.com.nord_tool_backend.service.financeiro.importacao.CategorizadorExtrato;
 import br.com.nord_tool_backend.service.financeiro.importacao.LeitorExtrato;
 import br.com.nord_tool_backend.service.financeiro.importacao.MovimentoExtrato;
 import lombok.extern.slf4j.Slf4j;
@@ -27,7 +32,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.text.Normalizer;
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
@@ -53,16 +62,18 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
     private final FinanceiroImportacaoRepository importacoes;
     private final FinanceiroRepository financeiro;
     private final FinanceiroProjecaoRepository projecao;
+    private final FinanceiroRegraCategoriaRepository regras;
     /** Os leitores de formato (E03); ObjectProvider para o contexto subir mesmo sem nenhum. Em ordem de @Order. */
     private final ObjectProvider<LeitorExtrato> leitores;
     private final EscopoDono escopo;
     private final AutorizacaoService autorizacao;
 
     public FinanceiroImportacaoServiceImpl(FinanceiroImportacaoRepository importacoes, FinanceiroRepository financeiro,
-            FinanceiroProjecaoRepository projecao, ObjectProvider<LeitorExtrato> leitores, EscopoDono escopo, AutorizacaoService autorizacao) {
+            FinanceiroProjecaoRepository projecao, FinanceiroRegraCategoriaRepository regras, ObjectProvider<LeitorExtrato> leitores, EscopoDono escopo, AutorizacaoService autorizacao) {
         this.importacoes = importacoes;
         this.financeiro = financeiro;
         this.projecao = projecao;
+        this.regras = regras;
         this.leitores = leitores;
         this.escopo = escopo;
         this.autorizacao = autorizacao;
@@ -83,6 +94,8 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
         financeiro.garantirInicio();
         Long pessoa = pessoa(idPessoa);
         Map<String, Long> aClassificar = new HashMap<>();
+        List<FinanceiroCategoria> categorias = financeiro.listarCategorias();
+        List<FinanceiroRegraCategoria> aprendidas = regras.listar();
         Long dono = escopo.dono();
 
         FinanceiroImportacao imp = new FinanceiroImportacao();
@@ -119,7 +132,8 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
             l.setCdRequisicao(requisicao);
             l.setDtCompetencia(competencia);
             l.setDtLancamento(m.data());
-            l.setIdCategoria(aClassificar.computeIfAbsent(tipo, this::categoriaAClassificar));
+            Long categoria = CategorizadorExtrato.categoria(m, categorias, aprendidas).orElse(null);
+            l.setIdCategoria(categoria != null ? categoria : aClassificar.computeIfAbsent(tipo, this::categoriaAClassificar));
             l.setIdPessoa(pessoa);
             l.setDsLancamento(descricao(m.descricao()));
             l.setVlLancamento(m.valor().abs());
@@ -128,7 +142,7 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
             l.setIdImportacao(imp.getId());
             if (financeiro.inserirLancamento(l).isPresent()) {
                 lancadas++;
-                semCategoria++;
+                if (categoria == null) semCategoria++;
             } else {
                 repetidas++;
             }
@@ -167,6 +181,56 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
         importacoes.marcarDesfeita(id);
         log.info("Importação de extrato desfeita: lancadas={}", imp.getQtLancadas());
         return FinanceiroImportacaoDto.de(importacoes.buscar(id).orElse(imp));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FinanceiroSugestaoCategoriaDto> sugestoesDeCategoria() {
+        autorizacao.exigir(Modulo.FINANCEIRO, Acao.LEITURA);
+        Map<String, FinanceiroSugestaoCategoriaDto> grupos = new LinkedHashMap<>();
+        for (FinanceiroLancamento l : regras.pendentes(idsAClassificar())) {
+            String padrao = CategorizadorExtrato.padrao(l.getDsLancamento());
+            if (padrao.isEmpty()) continue;
+            FinanceiroSugestaoCategoriaDto g = grupos.computeIfAbsent(l.getCdTipo() + "|" + padrao,
+                    k -> new FinanceiroSugestaoCategoriaDto(padrao, l.getCdTipo(), 0, BigDecimal.ZERO, l.getDsLancamento()));
+            g.setQtLancamentos(g.getQtLancamentos() + 1);
+            g.setVlTotal(g.getVlTotal().add(l.getVlLancamento() == null ? BigDecimal.ZERO : l.getVlLancamento()));
+        }
+        List<FinanceiroSugestaoCategoriaDto> lista = new ArrayList<>(grupos.values());
+        lista.sort(Comparator.comparingInt(FinanceiroSugestaoCategoriaDto::getQtLancamentos).reversed()
+                .thenComparing(FinanceiroSugestaoCategoriaDto::getVlTotal, Comparator.reverseOrder()));
+        return lista.size() > 30 ? new ArrayList<>(lista.subList(0, 30)) : lista;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int aprenderCategoria(FinanceiroRegraCategoriaForm form, Long idUsuario) {
+        autorizacao.exigir(Modulo.FINANCEIRO, Acao.ESCRITA);
+        String padrao = CategorizadorExtrato.padrao(form.getDsPadrao());
+        if (padrao.isEmpty()) throw invalido("A descrição precisa ter letras");
+        String tipo = form.getCdTipo();
+        FinanceiroCategoria destino = financeiro.listarCategorias().stream()
+                .filter(c -> c.getId().equals(form.getIdCategoria())).findFirst()
+                .orElseThrow(() -> invalido("Categoria não encontrada"));
+        if (!destino.getCdTipo().equals(tipo)) throw invalido("A categoria precisa ser do mesmo tipo (entrada ou saída)");
+        if (A_CLASSIFICAR.equalsIgnoreCase(destino.getNmCategoria())) throw invalido("Escolha uma categoria diferente de \"A classificar\"");
+        FinanceiroRegraCategoria regra = new FinanceiroRegraCategoria();
+        regra.setDsPadrao(padrao);
+        regra.setCdTipo(tipo);
+        regra.setIdCategoria(destino.getId());
+        regras.gravar(regra, idUsuario);
+        List<Long> pendentes = idsAClassificar();
+        List<Long> ids = regras.pendentes(pendentes).stream()
+                .filter(l -> tipo.equals(l.getCdTipo()) && (" " + CategorizadorExtrato.padrao(l.getDsLancamento()) + " ").contains(" " + padrao + " "))
+                .map(FinanceiroLancamento::getId).toList();
+        int movidos = regras.reclassificar(ids, pendentes, destino.getId());
+        log.info("Regra de categoria gravada: reclassificados={}", movidos);
+        return movidos;
+    }
+
+    private List<Long> idsAClassificar() {
+        return financeiro.listarCategorias().stream().filter(c -> A_CLASSIFICAR.equalsIgnoreCase(c.getNmCategoria()))
+                .map(FinanceiroCategoria::getId).toList();
     }
 
     private boolean fechado(LocalDate competencia) {

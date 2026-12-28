@@ -9,6 +9,7 @@ import br.com.nord_tool_backend.dto.FinanceiroImportacaoDto;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.repository.FinanceiroImportacaoRepository;
 import br.com.nord_tool_backend.repository.FinanceiroProjecaoRepository;
+import br.com.nord_tool_backend.repository.FinanceiroRegraCategoriaRepository;
 import br.com.nord_tool_backend.repository.FinanceiroRepository;
 import br.com.nord_tool_backend.security.EscopoDono;
 import br.com.nord_tool_backend.service.AutorizacaoService;
@@ -46,6 +47,7 @@ class FinanceiroImportacaoServiceImplTest {
     private FinanceiroImportacaoRepository importacoes;
     private FinanceiroRepository financeiro;
     private FinanceiroProjecaoRepository projecao;
+    private FinanceiroRegraCategoriaRepository regras;
     private EscopoDono escopo;
     private final List<MovimentoExtrato> lidos = new ArrayList<>();
     private final Set<String> gravados = new HashSet<>();
@@ -66,7 +68,8 @@ class FinanceiroImportacaoServiceImplTest {
         @SuppressWarnings("unchecked")
         ObjectProvider<LeitorExtrato> provedor = mock(ObjectProvider.class);
         when(provedor.orderedStream()).thenAnswer(i -> Stream.of(leitor));
-        service = new FinanceiroImportacaoServiceImpl(importacoes, financeiro, projecao, provedor, escopo, mock(AutorizacaoService.class));
+        regras = mock(FinanceiroRegraCategoriaRepository.class);
+        service = new FinanceiroImportacaoServiceImpl(importacoes, financeiro, projecao, regras, provedor, escopo, mock(AutorizacaoService.class));
         FinanceiroPessoa eu = new FinanceiroPessoa();
         eu.setId(3L);
         eu.setInAtivo(true);
@@ -156,5 +159,38 @@ class FinanceiroImportacaoServiceImplTest {
         when(importacoes.contarLancamentos(9L)).thenReturn(0);
         service.desfazer(9L);
         verify(importacoes).marcarDesfeita(9L);
+    }
+
+    @Test
+    void aprenderGravaARegraEMoveSoOsImportadosComAMesmaDescricao() {
+        FinanceiroCategoria aClassificar = new FinanceiroCategoria();
+        aClassificar.setId(21L);
+        aClassificar.setNmCategoria("A classificar");
+        aClassificar.setCdTipo("SAIDA");
+        FinanceiroCategoria lazer = new FinanceiroCategoria();
+        lazer.setId(5L);
+        lazer.setNmCategoria("Lazer");
+        lazer.setCdTipo("SAIDA");
+        when(financeiro.listarCategorias()).thenReturn(List.of(aClassificar, lazer));
+        FinanceiroLancamento igual = new FinanceiroLancamento();
+        igual.setId(1L);
+        igual.setCdTipo("SAIDA");
+        igual.setDsLancamento("PIX ENVIADO 03/12 CLUBE TESTE");
+        FinanceiroLancamento outro = new FinanceiroLancamento();
+        outro.setId(2L);
+        outro.setCdTipo("SAIDA");
+        outro.setDsLancamento("PIX ENVIADO 03/12 OUTRA PESSOA");
+        when(regras.pendentes(List.of(21L))).thenReturn(List.of(igual, outro));
+        when(regras.reclassificar(List.of(1L), List.of(21L), 5L)).thenReturn(1);
+
+        br.com.nord_tool_backend.form.FinanceiroRegraCategoriaForm form = new br.com.nord_tool_backend.form.FinanceiroRegraCategoriaForm();
+        form.setDsPadrao("pix enviado clube teste");
+        form.setCdTipo("SAIDA");
+        form.setIdCategoria(5L);
+        assertEquals(1, service.aprenderCategoria(form, 7L));
+        verify(regras).gravar(any(), org.mockito.ArgumentMatchers.eq(7L));
+
+        form.setIdCategoria(21L);
+        assertThrows(EntradaInvalidaException.class, () -> service.aprenderCategoria(form, 7L));
     }
 }

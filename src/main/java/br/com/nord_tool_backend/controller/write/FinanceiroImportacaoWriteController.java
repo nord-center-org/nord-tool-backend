@@ -4,6 +4,7 @@ import br.com.nord_tool_backend.controller.response.ApiResponseBody;
 import br.com.nord_tool_backend.controller.response.FinanceiroResponse;
 import br.com.nord_tool_backend.dto.FinanceiroImportacaoDto;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
+import br.com.nord_tool_backend.form.FinanceiroRegraCategoriaForm;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.FinanceiroImportacaoService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -15,13 +16,16 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import jakarta.validation.Valid;
 import java.io.IOException;
+import java.util.Map;
 
 @RestController
 @RequiredArgsConstructor
@@ -44,6 +48,14 @@ public class FinanceiroImportacaoWriteController implements FinanceiroResponse {
     @PostMapping("/{id}/desfazer")
     public ResponseEntity<ApiResponseBody<FinanceiroImportacaoDto>> desfazer(@PathVariable Long id) {
         return ok(service.desfazer(id));
+    }
+
+    @Operation(summary = "Ensina a categoria: grava a regra (descrição → categoria) para as próximas importações e move os "
+            + "importados em \"A classificar\" com essa descrição; devolve quantos mudaram")
+    @PostMapping("/categorias")
+    public ResponseEntity<ApiResponseBody<Map<String, Integer>>> aprender(@Valid @RequestBody FinanceiroRegraCategoriaForm form,
+            @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return ok(Map.of("qtReclassificados", service.aprenderCategoria(form, usuario == null ? null : usuario.getId())));
     }
 
     private static byte[] bytes(MultipartFile arquivo) {
