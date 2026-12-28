@@ -59,6 +59,13 @@ public class FinanceiroImportacaoWriteController implements FinanceiroResponse {
         return ok(Map.of("inTransferencia", false));
     }
 
+    @Operation(summary = "É transferência: pareia a saída e a entrada no mesmo valor, que saem dos totais de entrada e saída")
+    @PostMapping("/lancamentos/{id}/transferencia/{idPar}")
+    public ResponseEntity<ApiResponseBody<Map<String, Boolean>>> eTransferencia(@PathVariable Long id, @PathVariable Long idPar) {
+        service.confirmarTransferencia(id, idPar);
+        return ok(Map.of("inTransferencia", true));
+    }
+
     @Operation(summary = "Desfaz a importação: apaga os lançamentos dela (todos precisam estar em mês aberto)")
     @PostMapping("/{id}/desfazer")
     public ResponseEntity<ApiResponseBody<FinanceiroImportacaoDto>> desfazer(@PathVariable Long id) {

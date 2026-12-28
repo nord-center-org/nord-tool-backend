@@ -26,6 +26,9 @@ public interface FinanceiroImportacaoService {
     /** SPEC-39 E14: "Não é transferência": os dois lados saem do par e vão para "A classificar". */
     void desfazerTransferencia(Long idLancamento);
 
+    /** SPEC-39 E14: "É transferência": pareia a saída e a entrada (mesmo valor, tipos opostos) e tira dos totais. */
+    void confirmarTransferencia(Long idLancamento, Long idPar);
+
     List<FinanceiroImportacaoDto> listar();
 
     /** Apaga os lançamentos da importação que estão em mês aberto e marca a importação como desfeita. */

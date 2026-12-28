@@ -721,4 +721,61 @@ class FinanceiroImportacaoServiceImplTest {
         assertEquals("Compras", CategorizadorExtrato.categoriaParaCriar(mov("2026-11-02", "MERCADO LIVRE PEDIDO", "-80.00")).orElseThrow().nome());
         assertFalse(CategorizadorExtrato.categoriaParaCriar(mov("2026-11-02", "LOJA SEM PISTA", "-10.00")).isPresent());
     }
+
+    // ---------- revisão do Codex: manual só casa se combinar; Pix dos dois lados fica para confirmar ----------
+
+    @Test
+    void compraDiferenteNoMesmoValorDoManualNaoSomeFicaParaRevisar() {
+        usarBaseEmMemoria();
+        FinanceiroLancamento mercado = manual(1L, "2026-11-04", "Mercado", "100.00", "SAIDA", false);
+        FinanceiroImportacaoDto r = anexar("Banco Alfa", mov("2026-11-04", "POSTO EXEMPLO", "-100.00"));
+        assertEquals(0, r.getQtJaLancadas());
+        assertEquals(1, r.getQtLancadas());
+        assertEquals(1, r.getQtRevisar());
+        assertFalse(mercado.getInRealizado());
+        assertTrue(r.getAchados().stream().anyMatch(a -> "REVISAR".equals(a.getCdAchado()) && a.getDsMotivo().contains("feito à mão em 04/11/2026")));
+    }
+
+    @Test
+    void manualSemDescricaoCombinaPeloNomeDaCategoria() {
+        usarBaseEmMemoria();
+        FinanceiroLancamento aluguel = manual(1L, "2026-11-05", null, "1500.00", "SAIDA", false);
+        aluguel.setNmCategoria("Aluguel");
+        FinanceiroImportacaoDto r = anexar("Banco Alfa", mov("2026-11-06", "PAGAMENTO ALUGUEL APTO", "-1500.00"));
+        assertEquals(1, r.getQtJaLancadas());
+        assertEquals(0, r.getQtLancadas());
+        assertTrue(aluguel.getInRealizado());
+    }
+
+    @Test
+    void pixDosDoisLadosSemSinalDeContaPropriaFicaComoPossivelTransferencia() {
+        usarBaseEmMemoria();
+        anexar("Banco Alfa", mov("2026-11-21", "PIX ENVIADO LOJA EXEMPLO", "-100.00"));
+        FinanceiroImportacaoDto r = anexar("Banco Beta", mov("2026-11-21", "PIX RECEBIDO CLIENTE TESTE", "100.00"));
+        assertEquals(0, r.getQtTransferencias());
+        assertEquals(1, r.getQtRevisar());
+        verify(importacoes, never()).parear(any(), any(), any());
+        FinanceiroAchadoDto possivel = r.getAchados().stream().filter(a -> "TRANSFERENCIA_POSSIVEL".equals(a.getCdAchado())).findFirst().orElseThrow();
+        assertEquals(base.get(0).getId(), possivel.getIdLancamentoPar());
+        verify(importacoes).marcarRevisar(org.mockito.ArgumentMatchers.eq(possivel.getIdLancamento()), org.mockito.ArgumentMatchers.startsWith("Pode ser transferência"));
+    }
+
+    @Test
+    void eTransferenciaPareiaSoSaidaEEntradaNoMesmoValor() {
+        FinanceiroLancamento saida = new FinanceiroLancamento();
+        saida.setId(80L);
+        saida.setCdTipo("SAIDA");
+        saida.setVlLancamento(new BigDecimal("100.00"));
+        FinanceiroLancamento entrada = new FinanceiroLancamento();
+        entrada.setId(81L);
+        entrada.setCdTipo("ENTRADA");
+        entrada.setVlLancamento(new BigDecimal("100.00"));
+        when(financeiro.buscarLancamento(80L)).thenReturn(Optional.of(saida));
+        when(financeiro.buscarLancamento(81L)).thenReturn(Optional.of(entrada));
+        service.confirmarTransferencia(80L, 81L);
+        verify(importacoes).parear(org.mockito.ArgumentMatchers.eq(80L), org.mockito.ArgumentMatchers.eq(81L), any());
+        verify(importacoes).parear(org.mockito.ArgumentMatchers.eq(81L), org.mockito.ArgumentMatchers.eq(80L), any());
+        entrada.setVlLancamento(new BigDecimal("99.00"));
+        assertThrows(EntradaInvalidaException.class, () -> service.confirmarTransferencia(80L, 81L));
+    }
 }

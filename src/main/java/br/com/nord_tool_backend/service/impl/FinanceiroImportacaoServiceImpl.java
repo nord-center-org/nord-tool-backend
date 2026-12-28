@@ -145,7 +145,8 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
                 repetidas++;
                 continue;
             }
-            ConciliadorExtrato.Casamento casou = conferencia.conferir(m, conta);
+            Long provavel = CategorizadorExtrato.categoria(m, categorias, aprendidas).orElse(null);
+            ConciliadorExtrato.Casamento casou = conferencia.conferir(m, conta, provavel);
             if (casou.resultado() == ConciliadorExtrato.Resultado.REPETIDA) {
                 repetidas++;
                 continue;
@@ -166,7 +167,7 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
             l.setCdRequisicao(requisicao);
             l.setDtCompetencia(competencia);
             l.setDtLancamento(m.data());
-            Long categoria = CategorizadorExtrato.categoria(m, categorias, aprendidas).orElse(null);
+            Long categoria = provavel;
             Optional<CategorizadorExtrato.CategoriaNova> nova = categoria == null ? CategorizadorExtrato.categoriaParaCriar(m) : Optional.empty();
             if (nova.isPresent() && !jaExiste(nova.get(), categorias)) {
                 categoria = criarCategoria(nova.get(), categorias);
@@ -190,12 +191,17 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
                     revisar++;
                     achar(achados, "REVISAR", l, l.getDsRevisar());
                 }
-                Optional<FinanceiroLancamento> outro = pares.par(l);
-                if (outro.isPresent()) {
+                Optional<ParTransferencia.Par> par = pares.par(l);
+                if (par.isPresent() && par.get().forte()) {
                     transferencias++;
                     if (categoria == null) semCategoria--;
-                    parear(l, outro.get(), transferencia);
-                    achar(achados, "TRANSFERENCIA", l, motivoTransferencia(l, outro.get()));
+                    parear(l, par.get().outro(), transferencia);
+                    achar(achados, "TRANSFERENCIA", l, motivoTransferencia(l, par.get().outro()));
+                } else if (par.isPresent()) {
+                    String motivo = "Pode ser transferência entre suas contas: " + motivoTransferencia(l, par.get().outro()).replace(" Não conta", " Se for, ela não conta");
+                    importacoes.marcarRevisar(l.getId(), motivo.length() > 200 ? motivo.substring(0, 200) : motivo);
+                    if (!Boolean.TRUE.equals(l.getInRevisar())) revisar++;
+                    achar(achados, "TRANSFERENCIA_POSSIVEL", l, motivo).setIdLancamentoPar(par.get().outro().getId());
                 }
             } else {
                 repetidas++;
@@ -270,6 +276,25 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
         return l;
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void confirmarTransferencia(Long idLancamento, Long idPar) {
+        autorizacao.exigir(Modulo.FINANCEIRO, Acao.ESCRITA);
+        FinanceiroLancamento a = financeiro.buscarLancamento(idLancamento).orElseThrow(() -> new NaoEncontradoException("Lançamento não encontrado"));
+        FinanceiroLancamento b = financeiro.buscarLancamento(idPar).orElseThrow(() -> new NaoEncontradoException("Lançamento não encontrado"));
+        if (a.getCdTipo() == null || a.getCdTipo().equals(b.getCdTipo()) || a.getVlLancamento() == null
+                || a.getVlLancamento().compareTo(b.getVlLancamento()) != 0) {
+            throw invalido("Transferência é uma saída e uma entrada no mesmo valor");
+        }
+        if (Boolean.TRUE.equals(a.getInTransferencia()) || Boolean.TRUE.equals(b.getInTransferencia())) {
+            throw invalido("Um dos lançamentos já está em outra transferência");
+        }
+        parear(a, b, new HashMap<>());
+        importacoes.marcarRevisado(a.getId());
+        importacoes.marcarRevisado(b.getId());
+        log.info("Transferência entre contas confirmada pela pessoa");
+    }
+
     /** Os dois lados vão para "Transferência entre contas" (de entrada e de saída) e ficam fora dos totais. */
     private void parear(FinanceiroLancamento novo, FinanceiroLancamento outro, Map<String, Long> categorias) {
         importacoes.parear(novo.getId(), outro.getId(), categorias.computeIfAbsent(novo.getCdTipo(), t -> categoriaDoSistema(TRANSFERENCIA, t)));
@@ -288,15 +313,19 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
         return l.getNmConta() == null || l.getNmConta().isBlank() ? "uma conta" : l.getNmConta();
     }
 
-    private static void achar(List<FinanceiroAchadoDto> achados, String tipo, FinanceiroLancamento l, String motivo) {
-        if (achados.size() < MAXIMO_ACHADOS) {
-            achados.add(new FinanceiroAchadoDto(tipo, l.getId(), l.getDtLancamento(), l.getDsLancamento(), l.getVlLancamento(), l.getCdTipo(), motivo));
-        }
+    private static FinanceiroAchadoDto achar(List<FinanceiroAchadoDto> achados, String tipo, FinanceiroLancamento l, String motivo) {
+        FinanceiroAchadoDto a = new FinanceiroAchadoDto(tipo, l.getId(), l.getDtLancamento(), l.getDsLancamento(), l.getVlLancamento(), l.getCdTipo(), motivo, null);
+        if (achados.size() < MAXIMO_ACHADOS) achados.add(a);
+        return a;
     }
 
     private static String motivoParecida(FinanceiroLancamento outro) {
+        String dia = outro.getDtLancamento().format(DIA);
+        if (outro.getIdImportacao() == null) {
+            return "Mesmo valor de um lançamento feito à mão em " + dia + ". Se for o mesmo, apague este e marque o outro como pago.";
+        }
         String conta = outro.getNmConta() == null || outro.getNmConta().isBlank() ? "" : " (" + outro.getNmConta() + ")";
-        return "Mesmo valor de um lançamento de " + outro.getDtLancamento().format(DIA) + conta + ". Se for o mesmo, apague este.";
+        return "Mesmo valor de um lançamento de " + dia + conta + ". Se for o mesmo, apague este.";
     }
 
     /** Nome da conta como a pessoa escreveu, sem espaços sobrando; vazio vira nulo (extrato sem conta). */

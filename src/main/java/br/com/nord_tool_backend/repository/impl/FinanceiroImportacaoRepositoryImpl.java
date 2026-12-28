@@ -33,6 +33,7 @@ public class FinanceiroImportacaoRepositoryImpl implements FinanceiroImportacaoR
     private final String qCandidatos;
     private final String qConfirmar;
     private final String qRevisado;
+    private final String qRevisar;
     private final String qParear;
     private final String qSoltar;
     private final String qSoltarImportacao;
@@ -50,6 +51,7 @@ public class FinanceiroImportacaoRepositoryImpl implements FinanceiroImportacaoR
         this.qCandidatos = queries.get("SPS.FINANCEIRO.CONFERENCIA.CANDIDATOS");
         this.qConfirmar = queries.get("SPU.FINANCEIRO.CONFERENCIA.CONFIRMAR");
         this.qRevisado = queries.get("SPU.FINANCEIRO.CONFERENCIA.REVISADO");
+        this.qRevisar = queries.get("SPU.FINANCEIRO.CONFERENCIA.REVISAR");
         this.qParear = queries.get("SPU.FINANCEIRO.TRANSFERENCIA.PAREAR");
         this.qSoltar = queries.get("SPU.FINANCEIRO.TRANSFERENCIA.SOLTAR");
         this.qSoltarImportacao = queries.get("SPU.FINANCEIRO.TRANSFERENCIA.SOLTAR_DA_IMPORTACAO");
@@ -122,6 +124,12 @@ public class FinanceiroImportacaoRepositoryImpl implements FinanceiroImportacaoR
     @Override
     public void confirmar(Long idLancamento) {
         executor.executar("Erro ao conferir o extrato", () -> jdbc.update(qConfirmar, new MapSqlParameterSource("id", idLancamento)));
+    }
+
+    @Override
+    public void marcarRevisar(Long idLancamento, String motivo) {
+        executor.executar("Erro ao marcar para revisar", () -> jdbc.update(qRevisar, new MapSqlParameterSource()
+                .addValue("id", idLancamento).addValue("dsRevisar", motivo)));
     }
 
     @Override

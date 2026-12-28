@@ -18,8 +18,10 @@ import java.util.stream.Collectors;
  * Mesmo tipo e mesmo valor, de 5 dias antes a 3 depois da data do banco:
  * <ul>
  *   <li>REPETIDA: a mesma linha de outro extrato da mesma conta (descrição parecida), com até 1 dia de diferença;</li>
- *   <li>JA_LANCADA: um lançamento manual ou de recorrência (sem importação) — o mais perto da data;</li>
- *   <li>PARECIDA: outro importado no mesmo valor e data próxima, mas não igual — entra marcado "Revisar";</li>
+ *   <li>JA_LANCADA: um lançamento manual ou de recorrência (sem importação), o mais perto da data, que combina com a
+ *   movimentação pela descrição (ou pelo nome da categoria, se o manual não tem descrição) ou pela categoria provável;</li>
+ *   <li>PARECIDA: outro no mesmo valor e data próxima que não combina — entra marcado "Revisar", porque some nada é
+ *   pior do que sobrar um para apagar;</li>
  *   <li>NOVA: nada parecido.</li>
  * </ul>
  * Cada lançamento existente casa com uma movimentação só. Os da importação em curso não entram na lista, então duas
@@ -38,6 +40,7 @@ public final class ConciliadorExtrato {
     static final int DIAS_ANTES = 5;
     static final int DIAS_DEPOIS = 3;
     private static final double PARECIDA_O_BASTANTE = 0.6;
+    private static final double COMBINA_COM_MANUAL = 0.5;
     /** Palavras que todo extrato repete e não dizem de quem é o gasto. */
     private static final Set<String> GENERICAS = Set.of("compra", "compras", "cartao", "credito", "debito", "pix", "enviado",
             "enviada", "recebido", "recebida", "pagamento", "pagto", "pgto", "pag", "transferencia", "transf", "ted", "doc", "de", "da",
@@ -64,7 +67,8 @@ public final class ConciliadorExtrato {
         return fim.plusDays(DIAS_DEPOIS);
     }
 
-    public Casamento conferir(MovimentoExtrato m, String conta) {
+    /** {@code categoriaProvavel}: a categoria que a regra ou o dicionário dá para a movimentação (nula se nenhuma). */
+    public Casamento conferir(MovimentoExtrato m, String conta, Long categoriaProvavel) {
         String tipo = m.entrada() ? "ENTRADA" : "SAIDA";
         List<FinanceiroLancamento> mesmos = existentes.stream()
                 .filter(l -> !usados.contains(l.getId()) && tipo.equals(l.getCdTipo()) && l.getVlLancamento() != null
@@ -81,10 +85,18 @@ public final class ConciliadorExtrato {
                 .min(maisPerto);
         if (repetida.isPresent()) return usar(Resultado.REPETIDA, repetida.get());
         Optional<FinanceiroLancamento> manual = mesmos.stream()
-                .filter(l -> l.getIdImportacao() == null && !Boolean.TRUE.equals(l.getInTransferencia())).min(maisPerto);
+                .filter(l -> l.getIdImportacao() == null && !Boolean.TRUE.equals(l.getInTransferencia()) && combina(m, l, categoriaProvavel))
+                .min(maisPerto);
         if (manual.isPresent()) return usar(Resultado.JA_LANCADA, manual.get());
-        return mesmos.stream().filter(l -> l.getIdImportacao() != null).min(maisPerto)
+        return mesmos.stream().filter(l -> !Boolean.TRUE.equals(l.getInTransferencia())).min(maisPerto)
                 .map(l -> usar(Resultado.PARECIDA, l)).orElseGet(Casamento::nova);
+    }
+
+    /** Mercado de R$ 100 à mão não é o posto de R$ 100 do extrato: precisa combinar a descrição ou a categoria. */
+    private static boolean combina(MovimentoExtrato m, FinanceiroLancamento manual, Long categoriaProvavel) {
+        if (categoriaProvavel != null && categoriaProvavel.equals(manual.getIdCategoria())) return true;
+        String descricao = CategorizadorExtrato.padrao(manual.getDsLancamento()).isEmpty() ? manual.getNmCategoria() : manual.getDsLancamento();
+        return similaridade(m.descricao(), descricao) >= COMBINA_COM_MANUAL;
     }
 
     private Casamento usar(Resultado r, FinanceiroLancamento l) {
