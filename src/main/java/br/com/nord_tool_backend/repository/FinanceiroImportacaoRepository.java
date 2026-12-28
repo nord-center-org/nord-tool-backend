@@ -42,6 +42,9 @@ public interface FinanceiroImportacaoRepository {
     /** Antes de desfazer a importação: o outro lado das transferências dela fica para revisar. */
     void soltarDaImportacao(Long idImportacao);
 
+    /** Põe a marca "Revisar" com o motivo. */
+    void marcarRevisar(Long idLancamento, String motivo);
+
     /** Tira a marca "Revisar"; devolve 1 se o lançamento estava marcado. */
     int marcarRevisado(Long idLancamento);
 }
