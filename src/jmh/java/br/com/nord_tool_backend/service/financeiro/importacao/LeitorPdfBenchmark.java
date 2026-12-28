@@ -71,6 +71,11 @@ public class LeitorPdfBenchmark {
             doc.save(out);
             pdf = out.toByteArray();
         }
+        // A leitura ignora linhas que não reconhece: confere fora da medição que todos os lançamentos foram lidos.
+        int lidos = leitor.ler(pdf).size();
+        if (lidos != paginas * POR_PAGINA) {
+            throw new IllegalStateException("O PDF sintético rendeu " + lidos + " movimentos, esperava " + paginas * POR_PAGINA);
+        }
     }
 
     private static String real(double v) {

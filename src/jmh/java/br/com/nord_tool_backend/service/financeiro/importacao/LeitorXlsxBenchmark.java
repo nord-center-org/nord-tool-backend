@@ -56,6 +56,9 @@ public class LeitorXlsxBenchmark {
             wb.write(out);
             planilha = out.toByteArray();
         }
+        // A leitura ignora linhas que não reconhece: confere fora da medição que todas as linhas foram lidas.
+        int lidas = leitor.ler(planilha).size();
+        if (lidas != linhas) throw new IllegalStateException("A planilha sintética rendeu " + lidas + " movimentos, esperava " + linhas);
     }
 
     @Benchmark
