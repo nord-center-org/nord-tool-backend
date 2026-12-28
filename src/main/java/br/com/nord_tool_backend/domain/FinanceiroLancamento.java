@@ -27,6 +27,14 @@ public class FinanceiroLancamento extends GlobalDomain {
     private Long idRecorrencia;
     /** Preenchido nos lançamentos criados por uma importação de extrato (SPEC-39). */
     private Long idImportacao;
+    /** SPEC-39 E13: conta de onde veio o extrato (nula nos manuais). */
+    private String nmConta;
+    /** SPEC-39 E13: entrou, mas parece com outro lançamento; a pessoa mantém ou apaga. */
+    private Boolean inRevisar;
+    private String dsRevisar;
+    /** SPEC-39 E14: saída numa conta e entrada na outra da própria pessoa; fica fora dos totais. */
+    private Boolean inTransferencia;
+    private Long idLancamentoPar;
     private Integer nrParcela;
     private Integer qtParcela;
     private Long idUsuarioCriacao;

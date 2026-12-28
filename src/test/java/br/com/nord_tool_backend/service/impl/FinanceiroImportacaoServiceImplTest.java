@@ -56,6 +56,9 @@ import br.com.nord_tool_backend.service.financeiro.importacao.ExtratoIlegivelExc
 import br.com.nord_tool_backend.service.financeiro.importacao.LeitorCsv;
 import br.com.nord_tool_backend.service.financeiro.importacao.LeitorOfx;
 import br.com.nord_tool_backend.service.financeiro.importacao.LeitorXlsx;
+import br.com.nord_tool_backend.service.financeiro.importacao.ConciliadorExtrato;
+import br.com.nord_tool_backend.exception.NaoEncontradoException;
+import static org.mockito.Mockito.doAnswer;
 import br.com.nord_tool_backend.service.financeiro.importacao.LeituraTabela;
 
 /** Dados fictícios: nenhum extrato real. */
@@ -448,5 +451,164 @@ class FinanceiroImportacaoServiceImplTest {
         assertEquals(LocalDate.of(2027, 1, 5), m.get(1).data());
         assertEquals(new BigDecimal("4000.00"), m.get(1).valor());
         assertEquals(LocalDate.of(2027, 1, 7), m.get(2).data());
+    }
+
+    // ---------- SPEC-39 E13: conferência como contador, com dois bancos fictícios ----------
+
+    /** Um "banco de dados" em memória: o que o extrato lança passa a valer para a próxima conferência. */
+    private final List<FinanceiroLancamento> base = new ArrayList<>();
+    private long proximaImportacao = 40L;
+
+    private void usarBaseEmMemoria() {
+        doAnswer(i -> ++proximaImportacao).when(importacoes).inserir(any());
+        when(importacoes.candidatos(any(), any())).thenAnswer(i -> {
+            LocalDate de = i.getArgument(0);
+            LocalDate ate = i.getArgument(1);
+            return base.stream().filter(l -> !l.getDtLancamento().isBefore(de) && !l.getDtLancamento().isAfter(ate)).toList();
+        });
+        doAnswer(i -> {
+            FinanceiroLancamento l = i.getArgument(0);
+            if (!gravados.add(l.getCdRequisicao())) return Optional.empty();
+            FinanceiroLancamento salvo = copia(l, 500L + base.size());
+            salvo.setCdTipo(l.getIdCategoria() == 20L ? "ENTRADA" : "SAIDA");
+            base.add(salvo);
+            return Optional.of(salvo.getId());
+        }).when(financeiro).inserirLancamento(any());
+        doAnswer(i -> {
+            base.stream().filter(l -> l.getId().equals(i.getArgument(0))).forEach(l -> l.setInRealizado(true));
+            return null;
+        }).when(importacoes).confirmar(any());
+    }
+
+    private static FinanceiroLancamento copia(FinanceiroLancamento l, Long id) {
+        FinanceiroLancamento c = new FinanceiroLancamento();
+        c.setId(id);
+        c.setDtLancamento(l.getDtLancamento());
+        c.setDsLancamento(l.getDsLancamento());
+        c.setVlLancamento(l.getVlLancamento());
+        c.setIdImportacao(l.getIdImportacao());
+        c.setNmConta(l.getNmConta());
+        c.setInRealizado(l.getInRealizado());
+        c.setInRevisar(l.getInRevisar());
+        c.setIdCategoria(l.getIdCategoria());
+        return c;
+    }
+
+    private FinanceiroLancamento manual(long id, String data, String descricao, String valor, String tipo, boolean pago) {
+        FinanceiroLancamento l = new FinanceiroLancamento();
+        l.setId(id);
+        l.setDtLancamento(LocalDate.parse(data));
+        l.setDsLancamento(descricao);
+        l.setVlLancamento(new BigDecimal(valor));
+        l.setCdTipo(tipo);
+        l.setInRealizado(pago);
+        base.add(l);
+        return l;
+    }
+
+    private FinanceiroImportacaoDto anexar(String conta, MovimentoExtrato... movimentos) {
+        lidos.clear();
+        lidos.addAll(List.of(movimentos));
+        return service.importar("extrato.teste", new byte[]{1}, null, conta, 7L);
+    }
+
+    @Test
+    void lancamentoManualIgualNaoDuplicaEPassaAPago() {
+        usarBaseEmMemoria();
+        FinanceiroLancamento mercado = manual(1L, "2026-11-02", "Mercado da semana", "87.40", "SAIDA", false);
+        FinanceiroImportacaoDto r = anexar("Banco Alfa", mov("2026-11-04", "COMPRA CARTAO MERCADO EXEMPLO", "-87.40"));
+        assertEquals(0, r.getQtLancadas());
+        assertEquals(1, r.getQtJaLancadas());
+        assertTrue(mercado.getInRealizado());
+        assertEquals("JA_LANCADA", r.getAchados().get(0).getCdAchado());
+        assertEquals(1L, r.getAchados().get(0).getIdLancamento());
+    }
+
+    @Test
+    void duasComprasIguaisNoExtratoComUmaLancadaAMaoEntraSoAOutra() {
+        usarBaseEmMemoria();
+        manual(1L, "2026-11-05", "Café", "6.50", "SAIDA", true);
+        FinanceiroImportacaoDto r = anexar("Banco Alfa", mov("2026-11-05", "CAFE EXEMPLO", "-6.50"), mov("2026-11-05", "CAFE EXEMPLO", "-6.50"));
+        assertEquals(1, r.getQtJaLancadas());
+        assertEquals(1, r.getQtLancadas());
+        assertEquals(0, r.getQtRevisar());
+    }
+
+    @Test
+    void duasComprasIguaisLegitimasEntramAsDuasSemRevisar() {
+        usarBaseEmMemoria();
+        FinanceiroImportacaoDto r = anexar("Banco Alfa", mov("2026-11-06", "LANCHONETE EXEMPLO", "-18.00"), mov("2026-11-06", "LANCHONETE EXEMPLO", "-18.00"));
+        assertEquals(2, r.getQtLancadas());
+        assertEquals(0, r.getQtRevisar());
+    }
+
+    @Test
+    void extratoDaMesmaContaQueSeSobrepoeComOutraDescricaoNaoRepete() {
+        usarBaseEmMemoria();
+        anexar("Banco Alfa", mov("2026-11-10", "PADARIA EXEMPLO", "-12.00"), mov("2026-11-11", "POSTO EXEMPLO", "-150.00"));
+        FinanceiroImportacaoDto r = anexar(" banco  alfa ", mov("2026-11-10", "COMPRA PADARIA EXEMPLO CENTRO 1234", "-12.00"), mov("2026-11-20", "LIVRARIA EXEMPLO", "-40.00"));
+        assertEquals(1, r.getQtRepetidas());
+        assertEquals(1, r.getQtLancadas());
+    }
+
+    @Test
+    void parecidaDeOutroBancoEntraMarcadaParaRevisar() {
+        usarBaseEmMemoria();
+        anexar("Banco Alfa", mov("2026-11-12", "LOJA EXEMPLO", "-50.00"));
+        FinanceiroImportacaoDto r = anexar("Banco Beta", mov("2026-11-13", "FARMACIA TESTE", "-50.00"));
+        assertEquals(1, r.getQtLancadas());
+        assertEquals(1, r.getQtRevisar());
+        FinanceiroLancamento novo = base.get(base.size() - 1);
+        assertTrue(novo.getInRevisar());
+        assertEquals("Banco Beta", novo.getNmConta());
+        assertEquals("REVISAR", r.getAchados().get(0).getCdAchado());
+        assertTrue(r.getAchados().get(0).getDsMotivo().contains("12/11/2026"));
+    }
+
+    @Test
+    void oMesmoGastoEmDoisBancosNaoSomeComoRepetido() {
+        usarBaseEmMemoria();
+        anexar("Banco Alfa", mov("2026-11-01", "TARIFA PACOTE SERVICOS", "-30.00"));
+        FinanceiroImportacaoDto r = anexar("Banco Beta", mov("2026-11-01", "TARIFA PACOTE SERVICOS", "-30.00"));
+        assertEquals(1, r.getQtLancadas());
+        assertEquals(0, r.getQtRepetidas());
+        assertEquals(1, r.getQtRevisar());
+    }
+
+    @Test
+    void manualForaDaJanelaDeDiasNaoCasa() {
+        usarBaseEmMemoria();
+        manual(1L, "2026-11-01", "Mercado", "87.40", "SAIDA", false);
+        FinanceiroImportacaoDto r = anexar("Banco Alfa", mov("2026-11-09", "MERCADO EXEMPLO", "-87.40"));
+        assertEquals(1, r.getQtLancadas());
+        assertEquals(0, r.getQtJaLancadas());
+    }
+
+    @Test
+    void entradaNaoCasaComSaidaDoMesmoValor() {
+        usarBaseEmMemoria();
+        manual(1L, "2026-11-05", "Aluguel", "1500.00", "SAIDA", false);
+        FinanceiroImportacaoDto r = anexar("Banco Alfa", mov("2026-11-05", "PIX RECEBIDO FULANO TESTE", "1500.00"));
+        assertEquals(1, r.getQtLancadas());
+        assertEquals(0, r.getQtJaLancadas());
+    }
+
+    @Test
+    void revisadoSemMarcaAvisaQueNaoAchou() {
+        when(importacoes.marcarRevisado(5L)).thenReturn(0);
+        assertThrows(NaoEncontradoException.class, () -> service.marcarRevisado(5L));
+        when(importacoes.marcarRevisado(6L)).thenReturn(1);
+        service.marcarRevisado(6L);
+        verify(importacoes).marcarRevisado(6L);
+    }
+
+    @Test
+    void similaridadeIgnoraPalavrasGenericasDoExtrato() {
+        assertEquals(1.0, ConciliadorExtrato.similaridade("Mercado Exemplo", "COMPRA CARTAO MERCADO EXEMPLO 0312"));
+        assertEquals(0.0, ConciliadorExtrato.similaridade("PIX ENVIADO LOJA", "PIX ENVIADO FARMACIA"));
+        assertTrue(ConciliadorExtrato.mesmaConta(null, "Banco Alfa"));
+        assertFalse(ConciliadorExtrato.mesmaConta("Banco Alfa", "Banco Beta"));
+        assertEquals("Banco Alfa", FinanceiroImportacaoServiceImpl.conta("  Banco   Alfa "));
+        assertEquals(null, FinanceiroImportacaoServiceImpl.conta("   "));
     }
 }

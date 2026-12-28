@@ -35,13 +35,21 @@ public class FinanceiroImportacaoWriteController implements FinanceiroResponse {
 
     private final FinanceiroImportacaoService service;
 
-    @Operation(summary = "Importa um extrato (OFX, CSV ou XLSX até 5 MB): cada movimentação vira um lançamento realizado, "
-            + "sem duplicar o que já entrou. O arquivo não é guardado")
+    @Operation(summary = "Importa um extrato (OFX, CSV, XLSX ou PDF até 5 MB) de uma conta: confere cada movimentação contra o que "
+            + "já está lançado (inclusive à mão), lança o resto como realizado e devolve o que achou. O arquivo não é guardado")
     @ResponseStatus(HttpStatus.CREATED)
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponseBody<FinanceiroImportacaoDto>> importar(@RequestParam("arquivo") MultipartFile arquivo,
-            @RequestParam(value = "idPessoa", required = false) Long idPessoa, @AuthenticationPrincipal UsuarioAutenticado usuario) {
-        return created(service.importar(arquivo.getOriginalFilename(), bytes(arquivo), idPessoa, usuario == null ? null : usuario.getId()));
+            @RequestParam(value = "idPessoa", required = false) Long idPessoa, @RequestParam(value = "conta", required = false) String conta,
+            @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return created(service.importar(arquivo.getOriginalFilename(), bytes(arquivo), idPessoa, conta, usuario == null ? null : usuario.getId()));
+    }
+
+    @Operation(summary = "Tira a marca \"Revisar\" de um lançamento importado que a pessoa conferiu e está certo")
+    @PostMapping("/lancamentos/{id}/revisado")
+    public ResponseEntity<ApiResponseBody<Map<String, Boolean>>> revisado(@PathVariable Long id) {
+        service.marcarRevisado(id);
+        return ok(Map.of("inRevisado", true));
     }
 
     @Operation(summary = "Desfaz a importação: apaga os lançamentos dela (todos precisam estar em mês aberto)")
