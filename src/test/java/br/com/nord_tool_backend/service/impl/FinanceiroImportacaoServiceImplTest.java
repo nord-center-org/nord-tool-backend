@@ -9,6 +9,7 @@ import br.com.nord_tool_backend.dto.FinanceiroImportacaoDto;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.repository.FinanceiroImportacaoRepository;
 import br.com.nord_tool_backend.repository.FinanceiroProjecaoRepository;
+import br.com.nord_tool_backend.repository.FinanceiroRegraCategoriaRepository;
 import br.com.nord_tool_backend.repository.FinanceiroRepository;
 import br.com.nord_tool_backend.security.EscopoDono;
 import br.com.nord_tool_backend.service.AutorizacaoService;
@@ -39,6 +40,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import br.com.nord_tool_backend.domain.FinanceiroRegraCategoria;
+import br.com.nord_tool_backend.service.financeiro.importacao.CategorizadorExtrato;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -59,6 +62,7 @@ class FinanceiroImportacaoServiceImplTest {
     private FinanceiroImportacaoRepository importacoes;
     private FinanceiroRepository financeiro;
     private FinanceiroProjecaoRepository projecao;
+    private FinanceiroRegraCategoriaRepository regras;
     private EscopoDono escopo;
     private final List<MovimentoExtrato> lidos = new ArrayList<>();
     private final Set<String> gravados = new HashSet<>();
@@ -79,7 +83,8 @@ class FinanceiroImportacaoServiceImplTest {
         @SuppressWarnings("unchecked")
         ObjectProvider<LeitorExtrato> provedor = mock(ObjectProvider.class);
         when(provedor.orderedStream()).thenAnswer(i -> Stream.of(leitor));
-        service = new FinanceiroImportacaoServiceImpl(importacoes, financeiro, projecao, provedor, escopo, mock(AutorizacaoService.class));
+        regras = mock(FinanceiroRegraCategoriaRepository.class);
+        service = new FinanceiroImportacaoServiceImpl(importacoes, financeiro, projecao, regras, provedor, escopo, mock(AutorizacaoService.class));
         FinanceiroPessoa eu = new FinanceiroPessoa();
         eu.setId(3L);
         eu.setInAtivo(true);
@@ -169,6 +174,90 @@ class FinanceiroImportacaoServiceImplTest {
         when(importacoes.contarLancamentos(9L)).thenReturn(0);
         service.desfazer(9L);
         verify(importacoes).marcarDesfeita(9L);
+    }
+
+    @Test
+    void aprenderGravaARegraEMoveSoOsImportadosComAMesmaDescricao() {
+        FinanceiroCategoria aClassificar = new FinanceiroCategoria();
+        aClassificar.setId(21L);
+        aClassificar.setNmCategoria("A classificar");
+        aClassificar.setCdTipo("SAIDA");
+        FinanceiroCategoria lazer = new FinanceiroCategoria();
+        lazer.setId(5L);
+        lazer.setNmCategoria("Lazer");
+        lazer.setCdTipo("SAIDA");
+        when(financeiro.listarCategorias()).thenReturn(List.of(aClassificar, lazer));
+        FinanceiroLancamento igual = new FinanceiroLancamento();
+        igual.setId(1L);
+        igual.setCdTipo("SAIDA");
+        igual.setDsLancamento("PIX ENVIADO 03/12 CLUBE TESTE");
+        FinanceiroLancamento outro = new FinanceiroLancamento();
+        outro.setId(2L);
+        outro.setCdTipo("SAIDA");
+        outro.setDsLancamento("PIX ENVIADO 03/12 OUTRA PESSOA");
+        when(regras.pendentes(List.of(21L))).thenReturn(List.of(igual, outro));
+        when(regras.reclassificar(List.of(1L), List.of(21L), 5L)).thenReturn(1);
+
+        br.com.nord_tool_backend.form.FinanceiroRegraCategoriaForm form = new br.com.nord_tool_backend.form.FinanceiroRegraCategoriaForm();
+        form.setDsPadrao("pix enviado clube teste");
+        form.setCdTipo("SAIDA");
+        form.setIdCategoria(5L);
+        assertEquals(1, service.aprenderCategoria(form, 7L));
+        verify(regras).gravar(any(), org.mockito.ArgumentMatchers.eq(7L));
+
+        form.setIdCategoria(21L);
+        assertThrows(EntradaInvalidaException.class, () -> service.aprenderCategoria(form, 7L));
+    }
+
+    // ---------- CategorizadorExtrato (pela política de testes, fica no teste do ServiceImpl) ----------
+
+
+    private static FinanceiroCategoria cat(long id, String nome, String tipo) {
+        FinanceiroCategoria c = new FinanceiroCategoria();
+        c.setId(id);
+        c.setNmCategoria(nome);
+        c.setCdTipo(tipo);
+        c.setInAtivo(true);
+        return c;
+    }
+
+    private static final List<FinanceiroCategoria> CATEGORIAS = List.of(cat(1, "Salário", "ENTRADA"), cat(2, "Moradia", "SAIDA"),
+            cat(3, "Assinaturas", "SAIDA"), cat(4, "Contas da casa", "SAIDA"), cat(5, "Lazer", "SAIDA"));
+
+    private static MovimentoExtrato m(String d, String v) {
+        return new MovimentoExtrato(LocalDate.of(2026, 11, 5), d, new BigDecimal(v));
+    }
+
+    @Test
+    void palavrasComunsVaoParaAsCategoriasQueAPessoaTem() {
+        assertEquals(Optional.of(1L), CategorizadorExtrato.categoria(m("CRED SALARIO EMPRESA FICTICIA", "5000"), CATEGORIAS, List.of()));
+        assertEquals(Optional.of(3L), CategorizadorExtrato.categoria(m("NETFLIX.COM 11/2026", "-39.90"), CATEGORIAS, List.of()));
+        assertEquals(Optional.of(4L), CategorizadorExtrato.categoria(m("DEB AUT ENERGIA ELETRICA", "-180"), CATEGORIAS, List.of()));
+        // sem categoria "Mercado" cadastrada: fica para classificar
+        assertEquals(Optional.empty(), CategorizadorExtrato.categoria(m("SUPERMERCADO EXEMPLO", "-80"), CATEGORIAS, List.of()));
+        // tipo diferente não casa: entrada com "aluguel" não vira Moradia
+        assertEquals(Optional.empty(), CategorizadorExtrato.categoria(m("ALUGUEL RECEBIDO", "1200"), CATEGORIAS, List.of()));
+    }
+
+    @Test
+    void regraDaPessoaVemAntesDaPalavraComumEAMaisLongaGanha() {
+        FinanceiroRegraCategoria geral = new FinanceiroRegraCategoria();
+        geral.setDsPadrao("pix enviado");
+        geral.setCdTipo("SAIDA");
+        geral.setIdCategoria(4L);
+        FinanceiroRegraCategoria especifica = new FinanceiroRegraCategoria();
+        especifica.setDsPadrao("pix enviado clube teste");
+        especifica.setCdTipo("SAIDA");
+        especifica.setIdCategoria(5L);
+        List<FinanceiroRegraCategoria> regras = List.of(especifica, geral);
+        assertEquals(Optional.of(5L), CategorizadorExtrato.categoria(m("PIX ENVIADO 03/12 CLUBE TESTE", "-50"), CATEGORIAS, regras));
+        assertEquals(Optional.of(4L), CategorizadorExtrato.categoria(m("PIX ENVIADO 04/12 OUTRA PESSOA", "-50"), CATEGORIAS, regras));
+    }
+
+    @Test
+    void padraoTiraNumerosAcentoEPontuacao() {
+        assertEquals("pix enviado joao", CategorizadorExtrato.padrao("PIX ENVIADO 27/11 JOÃO - 123"));
+        assertEquals("", CategorizadorExtrato.padrao("12/11 123"));
     }
 
     // ---------- LeitoresExtrato (pela política de testes, fica no teste do ServiceImpl) ----------

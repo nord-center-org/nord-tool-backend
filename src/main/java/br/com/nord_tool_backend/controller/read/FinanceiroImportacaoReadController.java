@@ -3,6 +3,7 @@ package br.com.nord_tool_backend.controller.read;
 import br.com.nord_tool_backend.controller.response.ApiResponseBody;
 import br.com.nord_tool_backend.controller.response.FinanceiroResponse;
 import br.com.nord_tool_backend.dto.FinanceiroImportacaoDto;
+import br.com.nord_tool_backend.dto.FinanceiroSugestaoCategoriaDto;
 import br.com.nord_tool_backend.service.FinanceiroImportacaoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,5 +27,11 @@ public class FinanceiroImportacaoReadController implements FinanceiroResponse {
     @GetMapping
     public ResponseEntity<ApiResponseBody<List<FinanceiroImportacaoDto>>> listar() {
         return ok(service.listar());
+    }
+
+    @Operation(summary = "Importados ainda em \"A classificar\", agrupados pela descrição, para ensinar a categoria")
+    @GetMapping("/categorias")
+    public ResponseEntity<ApiResponseBody<List<FinanceiroSugestaoCategoriaDto>>> sugestoes() {
+        return ok(service.sugestoesDeCategoria());
     }
 }
