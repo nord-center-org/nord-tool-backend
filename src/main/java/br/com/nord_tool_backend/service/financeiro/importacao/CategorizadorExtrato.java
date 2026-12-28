@@ -84,14 +84,15 @@ public final class CategorizadorExtrato {
                 return Optional.of(r.getIdCategoria());
             }
         }
-        for (Palavra p : PADRAO) {
-            if (!p.tipo().equals(tipo) || p.palavras().stream().noneMatch(w -> texto.contains(" " + w.trim() + " "))) continue;
-            for (String nome : p.categorias()) {
-                Optional<Long> achada = categorias.stream()
-                        .filter(c -> tipo.equals(c.getCdTipo()) && !Boolean.FALSE.equals(c.getInAtivo()) && padrao(c.getNmCategoria()).equals(nome))
-                        .map(FinanceiroCategoria::getId).findFirst();
-                if (achada.isPresent()) return achada;
-            }
+        // o primeiro tipo de gasto reconhecido decide: sem categoria para ele, a E15 cria (em vez de cair num tipo errado)
+        Optional<Palavra> grupo = PADRAO.stream()
+                .filter(p -> p.tipo().equals(tipo) && p.palavras().stream().anyMatch(w -> texto.contains(" " + w.trim() + " "))).findFirst();
+        if (grupo.isEmpty()) return Optional.empty();
+        for (String nome : grupo.get().categorias()) {
+            Optional<Long> achada = categorias.stream()
+                    .filter(c -> tipo.equals(c.getCdTipo()) && !Boolean.FALSE.equals(c.getInAtivo()) && padrao(c.getNmCategoria()).equals(nome))
+                    .map(FinanceiroCategoria::getId).findFirst();
+            if (achada.isPresent()) return achada;
         }
         return Optional.empty();
     }
