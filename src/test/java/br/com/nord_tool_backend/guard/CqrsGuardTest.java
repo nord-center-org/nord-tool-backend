@@ -52,7 +52,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * confere as anotações da implementação de cada serviço chamado. Ela vê a chamada direta do controller; o que um
  * serviço chama por dentro fica com o banco, que recusa gravar numa transação {@code readOnly}.
  * A guarda também confere o que o serviço faz dentro da própria classe: chamar um método de repository que grava, ou
- * ler o banco sem transação {@code readOnly}, reprova. Exceções fechadas, com o motivo, em {@link #GET_QUE_GRAVA} e
+ * ler o banco sem transação {@code readOnly}, reprova.
+ * <p>Limites: é detecção de padrões conhecidos, não análise do SQL. Acesso ao banco é chamada a um tipo de
+ * {@code repository/} ou a {@code JdbcTemplate}; gravação é reconhecida pelo nome do método ({@link #GRAVA}), então
+ * um {@code INSERT ... RETURNING} dentro de um {@code queryForObject} passa despercebido aqui. Interface sem
+ * implementação {@code @Service} encontrada fica de fora. O que escapa daqui esbarra na transação {@code readOnly},
+ * que o Postgres recusa para gravação. Exceções fechadas, com o motivo, em {@link #GET_QUE_GRAVA} e
  * {@link #LEITURA_QUE_GRAVA}.
  */
 class CqrsGuardTest {
