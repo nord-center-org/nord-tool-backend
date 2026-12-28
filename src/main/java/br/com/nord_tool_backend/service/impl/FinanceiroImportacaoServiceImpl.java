@@ -103,7 +103,7 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
         FinanceiroPessoa dePessoa = pessoa(idPessoa);
         Long pessoa = dePessoa.getId();
         Map<String, Long> aClassificar = new HashMap<>();
-        List<FinanceiroCategoria> categorias = financeiro.listarCategorias();
+        List<FinanceiroCategoria> categorias = new ArrayList<>(financeiro.listarCategorias());
         List<FinanceiroRegraCategoria> aprendidas = regras.listar();
         Long dono = escopo.dono();
         String conta = conta(nmConta);
@@ -130,6 +130,7 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
         int jaLancadas = 0;
         int revisar = 0;
         int transferencias = 0;
+        int categoriasNovas = 0;
         List<FinanceiroAchadoDto> achados = new ArrayList<>();
         for (MovimentoExtrato m : movimentos) {
             String chave = chave(dono, conta, m);
@@ -166,6 +167,12 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
             l.setDtCompetencia(competencia);
             l.setDtLancamento(m.data());
             Long categoria = CategorizadorExtrato.categoria(m, categorias, aprendidas).orElse(null);
+            Optional<CategorizadorExtrato.CategoriaNova> nova = categoria == null ? CategorizadorExtrato.categoriaParaCriar(m) : Optional.empty();
+            if (nova.isPresent() && !jaExiste(nova.get(), categorias)) {
+                categoria = criarCategoria(nova.get(), categorias);
+                categoriasNovas++;
+                achar(achados, "CATEGORIA_NOVA", lancamentoDe(m, tipo), "Categoria nova criada a partir do extrato: " + nova.get().nome());
+            }
             l.setIdCategoria(categoria != null ? categoria : aClassificar.computeIfAbsent(tipo, this::categoriaAClassificar));
             l.setIdPessoa(pessoa);
             l.setDsLancamento(descricao(m.descricao()));
@@ -204,6 +211,7 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
         imp.setQtJaLancadas(jaLancadas);
         imp.setQtRevisar(revisar);
         imp.setQtTransferencias(transferencias);
+        imp.setQtCategoriasNovas(categoriasNovas);
         importacoes.gravarTotais(imp);
         log.info("Extrato importado: formato={}, linhas={}, lancadas={}, repetidas={}, jaLancadas={}, revisar={}, mesFechado={}",
                 leitor.formato(), movimentos.size(), lancadas, repetidas, jaLancadas, revisar, mesFechado);
@@ -231,6 +239,35 @@ public class FinanceiroImportacaoServiceImpl implements FinanceiroImportacaoServ
             financeiro.buscarLancamento(l.getIdLancamentoPar()).ifPresent(p -> importacoes.soltar(p.getId(), categoriaAClassificar(p.getCdTipo())));
         }
         log.info("Transferência entre contas desfeita pela pessoa");
+    }
+
+    /** Uma categoria com esse nome que a pessoa desativou não volta sozinha: o lançamento fica em "A classificar". */
+    private static boolean jaExiste(CategorizadorExtrato.CategoriaNova nova, List<FinanceiroCategoria> categorias) {
+        String nome = CategorizadorExtrato.padrao(nova.nome());
+        return categorias.stream().anyMatch(c -> nova.tipo().equals(c.getCdTipo()) && nome.equals(CategorizadorExtrato.padrao(c.getNmCategoria())));
+    }
+
+    /** Cria a categoria e a põe na lista em uso, para as próximas linhas do mesmo extrato caírem nela. */
+    private Long criarCategoria(CategorizadorExtrato.CategoriaNova nova, List<FinanceiroCategoria> categorias) {
+        FinanceiroCategoria c = new FinanceiroCategoria();
+        c.setNmCategoria(nova.nome());
+        c.setCdTipo(nova.tipo());
+        c.setCdProjecao(nova.projecao());
+        c.setInFixa(false);
+        c.setNrOrdem(50);
+        c.setInAtivo(true);
+        c.setId(financeiro.inserirCategoria(c));
+        categorias.add(c);
+        return c.getId();
+    }
+
+    private static FinanceiroLancamento lancamentoDe(MovimentoExtrato m, String tipo) {
+        FinanceiroLancamento l = new FinanceiroLancamento();
+        l.setDtLancamento(m.data());
+        l.setDsLancamento(descricao(m.descricao()));
+        l.setVlLancamento(m.valor().abs());
+        l.setCdTipo(tipo);
+        return l;
     }
 
     /** Os dois lados vão para "Transferência entre contas" (de entrada e de saída) e ficam fora dos totais. */

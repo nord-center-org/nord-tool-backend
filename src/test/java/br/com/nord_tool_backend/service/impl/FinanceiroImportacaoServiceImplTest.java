@@ -113,7 +113,7 @@ class FinanceiroImportacaoServiceImplTest {
 
     @Test
     void lancaCadaMovimentacaoRealizadaComOSinalVirandoTipo() {
-        lidos.addAll(List.of(mov("2026-11-03", "PIX RECEBIDO FULANO TESTE", "1500.00"), mov("2026-11-04", "MERCADO EXEMPLO", "-87.40")));
+        lidos.addAll(List.of(mov("2026-11-03", "PIX RECEBIDO FULANO TESTE", "1500.00"), mov("2026-11-04", "COMERCIO EXEMPLO", "-87.40")));
         FinanceiroImportacaoDto r = service.importar("extrato.teste", new byte[]{1}, null, 7L);
 
         ArgumentCaptor<FinanceiroLancamento> c = ArgumentCaptor.forClass(FinanceiroLancamento.class);
@@ -556,7 +556,7 @@ class FinanceiroImportacaoServiceImplTest {
     void parecidaDeOutroBancoEntraMarcadaParaRevisar() {
         usarBaseEmMemoria();
         anexar("Banco Alfa", mov("2026-11-12", "LOJA EXEMPLO", "-50.00"));
-        FinanceiroImportacaoDto r = anexar("Banco Beta", mov("2026-11-13", "FARMACIA TESTE", "-50.00"));
+        FinanceiroImportacaoDto r = anexar("Banco Beta", mov("2026-11-13", "COMERCIO TESTE", "-50.00"));
         assertEquals(1, r.getQtLancadas());
         assertEquals(1, r.getQtRevisar());
         FinanceiroLancamento novo = base.get(base.size() - 1);
@@ -674,5 +674,51 @@ class FinanceiroImportacaoServiceImplTest {
         verify(importacoes).soltar(71L, 20L);
         l.setInTransferencia(false);
         assertThrows(EntradaInvalidaException.class, () -> service.desfazerTransferencia(70L));
+    }
+
+    // ---------- SPEC-39 E15: categorias criadas a partir dos lançamentos ----------
+
+    @Test
+    void criaACategoriaQueFaltaEUsaNasProximasLinhas() {
+        usarBaseEmMemoria();
+        List<FinanceiroCategoria> criadas = new ArrayList<>();
+        doAnswer(i -> {
+            FinanceiroCategoria c = i.getArgument(0);
+            criadas.add(c);
+            return 60L + criadas.size();
+        }).when(financeiro).inserirCategoria(any());
+        FinanceiroImportacaoDto r = anexar("Banco Alfa", mov("2026-11-02", "DROGARIA EXEMPLO", "-35.90"), mov("2026-11-09", "DROGA RAIA LOJA 12", "-12.00"),
+                mov("2026-11-10", "PETZ LOJA TESTE", "-99.00"), mov("2026-11-11", "LOJA SEM PISTA", "-10.00"));
+        assertEquals(2, r.getQtCategoriasNovas());
+        assertEquals("Saúde", criadas.get(0).getNmCategoria());
+        assertEquals("SAIDA", criadas.get(0).getCdTipo());
+        assertEquals("VARIAVEL_MEDIA", criadas.get(0).getCdProjecao());
+        assertEquals("Pets", criadas.get(1).getNmCategoria());
+        assertEquals(61L, base.get(0).getIdCategoria());
+        assertEquals(61L, base.get(1).getIdCategoria());
+        assertEquals(1, r.getQtAClassificar());
+        assertEquals("CATEGORIA_NOVA", r.getAchados().get(0).getCdAchado());
+    }
+
+    @Test
+    void categoriaQueAPessoaDesativouNaoVoltaSozinha() {
+        FinanceiroCategoria saude = new FinanceiroCategoria();
+        saude.setId(30L);
+        saude.setNmCategoria("Saúde");
+        saude.setCdTipo("SAIDA");
+        saude.setInAtivo(false);
+        when(financeiro.listarCategorias()).thenReturn(List.of(saude));
+        usarBaseEmMemoria();
+        FinanceiroImportacaoDto r = anexar("Banco Alfa", mov("2026-11-02", "DROGARIA EXEMPLO", "-35.90"));
+        assertEquals(0, r.getQtCategoriasNovas());
+        assertEquals(1, r.getQtAClassificar());
+    }
+
+    @Test
+    void reconheceEntradasComunsParaCriar() {
+        assertEquals("Estornos", CategorizadorExtrato.categoriaParaCriar(mov("2026-11-02", "ESTORNO COMPRA LOJA", "20.00")).orElseThrow().nome());
+        assertEquals("Rendimentos", CategorizadorExtrato.categoriaParaCriar(mov("2026-11-02", "RENDIMENTO POUPANCA", "3.10")).orElseThrow().nome());
+        assertEquals("Compras", CategorizadorExtrato.categoriaParaCriar(mov("2026-11-02", "MERCADO LIVRE PEDIDO", "-80.00")).orElseThrow().nome());
+        assertFalse(CategorizadorExtrato.categoriaParaCriar(mov("2026-11-02", "LOJA SEM PISTA", "-10.00")).isPresent());
     }
 }
