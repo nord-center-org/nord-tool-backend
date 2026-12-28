@@ -46,7 +46,7 @@ public class LeitorOfx implements LeitorExtrato {
             if (data.isEmpty() || valor.isEmpty() || valor.get().signum() == 0) continue;
             String memo = tag(bloco, "MEMO").orElse("");
             String nome = tag(bloco, "NAME").orElse("");
-            String descricao = memo.isBlank() ? nome : (nome.isBlank() || memo.contains(nome) ? memo : nome + " " + memo);
+            String descricao = memo.isBlank() ? nome : nome.isBlank() || memo.contains(nome) ? memo : nome + " " + memo;
             lista.add(new MovimentoExtrato(data.get(), descricao.trim(), valor.get()));
         }
         if (lista.isEmpty() && !texto.toUpperCase(Locale.ROOT).contains("<STMTTRN>")) {

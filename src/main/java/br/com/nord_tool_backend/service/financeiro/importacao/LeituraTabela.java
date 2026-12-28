@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  * Lê um extrato em tabela (CSV ou XLSX): acha a linha de cabeçalho e as colunas de data, descrição e valor
  * (ou crédito e débito) pelo nome, em qualquer banco. Linhas de saldo e sem data ou valor ficam de fora.
  */
-final class LeituraTabela {
+public final class LeituraTabela {
 
     private static final int LINHAS_PARA_CABECALHO = 30;
     private static final Pattern SALDO = Pattern.compile("^(saldo|s a l d o|saldo do dia|saldo anterior|saldo final|total)\\b.*");
@@ -33,7 +33,7 @@ final class LeituraTabela {
         }
     }
 
-    static List<MovimentoExtrato> ler(List<List<String>> linhas) {
+    public static List<MovimentoExtrato> ler(List<List<String>> linhas) {
         for (int i = 0; i < Math.min(LINHAS_PARA_CABECALHO, linhas.size()); i++) {
             Colunas c = colunas(linhas.get(i));
             if (c.completa()) return movimentos(linhas.subList(i + 1, linhas.size()), c);
@@ -88,7 +88,7 @@ final class LeituraTabela {
         return i >= 0 && i < l.size() && l.get(i) != null ? l.get(i) : "";
     }
 
-    static Optional<LocalDate> data(String texto) {
+    public static Optional<LocalDate> data(String texto) {
         String t = texto == null ? "" : texto.trim();
         if (t.length() > 10 && t.charAt(10) == ' ') t = t.substring(0, 10);
         for (DateTimeFormatter f : DATAS) {
@@ -102,7 +102,7 @@ final class LeituraTabela {
     }
 
     /** "1.234,56", "-1234.56", "R$ 1.234,56 D", "(12,00)" → número com sinal. */
-    static Optional<BigDecimal> numero(String texto) {
+    public static Optional<BigDecimal> numero(String texto) {
         if (texto == null) return Optional.empty();
         String t = texto.trim().replace("R$", "").replace("\u00a0", "").replace(" ", "");
         if (t.isEmpty()) return Optional.empty();
