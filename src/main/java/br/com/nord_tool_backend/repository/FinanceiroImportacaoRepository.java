@@ -1,0 +1,27 @@
+package br.com.nord_tool_backend.repository;
+
+import br.com.nord_tool_backend.domain.FinanceiroImportacao;
+
+import java.util.List;
+import java.util.Optional;
+
+/** Importações de extrato (SPEC-39 E02), sempre no escopo do dono. */
+public interface FinanceiroImportacaoRepository {
+
+    Long inserir(FinanceiroImportacao i);
+
+    /** Grava o período e as contagens depois de processar o arquivo. */
+    void gravarTotais(FinanceiroImportacao i);
+
+    /** As 50 mais recentes. */
+    List<FinanceiroImportacao> listar();
+
+    Optional<FinanceiroImportacao> buscar(Long id);
+
+    /** Apaga os lançamentos da importação em meses abertos; devolve quantos saíram. */
+    int desfazerLancamentos(Long id);
+
+    int contarLancamentos(Long id);
+
+    void marcarDesfeita(Long id);
+}
