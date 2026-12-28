@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.service.impl;
 
+import org.springframework.transaction.annotation.Transactional;
 import br.com.nord_tool_backend.domain.CronogramaSemanal;
 import br.com.nord_tool_backend.domain.IntegracaoToken;
 import br.com.nord_tool_backend.domain.PerfilPermissao;
@@ -77,6 +78,7 @@ public class IntegracaoServiceImpl implements IntegracaoService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<IntegracaoTokenDto> listarTokens() {
         UsuarioAutenticado u = autorizacao.exigir(Modulo.CRONOGRAMA, Acao.LEITURA);
         return repository.listar(u.getId()).stream().map(IntegracaoTokenDto::de).collect(Collectors.toList());

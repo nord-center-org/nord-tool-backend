@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.service.impl;
 
+import org.springframework.transaction.annotation.Transactional;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.domain.StatusVistoria;
 import br.com.nord_tool_backend.dto.StatusVistoriaDto;
@@ -23,6 +24,7 @@ public class StatusVistoriaServiceImpl implements StatusVistoriaService {
 
     private final AutorizacaoService autorizacao;
 
+    @Transactional(readOnly = true)
     public List<StatusVistoriaDto> listarStatusVistoria(){
         autorizacao.exigirAutenticado();
         log.info("Iniciando método para listar Status Vistoria");

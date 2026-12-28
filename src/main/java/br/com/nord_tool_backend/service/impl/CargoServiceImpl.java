@@ -25,6 +25,7 @@ public class CargoServiceImpl implements CargoService {
     /** Cargo de estagiário já nasce sem poder excluir demandas do cronograma (dá para liberar na tela de Acessos). */
     private static final java.util.regex.Pattern ESTAGIARIO = java.util.regex.Pattern.compile("estagi|trainee", java.util.regex.Pattern.CASE_INSENSITIVE);
 
+    @Transactional(readOnly = true)
     public List<CargoDto> listarCargos() {
         autorizacao.exigirAutenticado();
         return cargoRepository.listarCargos().stream()

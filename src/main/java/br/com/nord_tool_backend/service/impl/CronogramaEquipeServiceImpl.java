@@ -37,6 +37,7 @@ public class CronogramaEquipeServiceImpl implements CronogramaEquipeService {
     private final ContextoFaseService contexto;
 
     @Override
+    @Transactional(readOnly = true)
     public List<CronogramaEquipeDto> minhasEquipes() {
         UsuarioAutenticado u = autorizacao.exigir(Modulo.CRONOGRAMA, Acao.LEITURA);
         boolean admin = u.acao(Modulo.CRONOGRAMA).atende(Acao.ADMIN);
@@ -44,6 +45,7 @@ public class CronogramaEquipeServiceImpl implements CronogramaEquipeService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<CronogramaEquipeDto> equipesDaObra() {
         UsuarioAutenticado u = autorizacao.exigir(Modulo.CRONOGRAMA, Acao.ADMIN);
         Long obra = contexto.obraEscolhida();
@@ -84,6 +86,7 @@ public class CronogramaEquipeServiceImpl implements CronogramaEquipeService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Long> pelaHierarquia(Long idLider) {
         autorizacao.exigir(Modulo.CRONOGRAMA, Acao.ADMIN);
         if (idLider == null) throw new EntradaInvalidaException("Escolha o líder da equipe");

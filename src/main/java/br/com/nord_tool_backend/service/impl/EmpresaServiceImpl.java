@@ -19,6 +19,7 @@ public class EmpresaServiceImpl implements EmpresaService {
 
     private final AutorizacaoService autorizacao;
 
+    @Transactional(readOnly = true)
     public List<EmpresaDto> listarEmpresas() {
         autorizacao.exigirAutenticado();
         return empresaRepository.listarEmpresas().stream()

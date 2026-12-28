@@ -19,6 +19,7 @@ public class PermissaoServiceImpl implements PermissaoService {
 
     private final AutorizacaoService autorizacao;
 
+    @Transactional(readOnly = true)
     public List<PermissaoDto> listarPermissoes() {
         autorizacao.exigirAutenticado();
         return permissaoRepository.listarPermissoes().stream()

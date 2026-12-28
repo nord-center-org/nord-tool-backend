@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.service.impl;
 
+import org.springframework.transaction.annotation.Transactional;
 import br.com.nord_tool_backend.domain.EscadinhaTorre;
 import br.com.nord_tool_backend.dto.EscadinhaDto;
 import br.com.nord_tool_backend.dto.EscadinhaGradeDto;
@@ -77,6 +78,7 @@ public class EscadinhaServiceImpl implements EscadinhaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public EscadinhaDto carregar() {
         autorizacao.exigir(Modulo.ESCADINHA, Acao.LEITURA);
         Long obra = contexto.obraEscolhida();
@@ -84,6 +86,7 @@ public class EscadinhaServiceImpl implements EscadinhaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public EscadinhaPlantaDto planta(Long idTorre) {
         autorizacao.exigir(Modulo.ESCADINHA, Acao.LEITURA);
         Long obra = contexto.obraEscolhida();
@@ -176,6 +179,7 @@ public class EscadinhaServiceImpl implements EscadinhaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<EscadinhaTipologiaDto> tipologias(Long idTorre) {
         autorizacao.exigir(Modulo.ESCADINHA, Acao.LEITURA);
         Long obra = contexto.obraEscolhida();
@@ -184,6 +188,7 @@ public class EscadinhaServiceImpl implements EscadinhaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public EscadinhaPlantaDto imagemTipologia(Long idTipologia) {
         autorizacao.exigir(Modulo.ESCADINHA, Acao.LEITURA);
         Long obra = contexto.obraEscolhida();

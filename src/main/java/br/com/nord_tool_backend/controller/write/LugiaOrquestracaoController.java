@@ -7,7 +7,6 @@ import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -27,11 +26,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class LugiaOrquestracaoController implements BaseResponse {
     private final LugiaOrquestracaoService service;
-
-    @GetMapping
-    public ResponseEntity<ApiResponseBody<List<LugiaOrquestracaoService.Pedido>>> listar() throws IOException {
-        return ok(service.listar());
-    }
 
     @PostMapping
     public ResponseEntity<ApiResponseBody<LugiaOrquestracaoService.Pedido>> criar(@Valid @RequestBody Novo f) throws IOException {

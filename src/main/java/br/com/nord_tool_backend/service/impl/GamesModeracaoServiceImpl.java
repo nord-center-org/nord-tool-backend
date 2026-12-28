@@ -56,6 +56,7 @@ public class GamesModeracaoServiceImpl implements GamesModeracaoService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public GamesBanimentoDto meuBanimento() {
         Long eu = autorizacao.exigirAutenticado().getId();
         return moderacao.banimentoVigente(eu, agora()).orElse(null);
@@ -70,6 +71,7 @@ public class GamesModeracaoServiceImpl implements GamesModeracaoService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<GamesDenunciaDto> fila() {
         admin();
         return moderacao.denunciasAbertas(agora().minusDays(JANELA_DIAS), LIMITE_PRIORIDADE);
@@ -106,6 +108,7 @@ public class GamesModeracaoServiceImpl implements GamesModeracaoService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<GamesRecursoDto> recursos() {
         admin();
         return moderacao.recursosAbertos();

@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.service.impl;
 
+import org.springframework.transaction.annotation.Transactional;
 import br.com.nord_tool_backend.dto.LugiaAssistenteDto;
 import br.com.nord_tool_backend.dto.LugiaConversaDto;
 import br.com.nord_tool_backend.dto.LugiaMensagemDto;
@@ -127,18 +128,21 @@ public class LugiaServiceImpl implements LugiaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<LugiaConversaDto> conversas() {
         UsuarioAutenticado u = autorizacao.exigir(Modulo.LUGIA, Acao.LEITURA);
         return repository.listarConversas(u.getId());
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<LugiaPessoaDto> pessoas() {
         UsuarioAutenticado u = autorizacao.exigir(Modulo.LUGIA, Acao.LEITURA);
         return repository.pessoas(u.getId());
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<LugiaAssistenteDto> assistentes() {
         UsuarioAutenticado u = autorizacao.exigir(Modulo.LUGIA, Acao.LEITURA);
         boolean admin = u.acao(Modulo.LUGIA).atende(Acao.ADMIN);

@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.service.impl;
 
+import org.springframework.transaction.annotation.Transactional;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import br.com.nord_tool_backend.domain.DiaSemana;
 import br.com.nord_tool_backend.dto.DiaSemanaDto;
@@ -22,6 +23,7 @@ public class DiaSemanaServiceImpl implements DiaSemanaService {
 
     private final AutorizacaoService autorizacao;
 
+    @Transactional(readOnly = true)
     public List<DiaSemanaDto> listarDiaSemana(){
         autorizacao.exigirAutenticado();
         log.info("Iniciando método para listar Dias da Semana");

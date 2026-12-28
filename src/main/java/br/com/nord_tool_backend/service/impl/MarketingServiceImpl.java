@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.service.impl;
 
+import org.springframework.transaction.annotation.Transactional;
 import br.com.nord_tool_backend.dto.MarketingConexaoDto;
 import br.com.nord_tool_backend.dto.MarketingContaDto;
 import br.com.nord_tool_backend.dto.MarketingContaRegistroDto;
@@ -206,6 +207,7 @@ public class MarketingServiceImpl implements MarketingService {
     // ------------------------------------------------------------------ contas
 
     @Override
+    @Transactional(readOnly = true)
     public List<MarketingRedeDto> redes() {
         Long eu = autorizacao.exigir(Modulo.MARKETING, Acao.LEITURA).getId();
         List<MarketingContaRegistroDto> contas = repository.contas(eu);

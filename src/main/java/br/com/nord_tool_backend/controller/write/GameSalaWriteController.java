@@ -3,11 +3,7 @@ package br.com.nord_tool_backend.controller.write;
 import br.com.nord_tool_backend.controller.response.ApiResponseBody;
 import br.com.nord_tool_backend.controller.response.BaseResponse;
 import br.com.nord_tool_backend.dto.GameSalaDto;
-import br.com.nord_tool_backend.dto.GameSalaSnesResumoDto;
-import java.util.List;
-import tools.jackson.databind.node.ObjectNode;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import br.com.nord_tool_backend.form.GameSalaForm;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
@@ -26,7 +22,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import jakarta.validation.Valid;
 
 @RestController
@@ -50,22 +45,6 @@ public class GameSalaWriteController implements BaseResponse {
     public ResponseEntity<ApiResponseBody<GameSalaDto>> entrar(@PathVariable String codigo) {
         return ok(service.entrar(codigo));
     }
-    @GetMapping
-    public ResponseEntity<ApiResponseBody<List<GameSalaSnesResumoDto>>> salasNativas() {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.salasNativas()).getBody());
-    }
-
-    @GetMapping("/snes")
-    public ResponseEntity<ApiResponseBody<List<GameSalaSnesResumoDto>>> salasSnes() {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.salasSnes()).getBody());
-    }
-
-    @GetMapping("/snes/{codigo}/quadros")
-    public ResponseEntity<ApiResponseBody<ObjectNode>> quadrosSnes(@PathVariable String codigo,
-                                                                   @RequestParam(defaultValue = "0") int desde,
-            @RequestHeader(value = DISPOSITIVO_SNES, required = false) String dispositivo) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.quadrosSnes(codigo, desde, dispositivo)).getBody());
-    }
 
     @PostMapping(value = "/snes/restaurar", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
     public ResponseEntity<ApiResponseBody<GameSalaDto>> criarSnesDeEstado(@RequestParam String jogo,
@@ -78,12 +57,6 @@ public class GameSalaWriteController implements BaseResponse {
         if (estado.length > limite) throw new EntradaInvalidaException("Save de SNES grande demais.");
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(ok(service.criarSnesDeEstado(jogo, dispositivo, sha256, motor, estado)).getBody());
-    }
-
-    @GetMapping("/snes/{codigo}/estado-inicial")
-    public ResponseEntity<ApiResponseBody<ObjectNode>> estadoInicialSnes(@PathVariable String codigo,
-            @RequestHeader(value = DISPOSITIVO_SNES, required = false) String dispositivo) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.estadoInicialSnes(codigo, dispositivo)).getBody());
     }
 
     @DeleteMapping("/snes/{codigo}")

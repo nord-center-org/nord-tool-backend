@@ -37,12 +37,14 @@ public class ProjetoServiceImpl implements ProjetoService {
     private final Clock clock;
 
     @Override
+    @Transactional(readOnly = true)
     public List<ProjetoDto.Pessoa> pessoas() {
         autorizacao.exigir(Modulo.PROJETOS, Acao.LEITURA);
         return repository.pessoasAtivas(contexto.obraEscolhida());
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ProjetoDto.Entrega> entregas() {
         autorizacao.exigir(Modulo.PROJETOS, Acao.LEITURA);
         return repository.entregas(contexto.obraEscolhida());

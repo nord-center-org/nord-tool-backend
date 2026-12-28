@@ -49,6 +49,7 @@ public class FerramentaServiceImpl implements FerramentaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public FerramentaDto buscarPorIdFerramenta(Long id) {
         autorizacao.exigirAutenticado();
         Ferramenta ferramenta = ferramentaRepository.buscarPorIdFerramenta(id);
@@ -56,6 +57,7 @@ public class FerramentaServiceImpl implements FerramentaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<FerramentaDto> listarFerramentas() {
         autorizacao.exigirAutenticado();
         return ferramentaRepository.listarFerramentas().stream()

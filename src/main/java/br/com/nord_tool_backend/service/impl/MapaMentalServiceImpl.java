@@ -109,6 +109,7 @@ public class MapaMentalServiceImpl implements MapaMentalService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<MapaMentalDto> listar(String tipo) {
         String t = tipo(tipo);
         UsuarioAutenticado u = autorizacao.exigir(modulo(t), Acao.LEITURA);
@@ -116,6 +117,7 @@ public class MapaMentalServiceImpl implements MapaMentalService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public MapaMentalDto abrir(Long id) {
         return mapa(id, Acao.LEITURA);
     }

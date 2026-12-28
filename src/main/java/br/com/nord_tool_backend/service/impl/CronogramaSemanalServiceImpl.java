@@ -133,6 +133,7 @@ public class CronogramaSemanalServiceImpl implements CronogramaSemanalService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public CronogramaSemanalDto buscarPorIdCronogramaSemanal(Long id) {
         autorizacao.exigir(Modulo.CRONOGRAMA, Acao.LEITURA);
         log.info("Iniciando método para buscar um Cronograma Semanal por id");
@@ -143,6 +144,7 @@ public class CronogramaSemanalServiceImpl implements CronogramaSemanalService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<CronogramaSemanalDto> listarCronogramaSemanal() {
         autorizacao.exigir(Modulo.CRONOGRAMA, Acao.LEITURA);
         log.info("Iniciando método para listar Cronograma Semanal");
@@ -153,6 +155,7 @@ public class CronogramaSemanalServiceImpl implements CronogramaSemanalService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<CronogramaSemanalExcecaoDto> listarExcecoes() {
         autorizacao.exigir(Modulo.CRONOGRAMA, Acao.LEITURA);
         return cronogramaSemanalRepository.listarExcecoes();

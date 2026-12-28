@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.service.impl;
 
+import org.springframework.transaction.annotation.Transactional;
 import br.com.nord_tool_backend.domain.Fase;
 import br.com.nord_tool_backend.dto.FaseDto;
 import br.com.nord_tool_backend.dto.ObraDto;
@@ -93,6 +94,7 @@ public class ContextoFaseServiceImpl implements ContextoFaseService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ObraDto> minhasObras() {
         UsuarioAutenticado u = autorizacao.exigirAutenticado();
         boolean admin = ehAdmin(u);

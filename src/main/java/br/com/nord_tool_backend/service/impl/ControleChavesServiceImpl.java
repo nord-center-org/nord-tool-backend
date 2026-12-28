@@ -92,6 +92,7 @@ public class ControleChavesServiceImpl implements ControleChavesService {
     // ---------------------------------------------------------------- consultas
 
     @Override
+    @Transactional(readOnly = true)
     public List<PessoaControleChavesDto> listarPessoas() {
         autorizacao.exigir(Modulo.CONTROLE_CHAVES, Acao.LEITURA);
         return controleChavesRepository.listarPessoas();
@@ -99,6 +100,7 @@ public class ControleChavesServiceImpl implements ControleChavesService {
 
     /** P1-02: as obras são as fases cadastradas (Nord 1, Nord 2, Energy...), não prefixos escritos no código. */
     @Override
+    @Transactional(readOnly = true)
     public List<ObraControleChavesDto> listarObras() {
         autorizacao.exigir(Modulo.CONTROLE_CHAVES, Acao.LEITURA);
         List<ObraControleChaves> fases = controleChavesRepository.listarObras();
@@ -112,6 +114,7 @@ public class ControleChavesServiceImpl implements ControleChavesService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ApartamentoControleChavesDto> listarApartamentos(String nmBusca, String idObra, String grupo, int nrQuantidadePorPagina,
                                                                  int nrPagina) {
         autorizacao.exigir(Modulo.CONTROLE_CHAVES, Acao.LEITURA);
@@ -130,6 +133,7 @@ public class ControleChavesServiceImpl implements ControleChavesService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<FerramentaControleChavesDto> listarFerramentas(String nmBusca, String idObra, int nrQuantidadePorPagina, int nrPagina) {
         autorizacao.exigir(Modulo.CONTROLE_CHAVES, Acao.LEITURA);
         return controleChavesRepository.listarFerramentas(padraoBusca(nmBusca), fasesDaObra(idObra),
@@ -147,6 +151,7 @@ public class ControleChavesServiceImpl implements ControleChavesService {
 
     /** P1-04 a P1-07 e P1-12: números contados no banco, no escopo e na obra; lista de abertas da mais antiga. */
     @Override
+    @Transactional(readOnly = true)
     public DashboardControleChavesDto buscarDashboard(int nrLimiteAbertas, String idObra) {
         autorizacao.exigir(Modulo.CONTROLE_CHAVES, Acao.LEITURA);
         List<Long> fases = fasesDaObra(idObra);
@@ -166,6 +171,7 @@ public class ControleChavesServiceImpl implements ControleChavesService {
 
     /** P1-14, P1-30 e P1-32: filtros e página no banco, com o total para "Página X de Y". */
     @Override
+    @Transactional(readOnly = true)
     public PaginaRetiradasControleChavesDto listarHistorico(ConsultaHistoricoControleChavesForm consulta) {
         autorizacao.exigir(Modulo.CONTROLE_CHAVES, Acao.LEITURA);
         ConsultaHistoricoControleChavesForm c = consulta == null ? new ConsultaHistoricoControleChavesForm() : consulta;
@@ -199,6 +205,7 @@ public class ControleChavesServiceImpl implements ControleChavesService {
 
     /** P1-23: aceita RET-2026-000123, só o número (123) ou a etiqueta do apartamento (CHAVE:N1-01-0101). */
     @Override
+    @Transactional(readOnly = true)
     public RetiradaControleChavesDto buscarAbertaPorCodigo(String codigo) {
         autorizacao.exigir(Modulo.CONTROLE_CHAVES, Acao.LEITURA);
         String normalizado = normalizarCodigo(codigo);
@@ -339,6 +346,7 @@ public class ControleChavesServiceImpl implements ControleChavesService {
     // ---------------------------------------------------------------- configuração (P1-37)
 
     @Override
+    @Transactional(readOnly = true)
     public ConfiguracaoControleChavesDto buscarConfiguracao() {
         UsuarioAutenticado logado = autorizacao.exigir(Modulo.CONTROLE_CHAVES, Acao.LEITURA);
         return configuracao(logado, cargosLiberadores());

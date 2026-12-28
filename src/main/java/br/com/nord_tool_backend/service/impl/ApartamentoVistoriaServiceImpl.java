@@ -94,6 +94,7 @@ public class ApartamentoVistoriaServiceImpl implements ApartamentoVistoriaServic
     }
 
     @Override
+    @Transactional(readOnly = true)
     public ApartamentoVistoriaDto buscarApartamentoVistoria(Long id) {
         autorizacao.exigir(Modulo.VISTORIA, Acao.LEITURA);
         log.info("Iniciando método para buscar um Apartamento Vistoria");
@@ -105,6 +106,7 @@ public class ApartamentoVistoriaServiceImpl implements ApartamentoVistoriaServic
 
     @Override
     //@Cacheable("apartamentoVistoriaDto")
+    @Transactional(readOnly = true)
     public List<ApartamentoVistoriaDto> listarApartamentoVistoria() {
         autorizacao.exigir(Modulo.VISTORIA, Acao.LEITURA);
         log.info("Iniciando método para listar Apartamentos Vistoria");
@@ -126,6 +128,7 @@ public class ApartamentoVistoriaServiceImpl implements ApartamentoVistoriaServic
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ApartamentoVistoriaDto> listarApartamentoVistoriaFiltrado(ApartamentoVistoriaFiltroDto apartamentoVistoriaFiltroDto, String filtraTodos, int nrPagina, int nrQuantidadePorPagina, String nmOrdenacao) {
         autorizacao.exigir(Modulo.VISTORIA, Acao.LEITURA);
         log.info("Iniciando método para filtrar listas de Apartamentos");
@@ -139,6 +142,7 @@ public class ApartamentoVistoriaServiceImpl implements ApartamentoVistoriaServic
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<InfoGeralApartamentoVistoriaDto> listarInfoGeralApartamentoVistoria(String dtiApartamentoVistoria, String dtfApartamentoVistoria){
         autorizacao.exigir(Modulo.VISTORIA, Acao.LEITURA);
         log.info("Iniciando método para listar Informações Gerais dos Apartamentos");

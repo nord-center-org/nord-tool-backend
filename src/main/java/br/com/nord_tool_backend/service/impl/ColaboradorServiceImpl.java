@@ -49,6 +49,7 @@ public class ColaboradorServiceImpl implements ColaboradorService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public ColaboradorDto buscarPorIdColaborador(Long id) {
         autorizacao.exigirAutenticado();
         Colaborador colaborador = colaboradorRepository.buscarPorIdColaborador(id);
@@ -56,6 +57,7 @@ public class ColaboradorServiceImpl implements ColaboradorService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ColaboradorDto> listarColaboradores() {
         autorizacao.exigirAutenticado();
         return colaboradorRepository.listarColaboradores().stream()
