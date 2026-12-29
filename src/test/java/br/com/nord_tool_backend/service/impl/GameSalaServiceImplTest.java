@@ -200,6 +200,64 @@ class GameSalaServiceImplTest {
     }
 
     @Test
+    void espectadorSoQuandoPedeEFicaForaDaListaDeJogadores() throws Exception {
+        GameSalaDto sala = como(1, () -> service.criar("bombas"));
+        Canal tela = conectar(sala, "t");
+        for (long u = 2; u <= 8; u++) como(u, () -> service.entrar(sala.getCodigo()));
+        assertThrows(ConflitoException.class, () -> como(9, () -> service.entrar(sala.getCodigo())));
+        GameSalaDto assiste = como(9, () -> service.entrar(sala.getCodigo(), true));
+        assertEquals(8, assiste.getVaga());
+        assertTrue(assiste.isEspectador());
+        Canal c9 = conectar(assiste, "c9");
+        JsonNode boasVindas = mapper.readTree(c9.recebidas.get(0));
+        assertTrue(boasVindas.path("espectador").asBoolean());
+        JsonNode lista = ultima(tela);
+        assertEquals(8, lista.path("jogadores").size());
+        assertEquals(1, lista.path("espectadores").asInt());
+
+        int antes = tela.recebidas.size();
+        service.receber(c9, "{\"t\":\"entrada\",\"d\":{\"a\":true}}");
+        service.receber(c9, "{\"t\":\"sinal\",\"d\":{}}");
+        assertEquals(antes, tela.recebidas.size(), "espectador não controla nem abre canal direto");
+        service.receber(tela, "{\"t\":\"todos\",\"d\":{\"fase\":\"jogando\"}}");
+        assertEquals("host", ultima(c9).path("t").asString(), "espectador vê o que é público");
+    }
+
+    @Test
+    void espectadorEntraNaRodadaSeguinte() throws Exception {
+        GameSalaDto sala = como(1, () -> service.criar("bombas"));
+        Canal tela = conectar(sala, "t");
+        Canal p2 = conectar(como(2, () -> service.entrar(sala.getCodigo())), "p2");
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":true}");
+        GameSalaDto assiste = como(3, () -> service.entrar(sala.getCodigo(), true));
+        assertTrue(assiste.isEspectador(), "com partida em andamento espera mesmo com vaga livre");
+        Canal c3 = conectar(assiste, "c3");
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":false}");
+        JsonNode aviso = ultima(c3).path("t").asString().equals("vaga") ? ultima(c3)
+                : mapper.readTree(c3.recebidas.stream().filter(m -> m.contains("\"t\":\"vaga\"")).findFirst().orElseThrow());
+        assertEquals(2, aviso.path("vaga").asInt());
+        assertFalse(aviso.path("espectador").asBoolean());
+        service.receber(c3, "{\"t\":\"entrada\",\"d\":{\"a\":true}}");
+        JsonNode entrada = ultima(tela);
+        assertEquals("entrada", entrada.path("t").asString());
+        assertEquals(2, entrada.path("vaga").asInt());
+        assertEquals(2, como(3, () -> service.entrar(sala.getCodigo())).getVaga(), "volta para a vaga nova");
+        assertNull(p2.fechadoPor);
+    }
+
+    @Test
+    void espectadorQueCaiNaoGuardaLugar() throws Exception {
+        GameSalaDto sala = como(1, () -> service.criar("bombas"));
+        Canal tela = conectar(sala, "t");
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":true}");
+        Canal c2 = conectar(como(2, () -> service.entrar(sala.getCodigo(), true)), "c2");
+        service.desconectar(c2);
+        assertFalse(ultima(tela).has("espectadores") && ultima(tela).path("espectadores").asInt() > 0);
+        GameSalaDto volta = como(2, () -> service.entrar(sala.getCodigo(), true));
+        assertEquals(8, volta.getVaga());
+    }
+
+    @Test
     void pessoaSemAvatarEntraComoJogador() throws Exception {
         GameSalaDto sala = como(99, () -> service.criar("bombas"));
         Canal tela = conectar(sala, "t");
