@@ -976,4 +976,58 @@ class GameSalaServiceImplTest {
         service.receber(convidado, "{\"t\":\"snes-pulso\",\"n\":2,\"q\":1,\"mask\":16}");
         assertEquals("[[2,0,16,0,0,0]]", ultima(convidado).path("d").toString());
     }
+
+    /**
+     * Etapa 308 do NordGames: 100 salas cheias (tela e 7 celulares), 30 entradas por segundo de cada celular durante
+     * 10 segundos do relógio do teste. Nenhuma entrada se perde, nenhuma sala cai e o tempo por mensagem fica no log
+     * (o custo por sala que o plano pede). O tempo não é conferido no teste, para não depender da máquina do CI.
+     */
+    @Test
+    void cargaDeCemSalasCheiasSemPerderEntrada() {
+        int salas = 100, celulares = 7, porSegundo = 30, segundos = 10;
+        List<Canal> telas = new ArrayList<>();
+        List<Canal[]> controles = new ArrayList<>();
+        for (int s = 0; s < salas; s++) {
+            long dono = 10_000L + s * 10L;
+            GameSalaDto sala = como(dono, () -> service.criar("bombas"));
+            telas.add(conectar(sala, "tela-" + s));
+            Canal[] daSala = new Canal[celulares];
+            for (int c = 0; c < celulares; c++) {
+                long u = dono + c + 1;
+                daSala[c] = conectar(como(u, () -> service.entrar(sala.getCodigo())), "c-" + s + "-" + c);
+            }
+            controles.add(daSala);
+        }
+        assertEquals(salas, service.salasAbertas());
+        int[] antes = telas.stream().mapToInt(t -> t.recebidas.size()).toArray();
+
+        long inicio = System.nanoTime();
+        for (int seg = 0; seg < segundos; seg++) {
+            for (int q = 0; q < porSegundo; q++) {
+                String entrada = "{\"t\":\"entrada\",\"d\":{\"x\":\"" + (q % 2 == 0 ? "cima" : "baixo") + "\",\"a\":" + (q % 3 == 0) + "}}";
+                for (Canal[] daSala : controles) for (Canal c : daSala) service.receber(c, entrada);
+                relogio.andar(Duration.ofMillis(1000 / porSegundo));
+            }
+        }
+        long ns = System.nanoTime() - inicio;
+        long mensagens = (long) salas * celulares * porSegundo * segundos;
+
+        for (int s = 0; s < salas; s++) {
+            assertEquals(celulares * porSegundo * segundos, telas.get(s).recebidas.size() - antes[s], "sala " + s + " perdeu entrada");
+            assertNull(telas.get(s).fechadoPor);
+        }
+        assertEquals(salas, service.salasAbertas());
+        System.out.printf("carga-salas: %d mensagens em %d ms (%.1f us por mensagem, %.2f ms de CPU por sala por segundo)%n",
+                mensagens, ns / 1_000_000, ns / 1000.0 / mensagens, ns / 1e6 / salas / segundos);
+    }
+
+    @Test
+    void limiteDeSalasAbertasSegura() {
+        for (int s = 0; s < GameSalaServiceImpl.MAX_SALAS; s++) {
+            long dono = 50_000L + s;
+            como(dono, () -> service.criar("bombas"));
+        }
+        assertEquals(GameSalaServiceImpl.MAX_SALAS, service.salasAbertas());
+        assertThrows(ConflitoException.class, () -> como(99_999L, () -> service.criar("bombas")));
+    }
 }
