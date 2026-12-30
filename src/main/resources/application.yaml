@@ -132,6 +132,12 @@ nord-tool:
     # Provedor de arquivos: POSTGRES (provisório). Definitivo ainda a decidir (Drive/S3).
     provider: ${NORD_STORAGE_PROVIDER:POSTGRES}
   marketing:
+    # Estúdio IA (v4): servidor ComfyUI com os workflows do Open Higgsfield (pesos no próprio servidor, com a licença de
+    # cada modelo). Desligado por padrão; sem o endereço o Estúdio aparece como "não configurado".
+    ia:
+      habilitado: ${NORD_MARKETING_IA_HABILITADO:false}
+      comfy-url: ${NORD_MARKETING_IA_COMFY_URL:}
+      comfy-chave: ${NORD_MARKETING_IA_COMFY_CHAVE:}
     fila-privada:
       habilitada: ${NORD_MARKETING_FILA_PRIVADA_HABILITADA:false}
     # Marketing: apps de cada rede (criados pela pessoa no console de desenvolvedor da rede). Sem as chaves, a rede
