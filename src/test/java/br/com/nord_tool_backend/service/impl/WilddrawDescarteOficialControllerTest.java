@@ -1,6 +1,7 @@
 package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.controller.write.WilddrawDescarteOficialController;
+import br.com.nord_tool_backend.controller.read.WilddrawDescarteOficialReadController;
 import br.com.nord_tool_backend.exception.NaoAutenticadoException;
 import br.com.nord_tool_backend.handler.GlobalExceptionHandler;
 import tools.jackson.databind.ObjectMapper;
@@ -30,7 +31,7 @@ class WilddrawDescarteOficialControllerTest {
         }
     }
     @Test void corpoFechadoSemPrecoOuSaldoDeclarado()throws Exception{
-        var s=mock(WilddrawDescarteOficialServico.class);var mvc=standaloneSetup(new WilddrawDescarteOficialController(s,json)).setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class))).build();
+        var s=mock(WilddrawDescarteOficialServico.class);var mvc=standaloneSetup(new WilddrawDescarteOficialController(s,json), new WilddrawDescarteOficialReadController(s,json)).setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class))).build();
         var id="compra:"+UUID.randomUUID();var op=UUID.randomUUID();
         var pedido=Map.of("idOperacao",op,"versao","descarte-v1","acao","VENDER","item",id,"revisaoBase",1);
         var alterado=new HashMap<String,Object>(pedido);alterado.put("credito",9000);

@@ -1,5 +1,7 @@
 package br.com.nord_tool_backend.service.impl;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import br.com.nord_tool_backend.exception.*;
 import br.com.nord_tool_backend.repository.WilddrawEventoRepository;
 import br.com.nord_tool_backend.security.*;
@@ -82,10 +84,9 @@ public class WilddrawCompeticaoV2Service {
     }
     private static RegraVisao visao(WilddrawCompeticaoRegra r){return new RegraVisao(r.getEdicao(),r.getModo(),r.getDificuldade(),r.getVersaoRegra(),r.getVersaoMotor(),r.getBioma(),r.getSemente(),r.getLimite(),r.getPerfil());}
     private ReservaVisao reserva(WilddrawCompeticaoRegra.Reserva r){return new ReservaVisao(WilddrawCompeticaoRegra.CONTRATO,r.getIdTentativa(),r.getIdUsuario(),visao(r.getRegra()),r.getRegra().particao(),WilddrawCompeticaoRegra.diaBrasilia(r.getInicio()).toString(),r.getInicio().toString(),r.getExpiraEm().toString(),r.situacao(clock.instant()));}
+    @Transactional(readOnly = true)
     public Visao consultar(String id){
         long u=usuario(Acao.LEITURA);var e=WilddrawCalendario.obter(id);Instant agora=clock.instant();
-        // Mesmo mecanismo de fechamento lazy do legado, separado por regra.
-        for(String particao:dados.pendentes(agora))premiacao.fechar(particao);
         var registro=dados.ativa(id,u,agora).or(()->dados.ultimaHoje(id,u,WilddrawCompeticaoRegra.diaBrasilia(agora)));var r=registro.map(this::reserva).orElse(null);var pontos=registro.map(WilddrawCompeticaoRegra.Reserva::getPontosVerificados).orElse(null);
         var particoes=new LinkedHashMap<String,Particao>();
         var regras=dados.regrasDaEdicao(id);
@@ -96,6 +97,11 @@ public class WilddrawCompeticaoV2Service {
         if(e.ativa(agora)){String motor=motorSelecionado(e,regras);for(String d:DIFICULDADES){var g=regraSelecionada(e,d,motor);particoes.putIfAbsent(g.particao(),new Particao(visao(g),g.particao(),g.getMinimoParticipacao(),g.topRanking(),List.of()));}}
         return new Visao(WilddrawCompeticaoRegra.CONTRATO,agora.toString(),id,e.getNome(),e.ativa(agora),edicoes.iniciouHoje(id,u,WilddrawCompeticaoRegra.diaBrasilia(agora)),r,pontos,List.copyOf(particoes.values()),dados.premios(u));
     }
+    /** Comando interno agendado, separado das consultas de ranking. Cada partição é fechada sob bloqueio transacional. */
+    void apurarPendentes(){
+        for(String particao:dados.pendentes(clock.instant()))premiacao.fechar(particao);
+    }
+
     public ReservaVisao iniciar(String id,String particao){
         long u=usuario(Acao.ESCRITA);if(particao==null||particao.length()>512)throw invalido();var e=WilddrawCalendario.obter(id);if(!e.ativa(clock.instant()))throw conflito("Edicao fechada.");
         tx.executeWithoutResult(st->{

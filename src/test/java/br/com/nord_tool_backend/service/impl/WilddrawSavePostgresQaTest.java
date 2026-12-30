@@ -1,6 +1,7 @@
 package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.controller.write.WilddrawSaveController;
+import br.com.nord_tool_backend.controller.read.WilddrawSaveReadController;
 import br.com.nord_tool_backend.handler.GlobalExceptionHandler;
 import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.Modulo;
@@ -73,7 +74,7 @@ class WilddrawSavePostgresQaTest {
             assertEquals(2L,jdbc.queryForObject("SELECT count(*) FROM wilddraw_save_lease_operacao",Long.class));
             // HTTP adapter + real persistence (only authentication synthetic).
             final String rota="/api/v1/nord-tool/games/wilddraw-save";
-            var mvc=standaloneSetup(new WilddrawSaveController(servico,json))
+            var mvc=standaloneSetup(new WilddrawSaveController(servico,json), new WilddrawSaveReadController(servico,json))
                     .setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class)))
                     .setMessageConverters(new JacksonJsonHttpMessageConverter((tools.jackson.databind.json.JsonMapper) json)).build();
             mvc.perform(get(rota)).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))

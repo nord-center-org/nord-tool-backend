@@ -82,6 +82,9 @@ class WilddrawCompeticaoV2PostgresQaTest {
         assertEquals(2L,jdbc.queryForObject("SELECT count(*) FROM wilddraw_competicao_prefixo",Long.class));
         tempo.agora=Instant.parse("2027-01-01T03:01:00Z");
         assertFalse(a.consultar(edicao).isEdicaoAtiva());
+        assertTrue(a.consultar(edicao).getMeusPremios().isEmpty());
+        a.apurarPendentes();
+        a.apurarPendentes(); // fechamento idempotente sob o mesmo bloqueio
         assertEquals(2,a.consultar(edicao).getMeusPremios().size()); // first + verified participation
         assertEquals(1,b.consultar(edicao).getMeusPremios().size()); // first; below minimum
         assertEquals(3L,jdbc.queryForObject("SELECT count(*) FROM wilddraw_competicao_premio",Long.class));

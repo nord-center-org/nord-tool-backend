@@ -115,6 +115,9 @@ class WilddrawEventoServiceImplTest {
                 new Competidor(12,"Beto",90),new Competidor(13,"Caio",80)));
         when(dados.ranking(FESTIVAL,100)).thenReturn(List.of(new Competidor(14,"Dora",60)));
         var visao = service.consultar(FESTIVAL);
+        verify(dados, never()).registrarPremiacao(anyString(), any());
+        verify(dados, never()).premiar(anyString(), anyLong(), any());
+        new WilddrawPremiacaoJob(service).apurar();
         assertTrue(visao.isDisponivel());
         assertEquals(5,visao.getPremios().size());
         assertEquals(1,visao.getRanking().get(0).getPosicao());

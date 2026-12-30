@@ -1,6 +1,7 @@
 package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.controller.write.WilddrawSaveController;
+import br.com.nord_tool_backend.controller.read.WilddrawSaveReadController;
 import br.com.nord_tool_backend.handler.GlobalExceptionHandler;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,7 @@ class WilddrawSaveControllerTest {
     private static final String ROTA="/api/v1/nord-tool/games/wilddraw-save";
     private final ObjectMapper json=tools.jackson.databind.json.JsonMapper.builder().findAndAddModules().build();
     private final WilddrawSaveServico service=mock(WilddrawSaveServico.class);
-    private final org.springframework.test.web.servlet.MockMvc mvc=standaloneSetup(new WilddrawSaveController(service,json))
+    private final org.springframework.test.web.servlet.MockMvc mvc=standaloneSetup(new WilddrawSaveController(service,json), new WilddrawSaveReadController(service,json))
             .setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class))).build();
 
     @Test void rotaNaoAtivaPorPadrao(){

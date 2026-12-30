@@ -30,11 +30,6 @@ public class WilddrawSaveController {
     private final WilddrawSaveServico save;
     private final ObjectMapper json;
 
-    @GetMapping
-    public ResponseEntity<ApiResponseBody<Visao>> consultar(){
-        return resposta(true,save.ler());
-    }
-
     @PostMapping(path="/lease/assumir",consumes="application/json")
     public ResponseEntity<ApiResponseBody<Lease>> assumir(HttpServletRequest req)throws IOException{
         var n=ler(req,4096,"idOperacao","revisaoBase","transferir");

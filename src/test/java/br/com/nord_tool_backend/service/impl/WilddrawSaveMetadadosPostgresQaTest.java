@@ -1,6 +1,7 @@
 package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.controller.write.WilddrawSaveMetadadosController;
+import br.com.nord_tool_backend.controller.read.WilddrawSaveMetadadosReadController;
 import br.com.nord_tool_backend.handler.GlobalExceptionHandler;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.security.*;
@@ -57,7 +58,7 @@ class WilddrawSaveMetadadosPostgresQaTest {
         assertEquals(2,meta.ler().getRevisao());assertEquals(0,outro.ler().getRevisao());
         assertEquals(leaseAntes,jdbc.queryForMap("SELECT nr_epoch,id_lease,dh_lease_expiracao,nr_revisao,js_snapshot FROM wilddraw_save WHERE id_usuario=7"));
         final String rota="/api/v1/nord-tool/games/wilddraw-save/metadados";
-        var mvc=standaloneSetup(new WilddrawSaveMetadadosController(meta,json)).setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class)))
+        var mvc=standaloneSetup(new WilddrawSaveMetadadosController(meta,json), new WilddrawSaveMetadadosReadController(meta,json)).setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class)))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter((tools.jackson.databind.json.JsonMapper) json)).build();
         mvc.perform(get(rota)).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
                 .andExpect(jsonPath("$.body.revisao").value(2)).andExpect(jsonPath("$.body.idLease").doesNotExist());

@@ -1,6 +1,7 @@
 package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.controller.write.WilddrawOficinaOficialController;
+import br.com.nord_tool_backend.controller.read.WilddrawOficinaOficialReadController;
 import br.com.nord_tool_backend.exception.NaoAutenticadoException;
 import br.com.nord_tool_backend.handler.GlobalExceptionHandler;
 import tools.jackson.databind.ObjectMapper;
@@ -21,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class WilddrawOficinaOficialControllerTest {
     private static final String ROTA="/api/v1/nord-tool/games/wilddraw-progressao/oficina";
     private final ObjectMapper json=tools.jackson.databind.json.JsonMapper.builder().findAndAddModules().build();private final WilddrawOficinaOficialServico service=mock(WilddrawOficinaOficialServico.class);
-    private final org.springframework.test.web.servlet.MockMvc mvc=standaloneSetup(new WilddrawOficinaOficialController(service,json)).setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class))).build();
+    private final org.springframework.test.web.servlet.MockMvc mvc=standaloneSetup(new WilddrawOficinaOficialController(service,json), new WilddrawOficinaOficialReadController(service,json)).setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class))).build();
     @Test void gateExigeCincoFlags(){
         String[] flags={"wilddraw.save.habilitado","wilddraw.economia.habilitada","wilddraw.progressao.habilitada","wilddraw.loja.habilitada","wilddraw.oficina.habilitada"};
         for(int mask=0;mask<32;mask++){

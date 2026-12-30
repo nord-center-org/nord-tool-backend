@@ -1,6 +1,7 @@
 package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.controller.write.WilddrawReforcoOficialController;
+import br.com.nord_tool_backend.controller.read.WilddrawReforcoOficialReadController;
 import br.com.nord_tool_backend.handler.GlobalExceptionHandler;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import tools.jackson.databind.ObjectMapper;
@@ -39,7 +40,7 @@ class WilddrawReforcoOficialControllerTest {
     }
     @Test void contratoEstritoERecuperacao() throws Exception {
         var s=mock(WilddrawReforcoOficialServico.class);
-        var mvc=standaloneSetup(new WilddrawReforcoOficialController(s,json)).setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class))).build();
+        var mvc=standaloneSetup(new WilddrawReforcoOficialController(s,json), new WilddrawReforcoOficialReadController(s,json)).setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class))).build();
         UUID op=UUID.randomUUID();String item="inicio:arco-freixo";
         var oferta=new WilddrawReforcoOficialServico.Oferta(item,"arco-freixo",0,50,2,true);
         when(s.cotar()).thenReturn(new WilddrawReforcoOficialServico.Cotacao("reforco-v1",4,200,10,true,List.of(oferta)));

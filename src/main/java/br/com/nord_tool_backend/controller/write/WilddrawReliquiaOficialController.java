@@ -18,7 +18,7 @@ import java.io.IOException;
 @RequestMapping("/api/v1/nord-tool/games/wilddraw-reliquias-oficiais")
 public class WilddrawReliquiaOficialController {
     private final WilddrawReliquiaOficialServico servico;private final ObjectMapper json;
-    @GetMapping public ResponseEntity<ApiResponseBody<WilddrawReliquiaOficialServico.Visao>> consultar(){return ok(servico.consultar());}
+
     @PutMapping(consumes="application/json")
     public ResponseEntity<ApiResponseBody<WilddrawReliquiaOficialServico.Visao>> selecionar(HttpServletRequest req)throws IOException{
         if(req.getContentLengthLong()>1024)throw invalido();

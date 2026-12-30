@@ -1,4 +1,4 @@
-package br.com.nord_tool_backend.controller.write;
+package br.com.nord_tool_backend.controller.read;
 
 import br.com.nord_tool_backend.controller.response.ApiResponseBody;
 import br.com.nord_tool_backend.controller.response.NordHttpEnum;

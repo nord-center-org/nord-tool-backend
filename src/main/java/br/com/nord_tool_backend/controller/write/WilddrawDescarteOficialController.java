@@ -22,8 +22,7 @@ import java.util.UUID;
 public class WilddrawDescarteOficialController {
     private final WilddrawDescarteOficialServico servico;
     private final ObjectMapper json;
-    @GetMapping("/cotacao") public ResponseEntity<ApiResponseBody<Cotacao>> cotar(){return ok(servico.cotar());}
-    @GetMapping("/operacoes/{id}") public ResponseEntity<ApiResponseBody<Recibo>> consultar(@PathVariable("id")String id){return ok(servico.consultar(uuid(id)));}
+
     @PutMapping(path="/favorito",consumes="application/json") public ResponseEntity<ApiResponseBody<Favorito>> favorito(HttpServletRequest req)throws IOException{
         var n=corpo(req,2);var f=n.get("favorito");if(f==null||!f.isBoolean())throw invalido();return ok(servico.favoritar(texto(n,"item"),f.booleanValue()));
     }

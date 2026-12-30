@@ -21,7 +21,7 @@ import java.util.UUID;
 @RequestMapping("/api/v1/nord-tool/games/wilddraw-competicao-v2")
 public class WilddrawCompeticaoV2Controller {
     private final WilddrawCompeticaoV2Service servico;private final ObjectMapper json;
-    @GetMapping("/edicoes/{edicao}") public ResponseEntity<ApiResponseBody<WilddrawCompeticaoV2Service.Visao>> consultar(@PathVariable("edicao")String edicao){return ok(servico.consultar(edicao));}
+
     @PostMapping(path="/edicoes/{edicao}/tentativas",consumes="application/json")
     public ResponseEntity<ApiResponseBody<WilddrawCompeticaoV2Service.ReservaVisao>> iniciar(@PathVariable("edicao")String edicao,HttpServletRequest req)throws IOException{
         return ok(servico.iniciar(edicao,texto(corpo(req,4096,"particao"),"particao",512)));
@@ -30,8 +30,7 @@ public class WilddrawCompeticaoV2Controller {
     public ResponseEntity<ApiResponseBody<WilddrawCompeticaoV2Service.ReservaVisao>> retomar(@PathVariable("id")String id,HttpServletRequest req)throws IOException{
         return ok(servico.retomar(uuid(id),texto(corpo(req,4096,"particao"),"particao",512)));
     }
-    @GetMapping("/tentativas/{id}/prefixo")
-    public ResponseEntity<ApiResponseBody<Object>> prefixo(@PathVariable("id")String id){return ok(servico.prefixo(uuid(id)));}
+
     @PutMapping(path="/tentativas/{id}/prefixo",consumes="application/json")
     public ResponseEntity<ApiResponseBody<Object>> guardar(@PathVariable("id")String id,HttpServletRequest req)throws IOException{
         var n=corpo(req,1800000,"idOperacao","revisaoBase","terminal","quadros");var base=n.get("revisaoBase");

@@ -1,6 +1,6 @@
 package br.com.nord_tool_backend.service.impl;
 
-import br.com.nord_tool_backend.controller.write.WilddrawCapacidadesController;
+import br.com.nord_tool_backend.controller.read.WilddrawCapacidadesController;
 import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.service.AutorizacaoService;

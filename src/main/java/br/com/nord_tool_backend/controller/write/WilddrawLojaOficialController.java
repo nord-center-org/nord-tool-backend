@@ -24,8 +24,7 @@ import java.util.UUID;
 public class WilddrawLojaOficialController {
     private final WilddrawLojaOficialServico servico;
     private final ObjectMapper json;
-    @GetMapping("/cotacao") public ResponseEntity<ApiResponseBody<Cotacao>> cotar(){return ok(servico.cotar());}
-    @GetMapping("/operacoes/{id}") public ResponseEntity<ApiResponseBody<Recibo>> consultar(@PathVariable("id")String id){return ok(servico.consultar(uuid(id)));}
+
     private static class Pedido {UUID op;String versao;LocalDate dia;String produto;long base;Pedido(UUID op,String versao,LocalDate dia,String produto,long base){this.op=op;this.versao=versao;this.dia=dia;this.produto=produto;this.base=base;}}
     @PostMapping(path="/compras",consumes="application/json") public ResponseEntity<ApiResponseBody<Recibo>> comprar(HttpServletRequest req)throws IOException{var p=pedido(req);return ok(servico.comprar(p.op,p.versao,p.dia,p.produto,p.base));}
     @PostMapping(path="/abandonos",consumes="application/json") public ResponseEntity<ApiResponseBody<Abandono>> abandonar(HttpServletRequest req)throws IOException{var p=pedido(req);return ok(servico.abandonar(p.op,p.versao,p.dia,p.produto,p.base));}

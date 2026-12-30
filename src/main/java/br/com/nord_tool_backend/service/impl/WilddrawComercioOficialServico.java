@@ -1,5 +1,7 @@
 package br.com.nord_tool_backend.service.impl;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import br.com.nord_tool_backend.exception.ConflitoException;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.security.Acao;
@@ -34,6 +36,7 @@ public class WilddrawComercioOficialServico {
     @Value public static class Cotacao {long revisaoCarteira;long moedas;boolean liberada;List<Disponivel> itens;List<Oferta> minhas;List<Oferta> mercado;}
     @Value private static class Transacao {UUID oferta;UUID operacao;long comprador;long vendedor;String itemA;String itemB;String novoA;String novoB;String fichaA;String fichaB;int preco;int taxaVendedor;int taxaComprador;long baseComprador;long baseVendedor;long moedasComprador;long moedasVendedor;Instant data;}
     @Value public static class Recibo {UUID oferta;UUID operacao;String papel;String itemEntregue;String fichaEntregue;String itemRecebido;String fichaRecebida;int preco;int taxa;long revisaoCarteira;long moedas;String ocorreuEm;boolean idempotente;}
+    @Transactional(readOnly = true)
     public Cotacao cotar(){long u=usuario(Acao.LEITURA);return tx.execute(st->{
         Instant agora=clock.instant();var c=dados.carteira(u);boolean liberada=progresso.campanha(u,false).isPresent()&&!partidaAtiva(u,agora);
         var itens=progresso.itens(u);var fav=descarte.favoritos(u);var ref=descarte.reforcados(u);var eq=new HashSet<>(progresso.equipados(u).values());
@@ -42,6 +45,7 @@ public class WilddrawComercioOficialServico {
         var mercado=jdbc.query("SELECT * FROM wilddraw_comercio_oferta WHERE cd_estado='ABERTA' AND cd_modalidade='MERCADO' AND dh_expiracao>:agora AND id_vendedor<>:u ORDER BY dh_criacao DESC LIMIT 50",Map.of("u",u,"agora",data(agora)),this::linha).stream().map(o->visao(o,u,agora)).collect(java.util.stream.Collectors.toList());
         return new Cotacao(c.getRevisao(),c.getMoedas(),liberada,List.copyOf(possiveis),List.copyOf(minhas),List.copyOf(mercado));
     });}
+    @Transactional(readOnly = true)
     public Oferta consultar(UUID id){long u=usuario(Acao.LEITURA);return visao(oferta(id,false),u,clock.instant());}
     public Oferta publicar(UUID op,String item,String modalidade,int preco,String desejada){long u=usuario(Acao.ESCRITA);validarId(item);if(op==null||modalidade==null||!Set.of("MERCADO","DIRETO").contains(modalidade)||preco<0||preco>1000000||desejada!=null&&!WilddrawDescarteOficialCatalogo.elegivel(desejada))throw invalido();
         return tx.execute(st->{saves.bloquear(u);Instant agora=clock.instant();var existente=jdbc.query("SELECT * FROM wilddraw_comercio_oferta WHERE id_vendedor=:u AND id_operacao=:o",Map.of("u",u,"o",op),this::linha).stream().findFirst();
@@ -82,6 +86,7 @@ public class WilddrawComercioOficialServico {
             return visaoRecibo(reciboPorOperacao(comprador,op).orElseThrow(),comprador,false);
         });
     }
+    @Transactional(readOnly = true)
     public List<Recibo> historico(){long u=usuario(Acao.LEITURA);return jdbc.query("SELECT r.*,o.cd_ficha,o.cd_ficha_desejada FROM wilddraw_comercio_recibo r JOIN wilddraw_comercio_oferta o USING(id_oferta) WHERE r.id_comprador=:u OR r.id_vendedor=:u ORDER BY r.dh_operacao DESC LIMIT 50",Map.of("u",u),this::transacao).stream().map(r->visaoRecibo(r,u,true)).collect(java.util.stream.Collectors.toList());}
     private void protegerConta(long u,Instant agora){progresso.campanha(u,true).orElseThrow(WilddrawComercioOficialServico::invalido);jdbc.update("INSERT INTO wilddraw_partida_mutex(id_usuario) VALUES(:u) ON CONFLICT DO NOTHING",Map.of("u",u));jdbc.queryForObject("SELECT id_usuario FROM wilddraw_partida_mutex WHERE id_usuario=:u FOR UPDATE",Map.of("u",u),Long.class);if(partidaAtiva(u,agora))throw conflito("Finalize a partida oficial antes da troca.");}
     private boolean partidaAtiva(long u,Instant agora){return dados.aberta(u).isPresent()||Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM wilddraw_sala_reserva s WHERE s.id_usuario=:u AND s.dh_expira>:a) OR EXISTS(SELECT 1 FROM wilddraw_evento_tentativa t JOIN wilddraw_evento e USING(cd_edicao) WHERE t.id_usuario=:u AND t.nr_pontuacao IS NULL AND e.dh_fim>:a AND COALESCE(t.dh_expiracao,t.dh_inicio+INTERVAL '2 hours')>:a)",Map.of("u",u,"a",data(agora)),Boolean.class));}

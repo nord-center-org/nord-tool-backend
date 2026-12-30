@@ -2,6 +2,7 @@ package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.exception.ConflitoException;
 import br.com.nord_tool_backend.controller.write.WilddrawEconomiaController;
+import br.com.nord_tool_backend.controller.read.WilddrawEconomiaReadController;
 import br.com.nord_tool_backend.handler.GlobalExceptionHandler;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
@@ -90,7 +91,7 @@ class WilddrawEconomiaPostgresQaTest {
         var p9=servico9.guardarPrefixo(id,l9.getIdLease(),l9.getEpoch(),UUID.randomUUID(),0,false,primeiraParte);
         assertEquals(1,p9.getRevisao());assertEquals(0,servico9.carteira().getRevisao());
         assertThrows(ConflitoException.class,()->servico9.liquidar(id,l9.getIdLease(),l9.getEpoch(),json.readTree("[[1,127,0,0,null,false]]")));
-        var mvcAntes=standaloneSetup(new WilddrawEconomiaController(servico9,json)).setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class)))
+        var mvcAntes=standaloneSetup(new WilddrawEconomiaController(servico9,json), new WilddrawEconomiaReadController(servico9,json)).setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class)))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter((tools.jackson.databind.json.JsonMapper) json)).build();
         mvcAntes.perform(get("/api/v1/nord-tool/games/wilddraw-economia/partidas/"+id+"/prefixo")).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control","no-store")).andExpect(jsonPath("$.body.revisao").value(1)).andExpect(jsonPath("$.body.partida").value(id.toString()));
@@ -116,7 +117,7 @@ class WilddrawEconomiaPostgresQaTest {
         assertEquals(0L,jdbc.queryForObject("SELECT count(*) FROM wilddraw_economia_prefixo",Long.class));
         assertEquals(1L,jdbc.queryForObject("SELECT count(*) FROM wilddraw_economia_recibo",Long.class));
         assertEquals(0,servico8.carteira().getRevisao());
-        var mvc=standaloneSetup(new WilddrawEconomiaController(servico9,json))
+        var mvc=standaloneSetup(new WilddrawEconomiaController(servico9,json), new WilddrawEconomiaReadController(servico9,json))
                 .setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class)))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter((tools.jackson.databind.json.JsonMapper) json)).build();
         String rota="/api/v1/nord-tool/games/wilddraw-economia",partida=rota+"/partidas/"+id;

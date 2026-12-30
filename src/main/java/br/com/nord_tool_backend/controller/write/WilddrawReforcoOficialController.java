@@ -22,8 +22,7 @@ import java.util.UUID;
 public class WilddrawReforcoOficialController {
     private final WilddrawReforcoOficialServico servico;
     private final ObjectMapper json;
-    @GetMapping("/cotacao") public ResponseEntity<ApiResponseBody<Cotacao>> cotar(){return ok(servico.cotar());}
-    @GetMapping("/operacoes/{id}") public ResponseEntity<ApiResponseBody<Recibo>> consultar(@PathVariable("id")String id){return ok(servico.consultar(uuid(id)));}
+
     private static class Pedido {
         UUID op;String versao,item,moeda;int nivel;long base;
         Pedido(UUID op,String versao,String item,String moeda,int nivel,long base){this.op=op;this.versao=versao;this.item=item;this.moeda=moeda;this.nivel=nivel;this.base=base;}

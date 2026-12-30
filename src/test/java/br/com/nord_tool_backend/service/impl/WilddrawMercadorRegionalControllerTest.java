@@ -1,6 +1,6 @@
 package br.com.nord_tool_backend.service.impl;
 
-import br.com.nord_tool_backend.controller.write.WilddrawMercadorRegionalController;
+import br.com.nord_tool_backend.controller.read.WilddrawMercadorRegionalController;
 import br.com.nord_tool_backend.exception.NaoAutenticadoException;
 import br.com.nord_tool_backend.handler.GlobalExceptionHandler;
 import tools.jackson.databind.ObjectMapper;

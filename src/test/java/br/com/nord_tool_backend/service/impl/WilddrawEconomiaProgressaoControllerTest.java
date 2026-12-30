@@ -1,6 +1,7 @@
 package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.controller.write.WilddrawEconomiaProgressaoController;
+import br.com.nord_tool_backend.controller.read.WilddrawEconomiaProgressaoReadController;
 import br.com.nord_tool_backend.controller.write.WilddrawSaveController;
 import br.com.nord_tool_backend.controller.write.WilddrawEconomiaController;
 import br.com.nord_tool_backend.exception.ConflitoException;
@@ -26,7 +27,7 @@ class WilddrawEconomiaProgressaoControllerTest {
     private final WilddrawEconomiaProgressaoServico service=mock(WilddrawEconomiaProgressaoServico.class);
     private final WilddrawEconomiaEquipamentoServico equip=mock(WilddrawEconomiaEquipamentoServico.class);
     private final WilddrawEconomiaServico base=mock(WilddrawEconomiaServico.class);
-    private final org.springframework.test.web.servlet.MockMvc mvc=standaloneSetup(new WilddrawEconomiaProgressaoController(service,equip,base,json))
+    private final org.springframework.test.web.servlet.MockMvc mvc=standaloneSetup(new WilddrawEconomiaProgressaoController(service,equip,base,json), new WilddrawEconomiaProgressaoReadController(service,equip,base,json))
         .setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class))).build();
     @Test void gateExigeTresFlagsInclusiveBeans(){
         String[] flags={"wilddraw.save.habilitado","wilddraw.economia.habilitada","wilddraw.progressao.habilitada"};

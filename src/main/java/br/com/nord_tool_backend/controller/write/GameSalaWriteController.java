@@ -6,7 +6,6 @@ import br.com.nord_tool_backend.dto.GameSalaDto;
 import br.com.nord_tool_backend.dto.GameSalaPrivacidadeDto;
 import br.com.nord_tool_backend.form.GameSalaEntradaForm;
 
-
 import tools.jackson.databind.node.ObjectNode;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -56,11 +55,6 @@ public class GameSalaWriteController implements BaseResponse {
                 .body(ok(form == null || form.getConvite() == null ? (assistir ? service.entrar(codigo, true) : service.entrar(codigo)) : service.entrar(codigo, form.getConvite(), assistir)).getBody());
     }
 
-    @GetMapping("/{codigo}/privacidade")
-    public ResponseEntity<ApiResponseBody<GameSalaPrivacidadeDto>> privacidade(@PathVariable String codigo) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.privacidade(codigo)).getBody());
-    }
-
     @PutMapping("/{codigo}/privacidade")
     public ResponseEntity<ApiResponseBody<GameSalaPrivacidadeDto>> alterarPrivacidade(@PathVariable String codigo, @RequestParam boolean privada) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.alterarPrivacidade(codigo, privada)).getBody());
@@ -69,10 +63,6 @@ public class GameSalaWriteController implements BaseResponse {
     @PostMapping("/{codigo}/convite")
     public ResponseEntity<ApiResponseBody<GameSalaPrivacidadeDto>> renovarConvite(@PathVariable String codigo) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.renovarConvite(codigo)).getBody());
-    }
-    @GetMapping("/avisos-wilddraw")
-    public ResponseEntity<ApiResponseBody<ObjectNode>> avisosWilddraw() {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.consultarAvisosWilddraw()).getBody());
     }
 
     @PutMapping("/avisos-wilddraw")

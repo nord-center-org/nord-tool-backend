@@ -56,6 +56,9 @@ class WilddrawReliquiaOficialPostgresQaTest {
         var reliquias=new WilddrawReliquiaOficialDados(named);var auth7=auth(7,tempo);var auth8=auth(8,tempo);
         var selecao=new WilddrawReliquiaOficialServico(auth7,saves,economia,reliquias,dados,cotas,tx,tempo);
         var outro=new WilddrawReliquiaOficialServico(auth8,saves,economia,reliquias,dados,cotas,tx,tempo);
+        assertTrue(selecao.consultar().getPremios().isEmpty());
+        var apuracao = new WilddrawCompeticaoPremiacao(dados,cotas,tx,tempo);
+        for(String particao:dados.pendentes(tempo.instant())) apuracao.fechar(particao);
         var p=selecao.consultar().getPremios();assertEquals(3,p.size());
         assertEquals(3L,jdbc.queryForObject("SELECT count(*) FROM wilddraw_competicao_premio p JOIN wilddraw_competicao_regra r USING(id_regra) WHERE p.cd_tipo='ranking' AND r.cd_edicao='mensal-2026-12'",Long.class));
         assertEquals(5L,jdbc.queryForObject("SELECT count(*) FROM wilddraw_competicao_premio p JOIN wilddraw_competicao_regra r USING(id_regra) WHERE p.cd_tipo='ranking' AND r.cd_edicao='festival-lanternas-2026'",Long.class));

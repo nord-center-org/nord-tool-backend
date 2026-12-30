@@ -1,5 +1,7 @@
 package br.com.nord_tool_backend.service.impl;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import br.com.nord_tool_backend.dto.WilddrawEventoDto.*;
 import br.com.nord_tool_backend.exception.ConflitoException;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
@@ -45,11 +47,11 @@ public class WilddrawEventoServiceImpl implements WilddrawEventoService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Visao consultar(String idEdicao) {
         long usuario = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
         var edicao = WilddrawCalendario.obter(idEdicao);
         var agora = relogio.instant();
-        fecharPendentes();
         var classificados = dados.ranking(idEdicao, 100);
         List<Classificado> ranking = new ArrayList<>();
         for (var c : classificados) {

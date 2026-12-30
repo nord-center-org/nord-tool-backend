@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.service.impl;
 import br.com.nord_tool_backend.controller.write.WilddrawEconomiaController;
+import br.com.nord_tool_backend.controller.read.WilddrawEconomiaReadController;
 import br.com.nord_tool_backend.handler.GlobalExceptionHandler;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -16,7 +17,7 @@ class WilddrawEconomiaControllerTest {
     private static final String ROTA="/api/v1/nord-tool/games/wilddraw-economia";
     private final ObjectMapper json=tools.jackson.databind.json.JsonMapper.builder().findAndAddModules().build();
     private final WilddrawEconomiaServico service=mock(WilddrawEconomiaServico.class);
-    private final org.springframework.test.web.servlet.MockMvc mvc=standaloneSetup(new WilddrawEconomiaController(service,json))
+    private final org.springframework.test.web.servlet.MockMvc mvc=standaloneSetup(new WilddrawEconomiaController(service,json), new WilddrawEconomiaReadController(service,json))
             .setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class))).build();
     @Test void apiExigeAsDuasFlags(){
         new ApplicationContextRunner().withUserConfiguration(WilddrawEconomiaController.class,WilddrawEconomiaServico.class)

@@ -1,6 +1,7 @@
 package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.controller.write.WilddrawAprimoramentosOficiaisController;
+import br.com.nord_tool_backend.controller.read.WilddrawAprimoramentosOficiaisReadController;
 import br.com.nord_tool_backend.handler.GlobalExceptionHandler;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import tools.jackson.databind.ObjectMapper;
@@ -39,7 +40,7 @@ class WilddrawAprimoramentosOficiaisControllerTest {
     }
     @Test void contratoEstritoERecuperacao() throws Exception {
         var s=mock(WilddrawAprimoramentosOficiaisServico.class);
-        var mvc=standaloneSetup(new WilddrawAprimoramentosOficiaisController(s,json)).setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class))).build();
+        var mvc=standaloneSetup(new WilddrawAprimoramentosOficiaisController(s,json), new WilddrawAprimoramentosOficiaisReadController(s,json)).setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class))).build();
         UUID op=UUID.randomUUID();String item="inicio:gibao-couro";
         var oferta=new WilddrawAprimoramentosOficiaisServico.Oferta(item,"gibao-couro",2,null,Collections.singletonList(null),Set.of("vitalidade","bastiao"),100,3,true);
         when(s.cotar()).thenReturn(new WilddrawAprimoramentosOficiaisServico.Cotacao("aprimoramento-v1",4,200,10,true,Map.of("esmeralda",1),List.of(oferta)));

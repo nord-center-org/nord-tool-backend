@@ -23,11 +23,6 @@ public class WilddrawEventoController implements BaseResponse {
     private final WilddrawEventoService service;
     private final ObjectMapper json;
 
-    @GetMapping("/{edicao}")
-    public ResponseEntity<ApiResponseBody<Visao>> consultar(@PathVariable String edicao) {
-        return ok(service.consultar(edicao));
-    }
-
     @PostMapping("/{edicao}/tentativas")
     public ResponseEntity<ApiResponseBody<Tentativa>> iniciar(@PathVariable String edicao) {
         return created(service.iniciar(edicao));

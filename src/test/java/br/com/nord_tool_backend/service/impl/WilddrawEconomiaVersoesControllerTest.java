@@ -1,6 +1,7 @@
 package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.controller.write.WilddrawEconomiaProgressaoV3Controller;
+import br.com.nord_tool_backend.controller.read.WilddrawEconomiaProgressaoV3ReadController;
 import br.com.nord_tool_backend.exception.ConflitoException;
 import br.com.nord_tool_backend.handler.GlobalExceptionHandler;
 import br.com.nord_tool_backend.service.AutorizacaoService;
@@ -41,7 +42,7 @@ class WilddrawEconomiaVersoesControllerTest {
     }
     @Test void wirePreservaVersaoECargaNaoAceitaAtributosDoCliente()throws Exception{
         var s=mock(WilddrawEconomiaVersoesServico.class);var eq=mock(WilddrawEconomiaEquipamentoServico.class);var base=mock(WilddrawEconomiaServico.class);
-        var mvc=standaloneSetup(new WilddrawEconomiaProgressaoV3Controller(s,eq,base,json)).setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class))).build();
+        var mvc=standaloneSetup(new WilddrawEconomiaProgressaoV3Controller(s,eq,base,json), new WilddrawEconomiaProgressaoV3ReadController(s,eq,base,json)).setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class))).build();
         UUID id=UUID.randomUUID(),op=UUID.randomUUID(),lease=UUID.randomUUID();
         var t2=new WilddrawEconomiaProgressaoServico.TicketV2(id,"campanha-loot-v2",99,102,"ABERTA",1,1,"jardim",false,Map.of("arco","arco-freixo"),473);
         var t3=new WilddrawEconomiaProgressaoV3Servico.TicketV3(id,"campanha-aprimorada-v3",99,102,"ABERTA",1,1,"jardim",false,

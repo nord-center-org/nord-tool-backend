@@ -19,9 +19,7 @@ import java.util.*;
 @RequestMapping("/api/v1/nord-tool/games/wilddraw-comercio")
 public class WilddrawComercioOficialController {
  private final WilddrawComercioOficialServico servico;private final ObjectMapper json;
- @GetMapping public ResponseEntity<ApiResponseBody<Cotacao>> cotar(){return ok(servico.cotar());}
- @GetMapping("/ofertas/{id}") public ResponseEntity<ApiResponseBody<Oferta>> consultar(@PathVariable String id){return ok(servico.consultar(uuid(id)));}
- @GetMapping("/historico") public ResponseEntity<ApiResponseBody<List<Recibo>>> historico(){return ok(servico.historico());}
+
  @PostMapping(path="/ofertas",consumes="application/json") public ResponseEntity<ApiResponseBody<Oferta>> publicar(HttpServletRequest r)throws IOException{
   var n=ler(r,"idOperacao","item","modalidade","preco","desejada");return ok(servico.publicar(uuid(texto(n,"idOperacao")),texto(n,"item"),texto(n,"modalidade"),(int)numero(n,"preco",1000000),opcional(n,"desejada")));
  }

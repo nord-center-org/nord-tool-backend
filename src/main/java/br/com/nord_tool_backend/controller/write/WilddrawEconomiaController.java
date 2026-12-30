@@ -31,14 +31,6 @@ public class WilddrawEconomiaController {
     private final WilddrawEconomiaServico servico;
     private final ObjectMapper json;
 
-    @GetMapping("/carteira")
-    public ResponseEntity<ApiResponseBody<Carteira>> carteira(){return ok(servico.carteira());}
-    @GetMapping("/partidas/aberta")
-    public ResponseEntity<ApiResponseBody<Ticket>> aberta(){return ok(servico.aberta());}
-    @GetMapping("/partidas/{id}")
-    public ResponseEntity<ApiResponseBody<Ticket>> consultar(@PathVariable("id") String id){return ok(servico.consultar(uuid(id)));}
-    @GetMapping("/partidas/{id}/prefixo")
-    public ResponseEntity<ApiResponseBody<Prefixo>> prefixo(@PathVariable("id") String id){return ok(servico.prefixo(uuid(id)));}
     @PutMapping(path="/partidas/{id}/prefixo",consumes="application/json")
     public ResponseEntity<ApiResponseBody<Prefixo>> guardarPrefixo(@PathVariable("id") String id,HttpServletRequest req)throws IOException{
         var n=ler(req,MAX_CORPO,"idLease","epoch","idOperacao","revisaoBase","terminalDeclarado","quadros");
@@ -46,8 +38,6 @@ public class WilddrawEconomiaController {
         if(!base.isIntegralNumber()||!base.canConvertToLong()||base.longValue()<0||base.longValue()>=MAX_EPOCH||!t.isBoolean())throw invalido();
         return ok(servico.guardarPrefixo(uuid(id),uuid(n,"idLease"),epoch(n),uuid(n,"idOperacao"),base.longValue(),t.booleanValue(),n.get("quadros")));
     }
-    @GetMapping("/partidas/{id}/recibo")
-    public ResponseEntity<ApiResponseBody<Liquidacao>> recibo(@PathVariable("id") String id){return ok(servico.consultarRecibo(uuid(id)));}
 
     @PostMapping(path="/partidas",consumes="application/json")
     public ResponseEntity<ApiResponseBody<Ticket>> emitir(HttpServletRequest req)throws IOException{

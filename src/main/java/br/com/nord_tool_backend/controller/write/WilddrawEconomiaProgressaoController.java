@@ -29,11 +29,7 @@ public class WilddrawEconomiaProgressaoController {
     private final WilddrawEconomiaEquipamentoServico equipamento;
     private final WilddrawEconomiaServico base;
     private final ObjectMapper json;
-    @GetMapping("/perfil") public ResponseEntity<ApiResponseBody<PerfilV2>> perfil(){return ok(servico.perfil());}
-    @GetMapping("/partidas/aberta") public ResponseEntity<ApiResponseBody<TicketV2>> aberta(){return ok(servico.aberta());}
-    @GetMapping("/operacoes/{id}") public ResponseEntity<ApiResponseBody<TicketV2>> operacao(@PathVariable("id")String id){return ok(servico.consultarOperacao(uuid(id)));}
-    @GetMapping("/partidas/{id}") public ResponseEntity<ApiResponseBody<TicketV2>> consultar(@PathVariable("id")String id){return ok(servico.consultar(uuid(id)));}
-    @GetMapping("/partidas/{id}/recibo") public ResponseEntity<ApiResponseBody<LiquidacaoV2>> recibo(@PathVariable("id")String id){return ok(servico.consultarRecibo(uuid(id)));}
+
     @PostMapping(path="/partidas",consumes="application/json")
     public ResponseEntity<ApiResponseBody<TicketV2>> emitir(HttpServletRequest req)throws IOException{
         var n=corpo(req,4096,"idOperacao","idLease","epoch","capitulo");
@@ -43,10 +39,7 @@ public class WilddrawEconomiaProgressaoController {
     public ResponseEntity<ApiResponseBody<LiquidacaoV2>> liquidar(@PathVariable("id")String id,HttpServletRequest req)throws IOException{
         var n=corpo(req,MAX_BODY,"idLease","epoch","quadros");return ok(servico.liquidar(uuid(id),uuid(n,"idLease"),epoch(n),n.get("quadros")));
     }
-    @GetMapping("/partidas/{id}/prefixo")
-    public ResponseEntity<ApiResponseBody<WilddrawEconomiaServico.Prefixo>> prefixo(@PathVariable("id")String id){
-        UUID p=uuid(id);servico.consultar(p);return ok(base.prefixo(p));
-    }
+
     @PutMapping(path="/partidas/{id}/prefixo",consumes="application/json")
     public ResponseEntity<ApiResponseBody<WilddrawEconomiaServico.Prefixo>> guardarPrefixo(@PathVariable("id")String id,HttpServletRequest req)throws IOException{
         var n=corpo(req,MAX_BODY,"idLease","epoch","idOperacao","revisaoBase","terminalDeclarado","quadros");

@@ -1,6 +1,7 @@
 package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.controller.write.WilddrawForjaRegionalController;
+import br.com.nord_tool_backend.controller.read.WilddrawForjaRegionalReadController;
 import br.com.nord_tool_backend.handler.GlobalExceptionHandler;
 import br.com.nord_tool_backend.service.AutorizacaoService;
 import tools.jackson.databind.ObjectMapper;
@@ -39,7 +40,7 @@ class WilddrawForjaRegionalControllerTest {
     }
     @Test void contratoEstritoERecuperacao() throws Exception {
         var s=mock(WilddrawForjaRegionalServico.class);
-        var mvc=standaloneSetup(new WilddrawForjaRegionalController(s,json)).setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class))).build();
+        var mvc=standaloneSetup(new WilddrawForjaRegionalController(s,json), new WilddrawForjaRegionalReadController(s,json)).setControllerAdvice(new GlobalExceptionHandler(org.mockito.Mockito.mock(br.com.nord_tool_backend.service.ErroMonitoradoService.class))).build();
         UUID op=UUID.randomUUID();String bioma="jardim";
         var oferta=new WilddrawForjaRegionalServico.Oferta(bioma,"forjado-jardim",true,2,1,true);
         when(s.cotar()).thenReturn(new WilddrawForjaRegionalServico.Cotacao("forja-regional-v1",4,200,10,true,List.of(oferta)));

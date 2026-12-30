@@ -25,7 +25,7 @@ public class WilddrawSaveMetadadosController {
     private static final int LIMITE=1_050_000;
     private final WilddrawSaveMetadadosServico save;
     private final ObjectMapper json;
-    @GetMapping public ResponseEntity<ApiResponseBody<Visao>> ler(){return resposta(true,save.ler());}
+
     @PutMapping(consumes="application/json")
     public ResponseEntity<ApiResponseBody<Resultado>> salvar(HttpServletRequest request)throws IOException{
         if(request.getContentLengthLong()>LIMITE)throw invalido();

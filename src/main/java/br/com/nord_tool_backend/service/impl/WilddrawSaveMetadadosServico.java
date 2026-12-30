@@ -1,5 +1,7 @@
 package br.com.nord_tool_backend.service.impl;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.exception.FalhaInternaException;
 import br.com.nord_tool_backend.security.Acao;
@@ -42,6 +44,7 @@ public class WilddrawSaveMetadadosServico {
     @Value private static class Registro {
         Visao visao; UUID operacao; boolean mesmo;
     }
+    @Transactional(readOnly = true)
     public Visao ler(){return registro(usuario(Acao.LEITURA),null,false).getVisao();}
 
     /** CAS sem lease: a edição de preferências nunca encerra uma partida offline.
