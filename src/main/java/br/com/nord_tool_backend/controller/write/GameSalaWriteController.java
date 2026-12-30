@@ -3,7 +3,12 @@ package br.com.nord_tool_backend.controller.write;
 import br.com.nord_tool_backend.controller.response.ApiResponseBody;
 import br.com.nord_tool_backend.controller.response.BaseResponse;
 import br.com.nord_tool_backend.dto.GameSalaDto;
+import br.com.nord_tool_backend.dto.GameSalaPrivacidadeDto;
+import br.com.nord_tool_backend.form.GameSalaEntradaForm;
+
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import br.com.nord_tool_backend.form.GameSalaForm;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
@@ -18,6 +23,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -43,8 +49,42 @@ public class GameSalaWriteController implements BaseResponse {
     @Operation(summary = "Entra (ou volta) numa sala pelo código e recebe o bilhete do WebSocket")
     @PostMapping("/{codigo}/entrar")
     public ResponseEntity<ApiResponseBody<GameSalaDto>> entrar(@PathVariable String codigo,
-            @RequestParam(defaultValue = "false") boolean assistir) {
-        return ok(assistir ? service.entrar(codigo, true) : service.entrar(codigo));
+            @RequestParam(defaultValue = "false") boolean assistir,
+            @Valid @RequestBody(required = false) GameSalaEntradaForm form) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(ok(form == null || form.getConvite() == null ? (assistir ? service.entrar(codigo, true) : service.entrar(codigo)) : service.entrar(codigo, form.getConvite(), assistir)).getBody());
+    }
+
+    @PutMapping("/{codigo}/privacidade")
+    public ResponseEntity<ApiResponseBody<GameSalaPrivacidadeDto>> alterarPrivacidade(@PathVariable String codigo, @RequestParam boolean privada) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.alterarPrivacidade(codigo, privada)).getBody());
+    }
+
+    @PostMapping("/{codigo}/convite")
+    public ResponseEntity<ApiResponseBody<GameSalaPrivacidadeDto>> renovarConvite(@PathVariable String codigo) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.renovarConvite(codigo)).getBody());
+    }
+
+    @PutMapping("/avisos-wilddraw")
+    public ResponseEntity<ApiResponseBody<ObjectNode>> preferenciaAvisos(@RequestBody ObjectNode form) {
+        if (!form.path("habilitado").isBoolean()) throw new EntradaInvalidaException("Preferência inválida.");
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.preferenciaAvisosWilddraw(form.path("habilitado").asBoolean())).getBody());
+    }
+
+    @PostMapping("/{codigo}/avisos-wilddraw")
+    public ResponseEntity<ApiResponseBody<ObjectNode>> convidarAviso(@PathVariable String codigo, @RequestBody ObjectNode form) {
+        if (!form.path("destino").isTextual()) throw new EntradaInvalidaException("Código inválido.");
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.convidarAvisoWilddraw(codigo, form.path("destino").asText())).getBody());
+    }
+
+    @PostMapping("/avisos-wilddraw/{id}/aceitar")
+    public ResponseEntity<ApiResponseBody<ObjectNode>> aceitarAviso(@PathVariable String id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.aceitarAvisoWilddraw(id)).getBody());
+    }
+
+    @DeleteMapping("/avisos-wilddraw/{id}")
+    public ResponseEntity<ApiResponseBody<ObjectNode>> dispensarAviso(@PathVariable String id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.dispensarAvisoWilddraw(id)).getBody());
     }
 
     @PostMapping(value = "/snes/restaurar", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
