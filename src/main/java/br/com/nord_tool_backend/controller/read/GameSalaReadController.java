@@ -3,6 +3,7 @@ package br.com.nord_tool_backend.controller.read;
 import br.com.nord_tool_backend.controller.response.ApiResponseBody;
 import br.com.nord_tool_backend.controller.response.BaseResponse;
 import br.com.nord_tool_backend.dto.GameSalaSnesResumoDto;
+import br.com.nord_tool_backend.dto.GameSalaPrivacidadeDto;
 import java.util.List;
 import tools.jackson.databind.node.ObjectNode;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -46,5 +47,15 @@ public class GameSalaReadController implements BaseResponse {
     public ResponseEntity<ApiResponseBody<ObjectNode>> estadoInicialSnes(@PathVariable String codigo,
             @RequestHeader(value = DISPOSITIVO_SNES, required = false) String dispositivo) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.estadoInicialSnes(codigo, dispositivo)).getBody());
+    }
+
+    @GetMapping("/{codigo}/privacidade")
+    public ResponseEntity<ApiResponseBody<GameSalaPrivacidadeDto>> privacidade(@PathVariable String codigo) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.privacidade(codigo)).getBody());
+    }
+
+    @GetMapping("/avisos-wilddraw")
+    public ResponseEntity<ApiResponseBody<ObjectNode>> avisosWilddraw() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ok(service.consultarAvisosWilddraw()).getBody());
     }
 }
