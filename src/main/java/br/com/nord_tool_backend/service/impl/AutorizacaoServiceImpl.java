@@ -1,5 +1,7 @@
 package br.com.nord_tool_backend.service.impl;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import br.com.nord_tool_backend.exception.AcessoNegadoException;
 import br.com.nord_tool_backend.domain.PerfilPermissao;
 import br.com.nord_tool_backend.exception.NaoAutenticadoException;
@@ -28,6 +30,7 @@ public class AutorizacaoServiceImpl implements AutorizacaoService {
     private final UsuarioRepository usuarios;
 
     @Override
+    @Transactional(readOnly = true)
     public UsuarioAutenticado exigir(Modulo modulo, Acao acao) {
         UsuarioAutenticado usuario = exigirAutenticado();
         Acao tem = acaoEfetiva(usuario, modulo);
