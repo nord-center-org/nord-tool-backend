@@ -252,9 +252,68 @@ class GameSalaServiceImplTest {
         service.receber(tela, "{\"t\":\"fase\",\"emPartida\":true}");
         Canal c2 = conectar(como(2, () -> service.entrar(sala.getCodigo(), true)), "c2");
         service.desconectar(c2);
-        assertFalse(ultima(tela).has("espectadores") && ultima(tela).path("espectadores").asInt() > 0);
+        assertTrue(ultima(tela).has("espectadores"), "a contagem vai mesmo quando zera");
+        assertEquals(0, ultima(tela).path("espectadores").asInt());
         GameSalaDto volta = como(2, () -> service.entrar(sala.getCodigo(), true));
         assertEquals(8, volta.getVaga());
+    }
+
+    @Test
+    void listaDeSalasNativasSeparaJogadoresDeEspectadores() {
+        GameSalaDto sala = como(1, () -> service.criar("bombas"));
+        conectar(sala, "t");
+        for (long u = 2; u <= 8; u++) {
+            long id = u;
+            conectar(como(id, () -> service.entrar(sala.getCodigo())), "p" + id);
+        }
+        conectar(como(9, () -> service.entrar(sala.getCodigo(), true)), "c9");
+        var resumo = como(2, service::salasNativas).get(0);
+        assertEquals(8, resumo.getJogadores());
+        assertEquals(1, resumo.getEspectadores());
+        assertEquals(8, resumo.getNomesJogadores().size());
+        assertTrue(resumo.getNomesJogadores().stream().noneMatch(n -> n.contains("9")), "o espectador não aparece como jogador");
+    }
+
+    @Test
+    void promocaoSegueAOrdemDeChegadaENaoONumeroDaVaga() throws Exception {
+        GameSalaDto sala = como(1, () -> service.criar("bombas"));
+        Canal tela = conectar(sala, "t");
+        Canal p2 = conectar(como(2, () -> service.entrar(sala.getCodigo())), "p2");
+        for (long u = 3; u <= 8; u++) {
+            long id = u;
+            conectar(como(id, () -> service.entrar(sala.getCodigo())), "p" + id);
+        }
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":true}");
+        Canal a = conectar(como(9, () -> service.entrar(sala.getCodigo(), true)), "a");
+        Canal b = conectar(como(10, () -> service.entrar(sala.getCodigo(), true)), "b");
+        service.receber(a, "{\"t\":\"sair\"}");
+        GameSalaDto entradaC = como(11, () -> service.entrar(sala.getCodigo(), true));
+        assertEquals(8, entradaC.getVaga(), "C reaproveita a vaga que A deixou");
+        Canal c = conectar(entradaC, "c");
+        service.receber(p2, "{\"t\":\"sair\"}");
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":false}");
+        assertTrue(b.recebidas.stream().anyMatch(m -> m.contains("\"t\":\"vaga\"") && m.contains("\"vaga\":1")),
+                "B chegou antes de C e fica com a vaga livre");
+        assertTrue(c.recebidas.stream().noneMatch(m -> m.contains("\"t\":\"vaga\"")), "C continua assistindo");
+        assertEquals(1, como(10, () -> service.entrar(sala.getCodigo())).getVaga());
+        assertTrue(como(11, () -> service.entrar(sala.getCodigo())).isEspectador());
+    }
+
+    @Test
+    void bilheteAntigoNaoAbreAVagaReaproveitadaPorOutraPessoa() {
+        GameSalaDto sala = como(1, () -> service.criar("bombas"));
+        Canal tela = conectar(sala, "t");
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":true}");
+        Canal a = conectar(como(2, () -> service.entrar(sala.getCodigo(), true)), "a");
+        GameSalaDto segundoBilheteDeA = como(2, () -> service.entrar(sala.getCodigo(), true));
+        assertEquals(8, segundoBilheteDeA.getVaga());
+        service.receber(a, "{\"t\":\"sair\"}");
+        GameSalaDto entradaB = como(3, () -> service.entrar(sala.getCodigo(), true));
+        assertEquals(8, entradaB.getVaga());
+        Canal intruso = conectar(segundoBilheteDeA, "velho");
+        assertEquals("Bilhete inválido ou vencido", intruso.fechadoPor);
+        Canal b = conectar(entradaB, "b");
+        assertNull(b.fechadoPor, "o bilhete novo continua valendo para quem entrou");
     }
 
     @Test
