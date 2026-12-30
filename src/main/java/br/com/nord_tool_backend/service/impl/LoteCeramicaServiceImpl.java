@@ -32,6 +32,7 @@ public class LoteCeramicaServiceImpl implements LoteCeramicaService {
     private final ContextoFaseService contexto;
 
     @Override
+    @Transactional(readOnly = true)
     public List<LoteCeramicaDto> listar() {
         autorizacao.exigir(Modulo.MAPEAMENTOS, Acao.LEITURA);
         return repository.listar(contexto.obraEscolhida());

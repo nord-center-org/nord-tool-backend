@@ -107,11 +107,13 @@ public class AcademicoServiceImpl implements AcademicoService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<AcademicoCursoDto> cursos() {
         return repository.listarCursos(dono());
     }
 
     @Override
+    @Transactional(readOnly = true)
     public AcademicoCursoDto curso(Long id) {
         return comMaterias(cursoDo(dono(), id));
     }
@@ -239,6 +241,7 @@ public class AcademicoServiceImpl implements AcademicoService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<AcademicoAvaliacaoDto> avaliacoes(Long idCurso) {
         return repository.listarAvaliacoes(dono(), idCurso, null);
     }

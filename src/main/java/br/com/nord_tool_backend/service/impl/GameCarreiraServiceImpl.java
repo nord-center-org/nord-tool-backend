@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.service.impl;
 
+import org.springframework.transaction.annotation.Transactional;
 import br.com.nord_tool_backend.dto.GameCarreiraDto;
 import br.com.nord_tool_backend.dto.GameCarreiraDto.Melhorias;
 import br.com.nord_tool_backend.exception.ConflitoException;
@@ -36,6 +37,7 @@ public class GameCarreiraServiceImpl implements GameCarreiraService {
     private final GameCarreiraRepository repository;
 
     @Override
+    @Transactional(readOnly = true)
     public GameCarreiraDto minha() {
         Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
         return carregar(eu);

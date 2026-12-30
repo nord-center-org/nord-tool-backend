@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.service.impl;
 
+import org.springframework.transaction.annotation.Transactional;
 import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.service.AutorizacaoService;
@@ -26,6 +27,7 @@ public class ApartamentoVistoriaHistoricoServiceImpl implements ApartamentoVisto
     private final AutorizacaoService autorizacao;
 
     @Override
+    @Transactional(readOnly = true)
     public List<ApartamentoVistoriaHistoricoDto> buscarHistoricoApartamentoVistoria(Long idApartamentoVistoria) {
         autorizacao.exigir(Modulo.VISTORIA, Acao.LEITURA);
         log.info("Iniciando método para buscar historico de alteracoes do apartamento");

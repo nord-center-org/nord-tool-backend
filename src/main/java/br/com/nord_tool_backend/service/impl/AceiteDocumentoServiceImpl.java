@@ -37,6 +37,7 @@ public class AceiteDocumentoServiceImpl implements AceiteDocumentoService {
     private final AutorizacaoService autorizacao;
 
     @Override
+    @Transactional(readOnly = true)
     public List<DocumentoVersaoDto> vigentes() {
         List<DocumentoVersaoDto> lista = new ArrayList<>();
         repository.versoesVigentes().forEach((doc, versao) -> lista.add(new DocumentoVersaoDto(doc, versao)));

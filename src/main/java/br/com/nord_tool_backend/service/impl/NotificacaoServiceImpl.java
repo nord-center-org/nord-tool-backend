@@ -116,12 +116,14 @@ public class NotificacaoServiceImpl implements NotificacaoService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<PushInscricaoDto> meusAparelhos() {
         UsuarioAutenticado u = autorizacao.exigirAutenticado();
         return repository.inscricoes(List.of(u.getId()));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public NotificacaoPreferenciaDto preferencias() {
         UsuarioAutenticado u = autorizacao.exigirAutenticado();
         return repository.preferencia(u.getId()).orElseGet(() -> {
@@ -240,6 +242,7 @@ public class NotificacaoServiceImpl implements NotificacaoService {
     // ---------------------------------------------------------------- caixa (app Android) e alterações
 
     @Override
+    @Transactional(readOnly = true)
     public NotificacaoCaixaDto caixa(Long depois) {
         UsuarioAutenticado u = autorizacao.exigirAutenticado();
         long ultimo = repository.ultimoDaCaixa(u.getId());

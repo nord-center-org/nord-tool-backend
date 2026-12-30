@@ -71,6 +71,7 @@ public class FvServiceImpl implements FvService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<FvDto.ConfigCiclo> config() {
         autorizacao.exigir(Modulo.FVS, Acao.LEITURA);
         List<FvDto.ConfigCiclo> r = new ArrayList<>();
@@ -137,12 +138,14 @@ public class FvServiceImpl implements FvService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<FvDto.Inicio> inicios() {
         autorizacao.exigir(Modulo.FVS, Acao.LEITURA);
         return repository.inicios(contexto.obraEscolhida());
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<FvDto.Registro> registros() {
         autorizacao.exigir(Modulo.FVS, Acao.LEITURA);
         return repository.registros(contexto.obraEscolhida(), null);
@@ -217,6 +220,7 @@ public class FvServiceImpl implements FvService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<FvDto.Evento> historico(Long id) {
         autorizacao.exigir(Modulo.FVS, Acao.LEITURA);
         Long obra = contexto.obraEscolhida();

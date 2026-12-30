@@ -34,6 +34,7 @@ public class GravacoesEstudioServiceImpl implements GravacoesEstudioService {
     private final AutorizacaoService autorizacao;
 
     @Override
+    @Transactional(readOnly = true)
     public List<Video> listar() {
         long dono = dono(Acao.LEITURA);
         return jdbc.query("SELECT " + CAMPOS + " FROM estudio_gravacao WHERE id_usuario=? AND fl_pronto"
@@ -95,6 +96,7 @@ public class GravacoesEstudioServiceImpl implements GravacoesEstudioService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public byte[] baixar(String id, int indice) {
         long dono = dono(Acao.LEITURA);
         Video v = encontrar(dono, id, false);

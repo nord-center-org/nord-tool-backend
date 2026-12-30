@@ -1,5 +1,6 @@
 package br.com.nord_tool_backend.service.impl;
 
+import org.springframework.transaction.annotation.Transactional;
 import br.com.nord_tool_backend.dto.ExportacaoPreparadaDto;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.exception.LimiteRequisicoesException;
@@ -86,6 +87,7 @@ public class ExportacaoDadosServiceImpl implements ExportacaoDadosService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public ExportacaoPreparadaDto preparar(String modulo) {
         Long idUsuario = autorizacao.exigirAutenticado().getId();
         String hoje = LocalDateTime.now(clock).toLocalDate().toString();

@@ -178,12 +178,14 @@ public class DiarioObraServiceImpl implements DiarioObraService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<DiarioObraDto> listar(LocalDate de, LocalDate ate, String q) {
         autorizacao.exigir(Modulo.DIARIO_OBRA, Acao.LEITURA);
         return repository.listar(contexto.obraEscolhida(), de, ate, padraoBusca(q));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<DiarioObraDto> periodo(LocalDate de, LocalDate ate) {
         autorizacao.exigir(Modulo.DIARIO_OBRA, Acao.LEITURA);
         if (de == null || ate == null) throw new EntradaInvalidaException("Informe o início e o fim do período");
@@ -198,6 +200,7 @@ public class DiarioObraServiceImpl implements DiarioObraService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public DiarioObraDto abrir(Long id) {
         autorizacao.exigir(Modulo.DIARIO_OBRA, Acao.LEITURA);
         return completo(contexto.obraEscolhida(), id);

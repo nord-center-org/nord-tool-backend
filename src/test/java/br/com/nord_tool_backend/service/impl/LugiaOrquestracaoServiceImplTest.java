@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import br.com.nord_tool_backend.controller.read.LugiaOrquestracaoReadController;
 import br.com.nord_tool_backend.controller.write.LugiaOrquestracaoController;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
@@ -116,7 +117,7 @@ class LugiaOrquestracaoServiceImplTest {
                 .andExpect(status().isNoContent());
 
         servico = iniciar(clock);
-        var aposReinicio = standaloneSetup(new LugiaOrquestracaoController(servico))
+        var aposReinicio = standaloneSetup(new LugiaOrquestracaoController(servico), new LugiaOrquestracaoReadController(servico))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(json)).build();
         aposReinicio.perform(get(base)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.body[0].id").value(id))
