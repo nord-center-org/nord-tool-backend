@@ -1,0 +1,4 @@
+
+# Wilddraw: bundles e catalogos com hash SHA-256 fixado precisam dos mesmos bytes em Windows e Linux.
+scripts/wilddraw*.cjs text eol=lf
+scripts/wilddraw*.json text eol=lf
