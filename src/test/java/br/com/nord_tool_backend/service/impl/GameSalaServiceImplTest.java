@@ -1495,4 +1495,29 @@ class GameSalaServiceImplTest {
         assertFalse(novo.recebidas.stream().anyMatch(x->x.contains(incompleto)));
         assertFalse(guest.recebidas.stream().anyMatch(x->x.contains("wd-retomar")));
     }
+
+    @Test
+    void wilddrawEspectadorPrivadoPromovidoMantemReservaEDesocupaFilaAoSair() throws Exception {
+        var reserva = mock(WilddrawSalaReserva.class);
+        when(reserva.reservar(anyLong(), org.mockito.ArgumentMatchers.any(java.util.UUID.class),
+                org.mockito.ArgumentMatchers.any(Instant.class)))
+                .thenAnswer(a -> a.<Instant>getArgument(2).plus(WilddrawSalaReserva.VALIDADE));
+        service.definirReservaWilddraw(reserva);
+        var host = como(1, () -> service.criar("limiar"));
+        var tela = conectar(host, "privado-wd-espectador-host");
+        String convite = como(1, () -> service.alterarPrivacidade(host.getCodigo(), true)).getConvite();
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":true}");
+        assertThrows(NaoEncontradoException.class, () -> como(2, () -> service.entrar(host.getCodigo(), true)));
+        var ingresso = como(2, () -> service.entrar(host.getCodigo(), convite, true));
+        assertEquals(8, ingresso.getVaga());
+        var espectador = conectar(ingresso, "privado-wd-espectador");
+        var segundo = conectar(como(3, () -> service.entrar(host.getCodigo(), convite, true)), "privado-wd-espectador-sai");
+        service.receber(segundo, "{\"t\":\"sair\"}");
+        assertEquals(9, como(4, () -> service.entrar(host.getCodigo(), convite, true)).getVaga());
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":false}");
+        assertTrue(espectador.recebidas.stream().anyMatch(x -> x.contains("\"t\":\"vaga\"") && x.contains("\"vaga\":1")));
+        verify(reserva, org.mockito.Mockito.never()).liberar(org.mockito.ArgumentMatchers.eq(2L),
+                org.mockito.ArgumentMatchers.any(java.util.UUID.class));
+        assertEquals(1, como(2, () -> service.entrar(host.getCodigo())).getVaga());
+    }
 }

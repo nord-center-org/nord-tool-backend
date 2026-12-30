@@ -842,15 +842,14 @@ public class GameSalaServiceImpl implements GameSalaService {
             Vaga saindo = sala.vagas.get(vaga);
             CanalSala canal = saindo.canal;
             ligacoes.remove(canal.id());
-            if (sala.permitePrivacidade() && sala.emPartidaNativa) {
+            if (sala.permitePrivacidade() && sala.emPartidaNativa && vaga < MAX_VAGAS) {
                 // Uma nova conta nunca herda o avatar, inventário ou progresso desta vaga.
                 saindo.canal = null;
                 saindo.saiuPartidaWilddraw = true;
                 liberarReservaWilddraw(sala, saindo);
                 bilhetes.values().removeIf(b -> b.codigo.equals(sala.codigo) && b.vaga == vaga);
             } else {
-                if (sala.permitePrivacidade()) soltarVaga(sala, vaga);
-                else soltarVaga(sala, vaga);
+                soltarVaga(sala, vaga);
             }
             canal.fechar("Saiu da sala");
             if (!sala.emPartidaNativa) promoverEspectadores(sala);
@@ -924,7 +923,9 @@ public class GameSalaServiceImpl implements GameSalaService {
             Integer livre = null;
             for (int v = 1; v < MAX_VAGAS && livre == null; v++) if (!sala.vagas.containsKey(v)) livre = v;
             if (livre == null) break;
-            soltarVaga(sala, e);
+            // Muda a vaga sem liberar a reserva autoritativa do jogador que continua conectado.
+            sala.vagas.remove(e);
+            bilhetes.values().removeIf(b -> b.codigo.equals(sala.codigo) && b.vaga == e);
             sala.vagas.put(livre, espectador);
             ligacoes.put(espectador.canal.id(), new Ligacao(sala.codigo, livre));
             espectador.canal.enviar(mapper.createObjectNode().put(TIPO, "vaga").put(VAGA, livre).put("espectador", false).toString());
