@@ -208,7 +208,7 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
 
-            <!-- Política de testes (steering/nord-tool-backend/testing.md): só *ServiceImplTest e as 2 guardas.
+            <!-- Política de testes (steering/nord-tool-backend/testing.md): serviços, guardas e domínio conforme o ADR-015.
                  Quem barra outros padrões é o gate do CI (scripts/verificar-politica-testes.sh). -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -217,6 +217,9 @@
                     <includes>
                         <include>**/*ServiceImplTest.java</include>
                         <include>**/guard/*GuardTest.java</include>
+                        <!-- Guardas Wilddraw moram em src/test/.../guard, preservando o pacote Java para exercitar a fronteira sem ampliar visibilidade de produção. -->
+                        <include>**/service/impl/Wilddraw*GuardTest.java</include>
+                        <include>**/domain/**/*Test.java</include>
                     </includes>
                 </configuration>
             </plugin>
