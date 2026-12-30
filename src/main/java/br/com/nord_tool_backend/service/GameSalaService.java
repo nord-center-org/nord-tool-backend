@@ -22,6 +22,9 @@ public interface GameSalaService {
     /** Entra (ou volta) numa sala pelo código; a mesma pessoa volta sempre para a mesma vaga. */
     GameSalaDto entrar(String codigo);
 
+    /** Etapa 47 do NordGames: com {@code assistir}, sala cheia ou em partida vira espectador e entra na rodada seguinte. */
+    default GameSalaDto entrar(String codigo, boolean assistir) { return entrar(codigo); }
+
     /** Entra somente numa partida de SNES; não ocupa vagas de salas em modo controle. */
     default GameSalaDto entrarSnes(String codigo) { return entrarSnes(codigo, null); }
 

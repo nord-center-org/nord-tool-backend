@@ -42,8 +42,9 @@ public class GameSalaWriteController implements BaseResponse {
 
     @Operation(summary = "Entra (ou volta) numa sala pelo código e recebe o bilhete do WebSocket")
     @PostMapping("/{codigo}/entrar")
-    public ResponseEntity<ApiResponseBody<GameSalaDto>> entrar(@PathVariable String codigo) {
-        return ok(service.entrar(codigo));
+    public ResponseEntity<ApiResponseBody<GameSalaDto>> entrar(@PathVariable String codigo,
+            @RequestParam(defaultValue = "false") boolean assistir) {
+        return ok(assistir ? service.entrar(codigo, true) : service.entrar(codigo));
     }
 
     @PostMapping(value = "/snes/restaurar", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
