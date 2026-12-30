@@ -23,7 +23,7 @@ public class WilddrawAprimoramentosOficiaisServico {
     @Value public static class Cotacao {String versao;long revisaoCarteira;long moedas;long diamantes;boolean liberada;Map<String,Integer> estoque;List<Oferta> itens;}
     @Value public static class Recibo {UUID operacao;String versao;String item;int encaixe;String efeito;String moeda;int nivelBase;long revisaoBase;boolean abandonada;String ficha;Integer preco;Long revisaoCarteira;Long moedas;Long diamantes;Integer gemas;boolean idempotente;}
     public Cotacao cotar(){
-        long u=usuario(Acao.LEITURA);return tx.execute(st->{var camp=progresso.campanha(u,true);var c=dados.carteira(u);var niveis=reforco.niveis(u);var pecas=aprimoramentos.pecas(u);var estoque=aprimoramentos.estoque(u,false);
+        long u=usuario(Acao.LEITURA);return WilddrawLeituraTransacional.executar(tx,()->{var camp=progresso.campanha(u,false);var c=dados.carteira(u);var niveis=reforco.niveis(u);var pecas=aprimoramentos.pecas(u);var estoque=aprimoramentos.estoque(u,false);
             boolean livre=novosPermitidos&&camp.isPresent()&&dados.aberta(u).isEmpty();var ofertas=new ArrayList<Oferta>();
             for(var i:progresso.itens(u)){var f=catalogo.ficha(i.getFicha());int nivel=niveis.getOrDefault(i.getId(),0);if(f.isEmpty()||nivel<1)continue;
                 var ficha=f.get();var p=pecas.getOrDefault(i.getId(),Map.of());var gemas=new ArrayList<String>();
@@ -33,7 +33,7 @@ public class WilddrawAprimoramentosOficiaisServico {
             return new Cotacao(VERSAO,c.getRevisao(),c.getMoedas(),c.getDiamantes(),livre,estoque,List.copyOf(ofertas));
         });
     }
-    public Recibo consultar(UUID op){if(op==null)throw invalido();return aprimoramentos.registro(usuario(Acao.LEITURA),op).map(r->recibo(r,true)).orElse(null);}
+    public Recibo consultar(UUID op){if(op==null)throw invalido();return WilddrawLeituraTransacional.executar(tx,()->aprimoramentos.registro(usuario(Acao.LEITURA),op).map(r->recibo(r,true)).orElse(null));}
     public Recibo executar(UUID op,String v,String id,int slot,String efeito,String moeda,int nivel,long base){return operar(op,v,id,slot,efeito,moeda,nivel,base,false);}
     public Recibo abandonar(UUID op,String v,String id,int slot,String efeito,String moeda,int nivel,long base){return operar(op,v,id,slot,efeito,moeda,nivel,base,true);}
     private Recibo operar(UUID op,String v,String id,int slot,String efeito,String moeda,int nivel,long base,boolean abandono){

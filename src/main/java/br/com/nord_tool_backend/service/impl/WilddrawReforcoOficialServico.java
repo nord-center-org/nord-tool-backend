@@ -26,12 +26,12 @@ public class WilddrawReforcoOficialServico {
     @Value public static class Cotacao {String versao;long revisaoCarteira;long moedas;long diamantes;boolean liberada;List<Oferta> itens;}
     @Value public static class Recibo {UUID operacao;String versao;String item;String moeda;int nivelBase;long revisaoBase;boolean abandonada;String ficha;Integer nivel;Integer preco;Long revisaoCarteira;Long moedas;Long diamantes;boolean idempotente;}
     public Cotacao cotar(){
-        long u=usuario(Acao.LEITURA);return tx.execute(st->{var camp=progresso.campanha(u,true);var c=dados.carteira(u);var niveis=reforco.niveis(u);var lista=new ArrayList<Oferta>();boolean livre=novosPermitidos&&camp.isPresent()&&dados.aberta(u).isEmpty();
+        long u=usuario(Acao.LEITURA);return WilddrawLeituraTransacional.executar(tx,()->{var camp=progresso.campanha(u,false);var c=dados.carteira(u);var niveis=reforco.niveis(u);var lista=new ArrayList<Oferta>();boolean livre=novosPermitidos&&camp.isPresent()&&dados.aberta(u).isEmpty();
             for(var i:progresso.itens(u)){var f=catalogo.ficha(i.getFicha());if(f.isEmpty())continue;int n=niveis.getOrDefault(i.getId(),0);boolean pode=livre&&"BOLSA".equals(i.getLocal())&&n<5;
                 lista.add(new Oferta(i.getId(),i.getFicha(),n,n<5?f.get().getReforcoMoedas().get(n):null,n<5?f.get().getReforcoDiamantes().get(n):null,pode));}
             return new Cotacao(VERSAO,c.getRevisao(),c.getMoedas(),c.getDiamantes(),livre,List.copyOf(lista));});
     }
-    public Recibo consultar(UUID op){if(op==null)throw invalido();return reforco.registro(usuario(Acao.LEITURA),op).map(r->recibo(r,true)).orElse(null);}
+    public Recibo consultar(UUID op){if(op==null)throw invalido();return WilddrawLeituraTransacional.executar(tx,()->reforco.registro(usuario(Acao.LEITURA),op).map(r->recibo(r,true)).orElse(null));}
     public Recibo executar(UUID op,String v,String id,String moeda,int nivel,long base){return operar(op,v,id,moeda,nivel,base,false);}
     public Recibo abandonar(UUID op,String v,String id,String moeda,int nivel,long base){return operar(op,v,id,moeda,nivel,base,true);}
     private Recibo operar(UUID op,String v,String id,String moeda,int nivel,long base,boolean abandono){

@@ -28,14 +28,14 @@ public class WilddrawOficinaOficialServico {
     @Value public static class Recibo {UUID operacao;String versao;String dia;String acao;String produto;long revisaoBase;boolean abandonada;Long revisaoCarteira;Long moedas;Long diamantes;Integer madeira;Integer linho;Integer preco;Integer restante;String item;String local;boolean idempotente;}
     public Cotacao cotar(){
         long u=usuario(Acao.LEITURA);
-        return tx.execute(st->{var c=progresso.campanha(u,true);var carteira=dados.carteira(u);var m=oficina.materiais(u);var d=dia();
+        return WilddrawLeituraTransacional.executar(tx,()->{var c=progresso.campanha(u,false);var carteira=dados.carteira(u);var m=oficina.materiais(u);var d=dia();
             boolean liberada=c.isPresent()&&dados.aberta(u).isEmpty(),espaco=c.isPresent()&&loja.destino(u)!=null;
             return new Cotacao(VERSAO,d.toString(),carteira.getRevisao(),carteira.getMoedas(),carteira.getDiamantes(),liberada,espaco,
                 List.of(new Oferta("madeira-freixo",PRECO,Math.max(0,ESTOQUE-oficina.vendidos(u,d,"madeira-freixo")),m.getMadeira()),new Oferta("fio-linho",PRECO,Math.max(0,ESTOQUE-oficina.vendidos(u,d,"fio-linho")),m.getLinho())),
                 liberada&&espaco&&m.getMadeira()>=2&&m.getLinho()>=1);
         });
     }
-    public Recibo consultar(UUID op){if(op==null)throw invalido();return oficina.registro(usuario(Acao.LEITURA),op).map(r->recibo(r,true)).orElse(null);}
+    public Recibo consultar(UUID op){if(op==null)throw invalido();return WilddrawLeituraTransacional.executar(tx,()->oficina.registro(usuario(Acao.LEITURA),op).map(r->recibo(r,true)).orElse(null));}
     public Recibo executar(UUID op,String v,LocalDate d,String acao,String produto,long base){return operar(op,v,d,acao,produto,base,false);}
     public Recibo abandonar(UUID op,String v,LocalDate d,String acao,String produto,long base){return operar(op,v,d,acao,produto,base,true);}
     private Recibo operar(UUID op,String v,LocalDate d,String acao,String produto,long base,boolean abandono){
