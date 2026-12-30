@@ -1093,4 +1093,136 @@ class GameSalaServiceImplTest {
         service.receber(convidado, "{\"t\":\"snes-pulso\",\"n\":2,\"q\":1,\"mask\":16}");
         assertEquals("[[2,0,16,0,0,0]]", ultima(convidado).path("d").toString());
     }
+
+    /** Monta 100 salas cheias (tela e 7 celulares). Devolve as telas e, por sala, os celulares nas vagas 1 a 7. */
+    private List<Canal> salasCheias(int salas, int celulares, List<Canal[]> controles) {
+        List<Canal> telas = new ArrayList<>();
+        for (int s = 0; s < salas; s++) {
+            long dono = 10_000L + s * 10L;
+            GameSalaDto sala = como(dono, () -> service.criar("bombas"));
+            telas.add(conectar(sala, "tela-" + s));
+            Canal[] daSala = new Canal[celulares];
+            for (int c = 0; c < celulares; c++) {
+                long u = dono + c + 1;
+                daSala[c] = conectar(como(u, () -> service.entrar(sala.getCodigo())), "c-" + s + "-" + c);
+            }
+            controles.add(daSala);
+        }
+        return telas;
+    }
+
+    private static String entradaNumerada(int n) {
+        return "{\"t\":\"entrada\",\"d\":{\"n\":" + n + ",\"x\":\"" + (n % 2 == 0 ? "cima" : "baixo") + "\",\"a\":" + (n % 3 == 0) + "}}";
+    }
+
+    /**
+     * Confere o conteúdo, não só a contagem: cada vaga de 1 a {@code celulares} chega na tela com os números
+     * 0 a {@code porVaga - 1}, uma vez cada e em ordem, com o conteúdo que o celular mandou. Assim uma duplicata
+     * não esconde uma perda.
+     */
+    private void conferirEntradas(Canal tela, int antes, int celulares, int porVaga, String rotulo) throws Exception {
+        int[] proximo = new int[celulares + 1];
+        for (String bruto : tela.recebidas.subList(antes, tela.recebidas.size())) {
+            JsonNode m = mapper.readTree(bruto);
+            assertEquals("entrada", m.path("t").asString(), rotulo + ": só entradas chegam na tela");
+            int vaga = m.path("vaga").asInt();
+            assertTrue(vaga >= 1 && vaga <= celulares, rotulo + ": vaga fora da sala");
+            int n = m.path("d").path("n").asInt();
+            assertEquals(proximo[vaga], n, rotulo + ": vaga " + vaga + " perdeu, repetiu ou trocou a ordem");
+            assertEquals(n % 2 == 0 ? "cima" : "baixo", m.path("d").path("x").asString(), rotulo + ": conteúdo mudou");
+            assertEquals(n % 3 == 0, m.path("d").path("a").asBoolean(), rotulo + ": conteúdo mudou");
+            proximo[vaga]++;
+        }
+        for (int v = 1; v <= celulares; v++) assertEquals(porVaga, proximo[v], rotulo + ": vaga " + v + " incompleta");
+    }
+
+    /**
+     * Etapa 308 do NordGames, ensaio em série: 100 salas cheias, 30 entradas por segundo de cada celular durante
+     * 10 segundos do relógio do teste. Cada entrada chega uma vez, em ordem e com o mesmo conteúdo, e nenhuma sala cai.
+     * O tempo de processamento medido (de parede, numa linha de execução só) vai para o log; não é tempo de CPU,
+     * não inclui WebSocket nem rede e não prova o custo do servidor publicado. Ele não é conferido no teste, para
+     * não depender da máquina do CI.
+     */
+    @Test
+    void cargaDeCemSalasCheiasSemPerderEntrada() throws Exception {
+        int salas = 100, celulares = 7, porSegundo = 30, segundos = 10;
+        List<Canal[]> controles = new ArrayList<>();
+        List<Canal> telas = salasCheias(salas, celulares, controles);
+        assertEquals(salas, service.salasAbertas());
+        int[] antes = telas.stream().mapToInt(t -> t.recebidas.size()).toArray();
+
+        long inicio = System.nanoTime();
+        int n = 0;
+        for (int seg = 0; seg < segundos; seg++) {
+            for (int q = 0; q < porSegundo; q++, n++) {
+                String entrada = entradaNumerada(n);
+                for (Canal[] daSala : controles) for (Canal c : daSala) service.receber(c, entrada);
+                relogio.andar(Duration.ofMillis(1000 / porSegundo));
+            }
+        }
+        long ns = System.nanoTime() - inicio;
+        long mensagens = (long) salas * celulares * porSegundo * segundos;
+
+        for (int s = 0; s < salas; s++) {
+            conferirEntradas(telas.get(s), antes[s], celulares, porSegundo * segundos, "sala " + s);
+            assertNull(telas.get(s).fechadoPor);
+        }
+        assertEquals(salas, service.salasAbertas());
+        System.out.printf("carga-salas (em série): %d mensagens em %d ms de tempo de processamento medido"
+                        + " (%.1f us por mensagem, %.2f ms por sala por segundo simulado)%n",
+                mensagens, ns / 1_000_000, ns / 1000.0 / mensagens, ns / 1e6 / salas / segundos);
+    }
+
+    /**
+     * Etapa 308, ensaio concorrente: as mesmas 100 salas, com uma linha de execução para cada posição de celular
+     * (7 ao mesmo tempo), todas mandando para todas as salas. Dentro do limite de 90 mensagens por segundo de cada
+     * celular, nada se perde, nada se repete e a ordem de cada vaga se mantém. Ainda não passa por WebSocket de verdade.
+     */
+    @Test
+    void cargaConcorrenteDeCemSalasMantemConteudoEOrdem() throws Exception {
+        int salas = 100, celulares = 7, porCelular = GameSalaServiceImpl.MAX_POR_SEGUNDO - 10;
+        List<Canal[]> controles = new ArrayList<>();
+        List<Canal> telas = salasCheias(salas, celulares, controles);
+        int[] antes = telas.stream().mapToInt(t -> t.recebidas.size()).toArray();
+
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(celulares);
+        java.util.concurrent.CountDownLatch largada = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<?>> tarefas = new ArrayList<>();
+        try {
+            for (int c = 0; c < celulares; c++) {
+                int posicao = c;
+                tarefas.add(pool.submit(() -> {
+                    largada.await();
+                    for (int k = 0; k < porCelular; k++) {
+                        String entrada = entradaNumerada(k);
+                        for (Canal[] daSala : controles) service.receber(daSala[posicao], entrada);
+                    }
+                    return null;
+                }));
+            }
+            long inicio = System.nanoTime();
+            largada.countDown();
+            for (java.util.concurrent.Future<?> f : tarefas) f.get(60, java.util.concurrent.TimeUnit.SECONDS);
+            long ns = System.nanoTime() - inicio;
+            System.out.printf("carga-salas (concorrente, %d linhas): %d mensagens em %d ms de tempo de processamento medido%n",
+                    celulares, (long) salas * celulares * porCelular, ns / 1_000_000);
+        } finally {
+            pool.shutdownNow();
+        }
+        for (int s = 0; s < salas; s++) {
+            conferirEntradas(telas.get(s), antes[s], celulares, porCelular, "sala " + s);
+            assertNull(telas.get(s).fechadoPor);
+        }
+        assertEquals(salas, service.salasAbertas());
+    }
+
+    @Test
+    void limiteDeSalasAbertasSegura() {
+        for (int s = 0; s < GameSalaServiceImpl.MAX_SALAS; s++) {
+            long dono = 50_000L + s;
+            como(dono, () -> service.criar("bombas"));
+        }
+        assertEquals(GameSalaServiceImpl.MAX_SALAS, service.salasAbertas());
+        assertThrows(ConflitoException.class, () -> como(99_999L, () -> service.criar("bombas")));
+    }
 }
