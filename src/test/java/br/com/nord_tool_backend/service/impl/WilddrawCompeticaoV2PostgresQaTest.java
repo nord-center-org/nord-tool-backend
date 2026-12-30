@@ -35,7 +35,7 @@ class WilddrawCompeticaoV2PostgresQaTest {
     }
     @Test void replayRealPrefixoPrivadoCotaRankingPremio() throws Exception {
         String db=System.getenv().getOrDefault("WILDDRAW_COMPETICAO_QA_DB","wilddraw_competicao_v2_qa2");
-        assertTrue(Set.of("wilddraw_competicao_v2_qa2","wilddraw_competicao_integrada_qa","wilddraw_competicao_integrada_qa2").contains(db));
+        assertTrue(Set.of("wilddraw_competicao_v2_qa2","wilddraw_competicao_integrada_qa","wilddraw_competicao_integrada_qa2","wilddraw_competicao_cqrs_qa").contains(db));
         var ds=new DriverManagerDataSource("jdbc:postgresql://127.0.0.1:55476/"+db,"qa_wilddraw","");
         var jdbc=new JdbcTemplate(ds);
         assertEquals(db,jdbc.queryForObject("SELECT current_database()",String.class));

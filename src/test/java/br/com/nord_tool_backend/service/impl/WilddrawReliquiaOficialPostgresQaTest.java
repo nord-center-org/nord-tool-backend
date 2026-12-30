@@ -32,9 +32,11 @@ class WilddrawReliquiaOficialPostgresQaTest {
         when(a.exigir(Modulo.GAMES,Acao.LEITURA)).thenReturn(u);when(a.exigir(Modulo.GAMES,Acao.ESCRITA)).thenReturn(u);return a;
     }
     @Test void seisContasDoisEventosPremiosReaisEquipadosEReplayV4()throws Exception{
-        var ds=new DriverManagerDataSource("jdbc:postgresql://127.0.0.1:55476/wilddraw_reliquia_v4_qa3","qa_wilddraw","");
+        String db=System.getenv().getOrDefault("WILDDRAW_RELIQUIA_QA_DB","wilddraw_reliquia_v4_qa3");
+        assertTrue(Set.of("wilddraw_reliquia_v4_qa3","wilddraw_reliquia_cqrs_qa").contains(db));
+        var ds=new DriverManagerDataSource("jdbc:postgresql://127.0.0.1:55476/"+db,"qa_wilddraw","");
         var jdbc=new JdbcTemplate(ds);
-        assertEquals("wilddraw_reliquia_v4_qa3",jdbc.queryForObject("SELECT current_database()",String.class));
+        assertEquals(db,jdbc.queryForObject("SELECT current_database()",String.class));
         assertTrue(jdbc.queryForObject("SHOW data_directory",String.class).replace('\\','/').endsWith("/nord-work/wd-save-q106-db-20261228/cluster"));
         assertEquals(0L,jdbc.queryForObject("SELECT count(*) FROM wilddraw_competicao_premio",Long.class));
         var named=new NamedParameterJdbcTemplate(ds);var tx=new TransactionTemplate(new DataSourceTransactionManager(ds));
