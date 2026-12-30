@@ -1,6 +1,7 @@
 package br.com.nord_tool_backend.service;
 
 import br.com.nord_tool_backend.dto.GameSalaDto;
+import br.com.nord_tool_backend.dto.GameSalaPrivacidadeDto;
 import br.com.nord_tool_backend.dto.GameSalaSnesResumoDto;
 import java.util.List;
 import tools.jackson.databind.node.ObjectNode;
@@ -21,6 +22,16 @@ public interface GameSalaService {
 
     /** Entra (ou volta) numa sala pelo código; a mesma pessoa volta sempre para a mesma vaga. */
     GameSalaDto entrar(String codigo);
+    GameSalaDto entrar(String codigo, String convite);
+    GameSalaDto entrar(String codigo, String convite, boolean assistir);
+    GameSalaPrivacidadeDto privacidade(String codigo);
+    GameSalaPrivacidadeDto alterarPrivacidade(String codigo, boolean privada);
+    GameSalaPrivacidadeDto renovarConvite(String codigo);
+    ObjectNode consultarAvisosWilddraw();
+    ObjectNode preferenciaAvisosWilddraw(boolean habilitado);
+    ObjectNode convidarAvisoWilddraw(String codigo, String destino);
+    ObjectNode aceitarAvisoWilddraw(String id);
+    ObjectNode dispensarAvisoWilddraw(String id);
 
     /** Etapa 47 do NordGames: com {@code assistir}, sala cheia ou em partida vira espectador e entra na rodada seguinte. */
     default GameSalaDto entrar(String codigo, boolean assistir) { return entrar(codigo); }

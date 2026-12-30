@@ -2,6 +2,7 @@ package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.dto.AvatarDto;
 import br.com.nord_tool_backend.dto.GameSalaDto;
+import br.com.nord_tool_backend.dto.GameSalaPrivacidadeDto;
 import br.com.nord_tool_backend.dto.GameSalaSnesResumoDto;
 import br.com.nord_tool_backend.exception.AcessoNegadoException;
 import br.com.nord_tool_backend.exception.ConflitoException;
@@ -57,6 +58,7 @@ public class GameSalaServiceImpl implements GameSalaService {
     /** Etapa 47 do NordGames: quem pede para assistir fica nas vagas de 8 a 19 e entra na rodada seguinte. */
     static final int MAX_ESPECTADORES = 12;
     static final int MAX_SALAS = 500;
+    static final int MAX_CHECKPOINTS_WILDDRAW = 12;
     static final int MAX_SALAS_COM_ESTADO = 32;
     /** Tamanho máximo de uma mensagem de celular (entrada e sinal da conexão direta). */
     static final int MAX_MENSAGEM = 8 * 1024;
@@ -88,10 +90,13 @@ public class GameSalaServiceImpl implements GameSalaService {
         private final String dispositivo;
         private CanalSala canal;
         private Instant reservaAte;
+        private boolean saiuPartidaWilddraw;
+        private Instant reservaWilddrawAte, novaTentativaWilddraw;
         private long janela;
         private int mensagens;
         /** Ordem de chegada na sala; a fila dos espectadores segue por ela, não pelo número da vaga, que é reaproveitado. */
         private long ordem;
+        private int ultimaEntradaWilddraw = -1;
 
         private Vaga(Long idUsuario, String nome, String avatar, String dispositivo) {
             this.idUsuario = idUsuario;
@@ -103,12 +108,15 @@ public class GameSalaServiceImpl implements GameSalaService {
 
     private static final class Sala {
         private final String codigo;
+        private final UUID instanciaWilddraw = UUID.randomUUID();
         private final String jogo;
         private final Instant criadaEm;
         private final Map<Integer, Vaga> vagas = new TreeMap<>();
         private Instant ultimaAtividade;
         private boolean emPartidaNativa;
         private long proximaOrdem;
+        private final GameSalaConvites convites = new GameSalaConvites();
+        private final GameSalaCheckpointWilddraw checkpointWilddraw = new GameSalaCheckpointWilddraw();
         private final GameSalaSnesProtocolo snes;
 
         private Sala(String codigo, String jogo, Instant agora, GameSalaSnesProtocolo snes) {
@@ -118,6 +126,8 @@ public class GameSalaServiceImpl implements GameSalaService {
             this.snes = snes;
             this.ultimaAtividade = agora;
         }
+
+        private boolean permitePrivacidade() { return snes == null && "limiar".equals(jogo); }
 
         private int vagaAnfitriao() { return snes == null ? 0 : snes.lider(); }
 
@@ -155,6 +165,8 @@ public class GameSalaServiceImpl implements GameSalaService {
     }
 
     private final Map<String, Sala> salas = new HashMap<>();
+    private final GameSalaAvisosWilddraw avisosWilddraw = new GameSalaAvisosWilddraw();
+    private WilddrawSalaReserva reservaWilddraw;
     private final Map<String, Bilhete> bilhetes = new HashMap<>();
     private final Map<String, Ligacao> ligacoes = new HashMap<>();
     private final AutorizacaoService autorizacao;
@@ -186,6 +198,10 @@ public class GameSalaServiceImpl implements GameSalaService {
         this.banimentos = banimentos;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void definirReservaWilddraw(WilddrawSalaReserva reserva) {
+        this.reservaWilddraw = reserva;
+    }
     private GameSalaSnesProtocolo jogoSnes(String jogo, EstadoInicialSnes estado) {
         if (!jogo.startsWith(PREFIXO_SNES)) return null;
         if (!snesOnline) throw new EntradaInvalidaException("Partidas online de SNES estão indisponíveis.");
@@ -229,6 +245,15 @@ public class GameSalaServiceImpl implements GameSalaService {
     private GameSalaDto criarInterno(String jogo, String dispositivo, Long eu, EstadoInicialSnes estado) {
         if (jogo == null || !JOGO.matcher(jogo).matches()) throw new EntradaInvalidaException("Jogo inválido");
         removerExpirados(clock.instant());
+        if ("limiar".equals(jogo)) {
+            Sala ativa = salaWilddrawDaConta(eu);
+            if (ativa != null) {
+                if (ativa.anfitriao() != null && eu.equals(ativa.anfitriao().idUsuario)) {
+                    return ingresso(ativa, ativa.vagaAnfitriao());
+                }
+                throw conflitoWilddrawAtiva();
+            }
+        }
         String chave = jogo.startsWith(PREFIXO_SNES) ? dispositivoSnes(dispositivo) : null;
         if (jogo.startsWith(PREFIXO_SNES)) {
             for (Sala existente : salas.values()) {
@@ -253,30 +278,164 @@ public class GameSalaServiceImpl implements GameSalaService {
                 .count() >= MAX_SALAS_COM_ESTADO) {
             throw new ConflitoException("Muitas salas com save inicial em uso. Tente de novo em instantes.");
         }
-        // Uma sala hospedada por pessoa: abrir outra fecha a anterior.
-        new ArrayList<>(salas.values()).stream()
-                .filter(s -> s.snes == null && s.anfitriao() != null && eu.equals(s.anfitriao().idUsuario))
-                .forEach(s -> fecharSala(s, "Quem hospeda abriu outra sala"));
-        if (salas.size() >= MAX_SALAS) throw new ConflitoException("Muitas salas abertas agora. Tente de novo em instantes.");
+        if (!"limiar".equals(jogo)) {
+            // Caminho anterior de todos os outros jogos, inclusive SNES.
+            new ArrayList<>(salas.values()).stream()
+                    .filter(s -> s.snes == null && s.anfitriao() != null && eu.equals(s.anfitriao().idUsuario))
+                    .forEach(s -> fecharSala(s, "Quem hospeda abriu outra sala"));
+            if (salas.size() >= MAX_SALAS) throw new ConflitoException("Muitas salas abertas agora. Tente de novo em instantes.");
+            Sala outra = new Sala(novoCodigo(), jogo, clock.instant(), snes);
+            outra.vagas.put(0, outra.chegou(pessoa(eu, chave)));
+            salas.put(outra.codigo, outra);
+            return ingresso(outra, 0);
+        }
         Sala sala = new Sala(novoCodigo(), jogo, clock.instant(), snes);
-        sala.vagas.put(0, sala.chegou(pessoa(eu, chave)));
-        salas.put(sala.codigo, sala);
-        return ingresso(sala, 0);
+        Vaga primeira = pessoa(eu, chave);
+        // Uma reserva recusada nao fecha outra sala do jogador.
+        reservarWilddraw(sala, primeira, clock.instant(), true);
+        try {
+            // Uma sala hospedada por pessoa: abrir outra fecha a anterior.
+            new ArrayList<>(salas.values()).stream()
+                    .filter(s -> s.snes == null && s.anfitriao() != null && eu.equals(s.anfitriao().idUsuario))
+                    .forEach(s -> fecharSala(s, "Quem hospeda abriu outra sala"));
+            if (salas.size() >= MAX_SALAS) throw new ConflitoException("Muitas salas abertas agora. Tente de novo em instantes.");
+            sala.vagas.put(0, sala.chegou(primeira));
+            salas.put(sala.codigo, sala);
+            return ingresso(sala, 0);
+        } catch (RuntimeException erro) {
+            salas.remove(sala.codigo);
+            liberarReservaWilddraw(sala, primeira);
+            throw erro;
+        }
     }
 
     @Override
     public synchronized GameSalaDto entrar(String codigo) {
-        return entrarPorTipo(codigo, false, null, false);
+        return entrarPorTipo(codigo, false, null, null, false);
+    }
+
+    @Override
+    public synchronized GameSalaDto entrar(String codigo, String convite) {
+        return entrarPorTipo(codigo, false, null, convite, false);
     }
 
     @Override
     public synchronized GameSalaDto entrar(String codigo, boolean assistir) {
-        return entrarPorTipo(codigo, false, null, assistir);
+        return entrarPorTipo(codigo, false, null, null, assistir);
+    }
+
+    @Override
+    public synchronized GameSalaDto entrar(String codigo, String convite, boolean assistir) {
+        return entrarPorTipo(codigo, false, null, convite, assistir);
+    }
+
+    private Sala salaDoAnfitriao(String codigo) {
+        Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
+        Sala sala = sala(codigo);
+        if (sala.anfitriao() == null || !eu.equals(sala.anfitriao().idUsuario)) {
+            throw new NaoEncontradoException("Sala não encontrada.");
+        }
+        return sala;
+    }
+
+    @Override
+    public synchronized GameSalaPrivacidadeDto privacidade(String codigo) {
+        Sala sala = salaDoAnfitriao(codigo);
+        return sala.permitePrivacidade() ? sala.convites.visao(clock.instant())
+                : new GameSalaPrivacidadeDto(false, false, null, null);
+    }
+
+    @Override
+    public synchronized GameSalaPrivacidadeDto alterarPrivacidade(String codigo, boolean privada) {
+        Sala sala = salaDoAnfitriao(codigo);
+        if (!sala.permitePrivacidade()) throw new NaoEncontradoException("Privacidade não disponível neste jogo.");
+        return sala.convites.alterar(privada, clock.instant(), aleatorio);
+    }
+
+    @Override
+    public synchronized GameSalaPrivacidadeDto renovarConvite(String codigo) {
+        Sala sala = salaDoAnfitriao(codigo);
+        if (!sala.permitePrivacidade()) throw new NaoEncontradoException("Convites não disponíveis neste jogo.");
+        return sala.convites.renovar(clock.instant(), aleatorio);
+    }
+
+    @Override
+    public synchronized ObjectNode consultarAvisosWilddraw() {
+        Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
+        Instant agora = clock.instant();
+        removerExpirados(agora);
+        return visaoAvisos(avisosWilddraw.consultar(eu, agora), agora);
+    }
+
+    @Override
+    public synchronized ObjectNode preferenciaAvisosWilddraw(boolean habilitado) {
+        Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
+        Instant agora = clock.instant();
+        removerExpirados(agora);
+        return visaoAvisos(avisosWilddraw.preferencia(eu, habilitado, agora, aleatorio), agora);
+    }
+
+    private boolean avisoValido(GameSalaAvisosWilddraw.Aviso aviso, Instant agora) {
+        Sala atual = salas.get(aviso.sala);
+        return atual != null && atual == aviso.instancia && !aviso.encerrado
+                && agora.isBefore(aviso.vence) && atual.convites.permite(aviso.token, agora);
+    }
+
+    private ObjectNode visaoAvisos(GameSalaAvisosWilddraw.Preferencia p, Instant agora) {
+        ObjectNode no = mapper.createObjectNode().put("habilitado", p != null);
+        if (p != null) no.put("codigoReceber", p.codigo).put("expiraEm", p.vence.toString());
+        else no.putNull("codigoReceber").putNull("expiraEm");
+        var lista = no.putArray("avisos");
+        if (p != null) for (GameSalaAvisosWilddraw.Aviso a : p.avisos) {
+            if (avisoValido(a, agora)) lista.addObject().put("id", a.id).put("anfitriao", a.anfitriao)
+                    .put("expiraEm", a.vence.toString());
+        }
+        return no;
+    }
+
+    @Override
+    public synchronized ObjectNode convidarAvisoWilddraw(String codigo, String destino) {
+        Sala sala = salaDoAnfitriao(codigo);
+        if (!sala.permitePrivacidade() || sala.anfitriao().canal == null) throw new NaoEncontradoException("Sala não encontrada.");
+        Instant agora = clock.instant();
+        String token = null;
+        Instant vence = agora.plus(GameSalaConvites.VALIDADE);
+        if (sala.convites.privada()) {
+            GameSalaPrivacidadeDto visao = sala.convites.visao(agora);
+            token = visao.getConvite();
+            if (token == null) throw new ConflitoException("Renove o convite privado antes de enviar.");
+            vence = Instant.parse(visao.getExpiraEm());
+        }
+        avisosWilddraw.convidar(sala.anfitriao().idUsuario, destino, sala.codigo, nomePublico(sala.anfitriao()),
+                token, sala, vence, agora, aleatorio);
+        return mapper.createObjectNode().put("enviado", true);
+    }
+
+    @Override
+    public synchronized ObjectNode aceitarAvisoWilddraw(String id) {
+        Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
+        Instant agora = clock.instant();
+        removerExpirados(agora);
+        GameSalaAvisosWilddraw.Aviso a = avisosWilddraw.encontrar(eu, id, agora);
+        if (a == null || !avisoValido(a, agora)) throw new NaoEncontradoException("Convite indisponível ou vencido.");
+        // A adesão normal ainda valida permissão, capacidade e reserva da vaga.
+        ObjectNode ingresso = mapper.createObjectNode().put("codigo", a.sala);
+        if (salas.get(a.sala).convites.privada()) ingresso.put("convite", a.token); else ingresso.putNull("convite");
+        avisosWilddraw.encerrar(a);
+        return ingresso;
+    }
+
+    @Override
+    public synchronized ObjectNode dispensarAvisoWilddraw(String id) {
+        Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
+        Instant agora = clock.instant();
+        avisosWilddraw.encerrar(avisosWilddraw.encontrar(eu,id,agora));
+        return visaoAvisos(avisosWilddraw.consultar(eu,agora),agora);
     }
 
     @Override
     public synchronized GameSalaDto entrarSnes(String codigo, String dispositivo) {
-        return entrarPorTipo(codigo, true, dispositivo, false);
+        return entrarPorTipo(codigo, true, dispositivo, null, false);
     }
 
     @Override
@@ -292,7 +451,7 @@ public class GameSalaServiceImpl implements GameSalaService {
     public synchronized List<GameSalaSnesResumoDto> salasNativas() {
         autorizacao.exigir(Modulo.GAMES, Acao.LEITURA);
         removerExpirados(clock.instant());
-        return salas.values().stream().filter(s -> s.snes == null && s.anfitriao().canal != null)
+        return salas.values().stream().filter(s -> s.snes == null && s.anfitriao().canal != null && !s.convites.privada())
                 .sorted(Comparator.comparing((Sala s) -> s.criadaEm).reversed().thenComparing(s -> s.codigo))
                 .map(s -> {
                     // Só quem ocupa vaga de jogador entra na lista de nomes; o espectador é só contado.
@@ -303,7 +462,7 @@ public class GameSalaServiceImpl implements GameSalaService {
                         if (entrada.getKey() < MAX_VAGAS) nomes.add(nomePublico(entrada.getValue()));
                         else espectadores++;
                     }
-                    return new GameSalaSnesResumoDto(s.codigo, s.jogo, nomes.size(), espectadores, true,
+                    return new GameSalaSnesResumoDto(s.codigo, s.jogo, s.permitePrivacidade() ? (int) s.vagas.keySet().stream().filter(v -> v < MAX_VAGAS).count() : nomes.size(), espectadores, true,
                             s.emPartidaNativa, nomePublico(s.anfitriao()), MAX_VAGAS, nomes, true);
                 }).collect(Collectors.toList());
     }
@@ -364,11 +523,15 @@ public class GameSalaServiceImpl implements GameSalaService {
         fecharSala(sala, "Quem hospeda encerrou a partida de SNES.");
     }
 
-    private GameSalaDto entrarPorTipo(String codigo, boolean ehSnes, String dispositivo, boolean assistir) {
+    private GameSalaDto entrarPorTipo(String codigo, boolean ehSnes, String dispositivo, String convite, boolean assistir) {
         Long eu = exigirParaEntrar(ehSnes);
         Sala sala = sala(codigo);
         boolean salaSnes = sala.snes != null;
         if (salaSnes != ehSnes) throw new NaoEncontradoException("Sala não encontrada para esse modo.");
+        if (sala.permitePrivacidade()) {
+            Sala ativa = salaWilddrawDaConta(eu);
+            if (ativa != null && ativa != sala) throw conflitoWilddrawAtiva();
+        }
         String chave = ehSnes ? dispositivoSnes(dispositivo) : null;
         if (ehSnes && sala.snes.estadoInicial() != null && chave == null) {
             throw new EntradaInvalidaException("Identifique este aparelho para entrar numa sala iniciada de um save.");
@@ -380,6 +543,9 @@ public class GameSalaServiceImpl implements GameSalaService {
             throw new ConflitoException("Você já está jogando nesta sala em outro aparelho.");
         }
         if (minha == null) {
+            if (!sala.convites.permite(convite, clock.instant())) {
+                throw new NaoEncontradoException("Sala não encontrada. Confira o convite com quem hospeda.");
+            }
             int limite = sala.snes == null ? MAX_VAGAS : VAGAS_SNES + MAX_ESPECTADORES_SNES;
             if (ehSnes && sala.snes.emPartida() && !sala.snes.replayDisponivel()) {
                 throw new ConflitoException("O limite de sincronização desta partida foi atingido.");
@@ -396,7 +562,9 @@ public class GameSalaServiceImpl implements GameSalaService {
             if (minha == null && soAssistir) throw new ConflitoException("A sala atingiu o limite de espectadores.");
             if (minha == null) throw new ConflitoException(sala.snes == null
                     ? "Sala cheia: já tem " + limite + " jogadores" : "A sala atingiu o limite de espectadores.");
-            sala.vagas.put(minha, sala.chegou(pessoa(eu, chave)));
+            Vaga nova = pessoa(eu, chave);
+            reservarWilddraw(sala, nova, clock.instant(), true);
+            sala.vagas.put(minha, sala.chegou(nova));
             if (!ehSnes) sala.ultimaAtividade = clock.instant();
             enviarJogadores(sala);
         }
@@ -418,6 +586,13 @@ public class GameSalaServiceImpl implements GameSalaService {
             canal.fechar(bloqueio);
             return;
         }
+        if (sala.permitePrivacidade() && b.vaga == sala.vagaAnfitriao()
+                && sala.emPartidaNativa && vaga.canal != null && !sala.checkpointWilddraw.tem()) {
+            canal.fechar("Aguardando checkpoint Wilddraw do anfitrião");
+            return;
+        }
+        try { reservarWilddraw(sala, vaga, clock.instant(), false); }
+        catch (RuntimeException erro) { canal.fechar("Reserva Wilddraw indisponível"); return; }
         if (vaga.canal != null) {
             CanalSala anterior = vaga.canal;
             ligacoes.remove(anterior.id());
@@ -432,7 +607,9 @@ public class GameSalaServiceImpl implements GameSalaService {
         }
         vaga.canal = canal;
         banimentos.registrarParticipacao("SALA_JOGO", sala.codigo, sala, vaga.idUsuario);
+        vaga.ultimaEntradaWilddraw = -1;
         vaga.reservaAte = null;
+        vaga.saiuPartidaWilddraw = false;
         ligacoes.put(canal.id(), new Ligacao(sala.codigo, b.vaga));
         sala.ultimaAtividade = clock.instant();
         ObjectNode boasVindas = mapper.createObjectNode().put(TIPO, "sala").put("codigo", sala.codigo).put("jogo", sala.jogo)
@@ -441,7 +618,14 @@ public class GameSalaServiceImpl implements GameSalaService {
         if (sala.snes == null) boasVindas.put("emPartida", sala.emPartidaNativa);
         else sala.snes.informarEstado(boasVindas.put("snesEco", true).put("snesInicioDireto", true).put("snesRelogio", true));
         boasVindas.set("jogadores", jogadores(sala));
+        if (sala.permitePrivacidade() && b.vaga == sala.vagaAnfitriao()) {
+            sala.checkpointWilddraw.interromper();
+            boasVindas.put("wdRetomadaDisponivel", sala.checkpointWilddraw.tem());
+        }
         canal.enviar(boasVindas.toString());
+        if (sala.permitePrivacidade() && b.vaga == sala.vagaAnfitriao() && sala.emPartidaNativa) {
+            for (ObjectNode parte : sala.checkpointWilddraw.enviar(mapper)) canal.enviar(parte.toString());
+        }
         if (sala.snes != null && b.vaga != sala.vagaAnfitriao() && sala.snes.emPartida()) {
             canal.enviar(sala.snes.inicio(mapper).put("replay", true).toString());
         }
@@ -455,6 +639,7 @@ public class GameSalaServiceImpl implements GameSalaService {
         Sala sala = l == null ? null : salas.get(l.codigo);
         Vaga vaga = sala == null ? null : sala.vagas.get(l.vaga);
         if (vaga == null || mensagem == null) return;
+        if (!renovarReservaWilddraw(sala, l.vaga, vaga, clock.instant())) return;
         boolean daTela = l.vaga == 0;
         int tamanhoMaximo = sala.snes == null ? (daTela ? MAX_MENSAGEM_TELA : MAX_MENSAGEM) : MAX_MENSAGEM_SNES;
         if (mensagem.length() > tamanhoMaximo) {
@@ -476,7 +661,9 @@ public class GameSalaServiceImpl implements GameSalaService {
         sala.ultimaAtividade = clock.instant();
         String tipo = no.path(TIPO).asString("");
         if ("ping".equals(tipo)) {
-            canal.enviar(mapper.createObjectNode().put(TIPO, "pong").toString());
+            ObjectNode pong = mapper.createObjectNode().put(TIPO, "pong");
+            if (sala.permitePrivacidade() && GameSalaEntradaWilddraw.numeroSequencia(no.get("n"))) pong.put("n", no.get("n").intValue());
+            canal.enviar(pong.toString());
         } else if (sala.snes != null) {
             doSnes(sala, l.vaga, tipo, no);
         } else if (l.vaga == 0) {
@@ -576,7 +763,35 @@ public class GameSalaServiceImpl implements GameSalaService {
             case "fase":
                 if (!no.path("emPartida").isBoolean()) return;
                 sala.emPartidaNativa = no.path("emPartida").booleanValue();
+                // O elenco do Wilddraw permanece vinculado à conta durante uma partida.
+                // Só libera quem pediu para sair quando o host volta ao lobby.
+                if (sala.permitePrivacidade() && !sala.emPartidaNativa) {
+                    sala.checkpointWilddraw.limpar();
+                    List<Integer> livres = sala.vagas.entrySet().stream()
+                            .filter(e -> e.getKey() != 0 && e.getValue().saiuPartidaWilddraw && e.getValue().canal == null)
+                            .map(Map.Entry::getKey).collect(Collectors.toList());
+                    livres.forEach(v -> soltarVaga(sala, v));
+                    if (!livres.isEmpty()) enviarJogadores(sala);
+                }
                 if (!sala.emPartidaNativa && promoverEspectadores(sala)) enviarJogadores(sala);
+                break;
+            case "wd-checkpoint-inicio":
+                if (!sala.permitePrivacidade() || !sala.emPartidaNativa) return;
+                Instant agora = clock.instant();
+                salas.values().forEach(s -> s.checkpointWilddraw.expirarPendente(agora));
+                if (!sala.checkpointWilddraw.ocupa() && salas.values().stream().filter(s -> s.checkpointWilddraw.ocupa()).count() >= MAX_CHECKPOINTS_WILDDRAW) {
+                    enviarErro(sala.anfitriao(), "Limite de checkpoints Wilddraw em uso");
+                    return;
+                }
+                sala.checkpointWilddraw.iniciar(no, agora);
+                break;
+            case "wd-checkpoint-parte":
+                if (sala.permitePrivacidade() && sala.emPartidaNativa) sala.checkpointWilddraw.parte(no, clock.instant());
+                break;
+            case "wd-checkpoint-fim":
+                if (sala.permitePrivacidade() && sala.emPartidaNativa && sala.checkpointWilddraw.terminar(no, clock.instant())) {
+                    sala.anfitriao().canal.enviar(mapper.createObjectNode().put(TIPO, "wd-checkpoint-ok").put("id", no.path("id").asText()).toString());
+                }
                 break;
             case "todos":
                 ObjectNode todos = mapper.createObjectNode().put(TIPO, "host");
@@ -608,14 +823,36 @@ public class GameSalaServiceImpl implements GameSalaService {
             Vaga anfitriao = sala.anfitriao();
             if (anfitriao != null && anfitriao.canal != null) {
                 ObjectNode entrada = mapper.createObjectNode().put(TIPO, tipo).put(VAGA, vaga);
-                entrada.set(DADOS, no.path(DADOS));
+                JsonNode dados = no.path(DADOS);
+                if (sala.permitePrivacidade() && "entrada".equals(tipo)) {
+                    dados = GameSalaEntradaWilddraw.normalizar(dados, mapper);
+                    if (dados == null) return;
+                    Vaga origem = sala.vagas.get(vaga);
+                    JsonNode n = no.get("n");
+                    if (n != null) {
+                        if (!GameSalaEntradaWilddraw.numeroSequencia(n) || n.intValue() <= origem.ultimaEntradaWilddraw) return;
+                        origem.ultimaEntradaWilddraw = n.intValue();
+                    } else if (origem.ultimaEntradaWilddraw >= 0) return;
+                    entrada.put("wd", true);
+                }
+                entrada.set(DADOS, dados);
                 anfitriao.canal.enviar(entrada.toString());
             }
         } else if ("sair".equals(tipo)) {
             Vaga saindo = sala.vagas.get(vaga);
-            soltarVaga(sala, vaga);
-            ligacoes.remove(saindo.canal.id());
-            saindo.canal.fechar("Saiu da sala");
+            CanalSala canal = saindo.canal;
+            ligacoes.remove(canal.id());
+            if (sala.permitePrivacidade() && sala.emPartidaNativa) {
+                // Uma nova conta nunca herda o avatar, inventário ou progresso desta vaga.
+                saindo.canal = null;
+                saindo.saiuPartidaWilddraw = true;
+                liberarReservaWilddraw(sala, saindo);
+                bilhetes.values().removeIf(b -> b.codigo.equals(sala.codigo) && b.vaga == vaga);
+            } else {
+                if (sala.permitePrivacidade()) soltarVaga(sala, vaga);
+                else soltarVaga(sala, vaga);
+            }
+            canal.fechar("Saiu da sala");
             if (!sala.emPartidaNativa) promoverEspectadores(sala);
             enviarJogadores(sala);
         } else {
@@ -697,7 +934,8 @@ public class GameSalaServiceImpl implements GameSalaService {
     }
 
     private void soltarVaga(Sala sala, int vaga) {
-        sala.vagas.remove(vaga);
+        Vaga removida = sala.vagas.remove(vaga);
+        if (removida != null) liberarReservaWilddraw(sala, removida);
         bilhetes.values().removeIf(b -> b.codigo.equals(sala.codigo) && b.vaga == vaga);
     }
 
@@ -717,10 +955,20 @@ public class GameSalaServiceImpl implements GameSalaService {
     @Override
     @Scheduled(fixedDelay = 60_000)
     public synchronized void limpar() {
-        removerExpirados(clock.instant());
+        Instant agora = clock.instant();
+        removerExpirados(agora);
+        if (reservaWilddraw != null) for (Sala s : new ArrayList<>(salas.values())) {
+            if (!s.permitePrivacidade()) continue;
+            for (Map.Entry<Integer, Vaga> e : new ArrayList<>(s.vagas.entrySet())) {
+                if (!salas.containsKey(s.codigo)) break;
+                if (!e.getValue().saiuPartidaWilddraw) renovarReservaWilddraw(s,e.getKey(),e.getValue(),agora);
+            }
+        }
     }
 
     private void removerExpirados(Instant agora) {
+        avisosWilddraw.limpar(agora);
+        salas.values().forEach(s -> s.checkpointWilddraw.expirarPendente(agora));
         bilhetes.values().removeIf(b -> !agora.isBefore(b.expiraEm));
         for (Sala s : new ArrayList<>(salas.values())) {
             if (expirouVazia(s, agora)
@@ -744,6 +992,7 @@ public class GameSalaServiceImpl implements GameSalaService {
 
     private void fecharSala(Sala sala, String motivo) {
         salas.remove(sala.codigo);
+        sala.vagas.values().forEach(v -> liberarReservaWilddraw(sala, v));
         bilhetes.values().removeIf(b -> b.codigo.equals(sala.codigo));
         String aviso = mapper.createObjectNode().put(TIPO, "fechada").put("motivo", motivo).toString();
         for (Vaga v : sala.vagas.values()) {
@@ -794,8 +1043,71 @@ public class GameSalaServiceImpl implements GameSalaService {
         return new Vaga(idUsuario, nome, a == null ? null : a.getDsConfig(), dispositivo);
     }
 
+
+    private void reservarWilddraw(Sala s, Vaga v, Instant agora, boolean forcar) {
+        if (reservaWilddraw == null || !s.permitePrivacidade()) return;
+        if (!forcar && v.reservaWilddrawAte != null
+                && agora.isBefore(v.reservaWilddrawAte.minus(WilddrawSalaReserva.VALIDADE.minus(WilddrawSalaReserva.RENOVAR)))) return;
+        v.reservaWilddrawAte = reservaWilddraw.reservar(v.idUsuario, s.instanciaWilddraw, agora);
+        v.novaTentativaWilddraw = null;
+    }
+
+    private boolean renovarReservaWilddraw(Sala s, int numero, Vaga v, Instant agora) {
+        if (reservaWilddraw == null || !s.permitePrivacidade()) return true;
+        if (v.saiuPartidaWilddraw) return false;
+        if (v.novaTentativaWilddraw != null && agora.isBefore(v.novaTentativaWilddraw)
+                && v.reservaWilddrawAte != null && agora.isBefore(v.reservaWilddrawAte)) return true;
+        try { reservarWilddraw(s, v, agora, false); return true; }
+        catch (ConflitoException conflito) { /* outro ticket valido; nunca recuperar esta instancia */ }
+        catch (RuntimeException indisponivel) {
+            if (v.reservaWilddrawAte != null && agora.isBefore(v.reservaWilddrawAte)) {
+                v.novaTentativaWilddraw = agora.plusSeconds(10);
+                return true;
+            }
+        }
+        // Sem reserva vigente, a sala nao aceita novas entradas.
+        if (numero == s.vagaAnfitriao()) fecharSala(s, "Reserva Wilddraw expirada");
+        else {
+            CanalSala anterior = v.canal;
+            v.saiuPartidaWilddraw = true; v.canal = null;
+            bilhetes.values().removeIf(b -> b.codigo.equals(s.codigo) && b.vaga == numero);
+            if (anterior != null) { ligacoes.remove(anterior.id()); anterior.fechar("Reserva Wilddraw expirada"); }
+            liberarReservaWilddraw(s, v);
+            if (!s.emPartidaNativa) soltarVaga(s, numero);
+            enviarJogadores(s);
+        }
+        return false;
+    }
+
+    private void liberarReservaWilddraw(Sala s,Vaga v) {
+        if (reservaWilddraw == null || !s.permitePrivacidade() || v.reservaWilddrawAte == null) return;
+        v.reservaWilddrawAte = null; v.novaTentativaWilddraw = null;
+        try { reservaWilddraw.liberar(v.idUsuario,s.instanciaWilddraw); }
+        catch (RuntimeException erro) { log.warn("Reserva Wilddraw sera liberada por expiracao."); }
+    }
+    /** O mesmo participante pode recuperar sua vaga; outra partida requer sair da anterior.
+     * Quem saiu explicitamente nao fica preso ao bot que ainda ocupa sua vaga. */
+    private Sala salaWilddrawDaConta(Long usuario) {
+        for (Sala s : salas.values()) {
+            if (s.permitePrivacidade() && s.vagas.values().stream()
+                    .anyMatch(v -> usuario.equals(v.idUsuario) && !v.saiuPartidaWilddraw)) return s;
+        }
+        return null;
+    }
+
+    private static ConflitoException conflitoWilddrawAtiva() {
+        return new ConflitoException("WILDDRAW_PARTIDA_ATIVA",
+                "Já existe uma partida Wilddraw nesta conta. Retome pela sala atual ou encerre antes de abrir outra.");
+    }
+
     private GameSalaDto ingresso(Sala sala, int vaga) {
-        if (sala.snes != null) bilhetes.values().removeIf(b -> b.codigo.equals(sala.codigo) && b.vaga == vaga);
+        if (sala.permitePrivacidade()) {
+            reservarWilddraw(sala, sala.vagas.get(vaga), clock.instant(), false);
+            sala.vagas.get(vaga).saiuPartidaWilddraw = false;
+        }
+        if (sala.snes != null || sala.permitePrivacidade()) {
+            bilhetes.values().removeIf(b -> b.codigo.equals(sala.codigo) && b.vaga == vaga);
+        }
         String bilhete = novoBilhete();
         Instant expira = clock.instant().plus(VALIDADE_BILHETE);
         if (sala.snes != null) sala.vagas.get(vaga).reservaAte = expira;

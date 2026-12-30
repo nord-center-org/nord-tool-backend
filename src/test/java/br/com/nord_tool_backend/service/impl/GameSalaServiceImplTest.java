@@ -1225,4 +1225,274 @@ class GameSalaServiceImplTest {
         assertEquals(GameSalaServiceImpl.MAX_SALAS, service.salasAbertas());
         assertThrows(ConflitoException.class, () -> como(99_999L, () -> service.criar("bombas")));
     }
+
+    @Test
+    void salaWilddrawPrivadaExigeConviteValidoMasMantemVagaNaReconexao() throws Exception {
+        var host = como(1, () -> service.criar("limiar"));
+        var tela = conectar(host, "wd-host-privado");
+        assertEquals(1, como(8, service::salasNativas).size());
+        var reservado = como(1, () -> service.alterarPrivacidade(host.getCodigo(), true));
+        assertTrue(reservado.isPrivada()); assertTrue(reservado.isSuportada());
+        String convite = reservado.getConvite();
+        assertNotNull(convite); assertEquals(22, convite.length()); assertFalse(reservado.toString().contains(convite));
+        assertEquals(relogio.instant().plus(Duration.ofMinutes(10)), Instant.parse(reservado.getExpiraEm()));
+        assertTrue(como(8, service::salasNativas).isEmpty());
+        assertThrows(NaoEncontradoException.class, () -> como(2, () -> service.privacidade(host.getCodigo())));
+        assertThrows(NaoEncontradoException.class, () -> como(2, () -> service.renovarConvite(host.getCodigo())));
+        assertThrows(NaoEncontradoException.class, () -> como(2, () -> service.alterarPrivacidade(host.getCodigo(), false)));
+        assertThrows(NaoEncontradoException.class, () -> como(2, () -> service.entrar(host.getCodigo())));
+        assertThrows(NaoEncontradoException.class, () -> como(2, () -> service.entrar(host.getCodigo(), "A".repeat(22))));
+        var ingresso = como(2, () -> service.entrar(host.getCodigo(), convite));
+        assertEquals(1, ingresso.getVaga());
+        var visita = conectar(ingresso, "wd-guest-privado");
+        assertTrue(tela.recebidas.stream().noneMatch(m -> m.contains(convite)));
+        assertTrue(visita.recebidas.stream().noneMatch(m -> m.contains(convite)));
+        String novo = como(1, () -> service.renovarConvite(host.getCodigo())).getConvite();
+        assertNotEquals(convite, novo);
+        assertThrows(NaoEncontradoException.class, () -> como(3, () -> service.entrar(host.getCodigo(), convite)));
+        service.desconectar(visita);
+        assertEquals(ingresso.getVaga(), como(2, () -> service.entrar(host.getCodigo())).getVaga());
+        relogio.andar(Duration.ofMinutes(10));
+        assertThrows(NaoEncontradoException.class, () -> como(3, () -> service.entrar(host.getCodigo(), novo)));
+        assertNull(como(1, () -> service.privacidade(host.getCodigo())).getConvite());
+        assertEquals(0, como(1, () -> service.entrar(host.getCodigo())).getVaga());
+        assertFalse(como(1, () -> service.alterarPrivacidade(host.getCodigo(), false)).isPrivada());
+        assertEquals(1, como(8, service::salasNativas).size());
+        assertEquals(2, como(3, () -> service.entrar(host.getCodigo())).getVaga());
+        assertNotEquals(novo, como(1, () -> service.alterarPrivacidade(host.getCodigo(), true)).getConvite());
+    }
+
+    @Test
+    void convidadosRespeitamOitoVagasMesmoComCelularesDesconectados() {
+        var host = como(1, () -> service.criar("limiar"));
+        conectar(host, "wd-host-capacidade");
+        var conv = como(1, () -> service.alterarPrivacidade(host.getCodigo(), true)).getConvite();
+        for (int uid = 2; uid <= 8; uid++) {
+            assertEquals(uid - 1, como(uid, () -> service.entrar(host.getCodigo(), conv)).getVaga());
+        }
+        assertThrows(ConflitoException.class, () -> como(9, () -> service.entrar(host.getCodigo(), conv)));
+        assertEquals(7, como(8, () -> service.entrar(host.getCodigo())).getVaga());
+        como(1, () -> service.alterarPrivacidade(host.getCodigo(), false));
+        assertEquals(8, como(9, service::salasNativas).get(0).getJogadores());
+        assertEquals(1, como(9, service::salasNativas).get(0).getNomesJogadores().size());
+    }
+
+    @Test
+    void outrosJogosMantemFluxoAnteriorEConviteNaoVazaEntreSalas() {
+        var host = como(1, () -> service.criar("kart"));
+        conectar(host, "kart-host-privacidade");
+        assertFalse(como(1, () -> service.privacidade(host.getCodigo())).isSuportada());
+        assertThrows(NaoEncontradoException.class, () -> como(1, () -> service.alterarPrivacidade(host.getCodigo(), true)));
+        assertEquals(1, como(2, () -> service.entrar(host.getCodigo())).getVaga());
+        var uma = como(4, () -> service.criar("limiar"));
+        var outra = como(5, () -> service.criar("limiar"));
+        String convite = como(4, () -> service.alterarPrivacidade(uma.getCodigo(), true)).getConvite();
+        como(5, () -> service.alterarPrivacidade(outra.getCodigo(), true));
+        assertThrows(NaoEncontradoException.class, () -> como(6, () -> service.entrar(outra.getCodigo(), convite)));
+        assertEquals(1, como(6, () -> service.entrar(uma.getCodigo(), convite)).getVaga());
+    }
+    @Test
+    void wilddrawNaoReciclaVagaDeOutraContaDurantePartida() {
+        var host = como(1, () -> service.criar("limiar"));
+        var tela = conectar(host, "wd-host-entrada-segura");
+        var um = como(2, () -> service.entrar(host.getCodigo()));
+        var visitante = conectar(um, "wd-convidado-1");
+        var antigo = como(2, () -> service.entrar(host.getCodigo()));
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":true}");
+        service.receber(visitante, "{\"t\":\"sair\"}");
+        var dois = como(3, () -> service.entrar(host.getCodigo()));
+        assertEquals(2, dois.getVaga());
+        var invasor = conectar(antigo, "wd-bilhete-invalidado");
+        assertNotNull(invasor.fechadoPor);
+        var mesmo = como(2, () -> service.entrar(host.getCodigo()));
+        assertEquals(1, mesmo.getVaga());
+        var voltou = conectar(mesmo, "wd-convidado-1-volta");
+        service.receber(voltou, "{\"t\":\"sair\"}");
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":false}");
+        assertEquals(1, como(4, () -> service.entrar(host.getCodigo())).getVaga());
+    }
+
+    @Test
+    void avisoWilddrawPrivadoSomenteParaContaQueOptouPorReceber() {
+        var host=como(1,()->service.criar("limiar"));
+        conectar(host,"aviso-host");
+        var token=como(1,()->service.alterarPrivacidade(host.getCodigo(),true)).getConvite();
+        assertFalse(como(2,service::consultarAvisosWilddraw).path("habilitado").asBoolean());
+        var preferencia=como(2,()->service.preferenciaAvisosWilddraw(true));
+        String destino=preferencia.path("codigoReceber").asText();
+        assertEquals(22,destino.length());
+        assertEquals(destino,como(2,()->service.preferenciaAvisosWilddraw(true)).path("codigoReceber").asText());
+        assertThrows(NaoEncontradoException.class,()->como(3,()->service.convidarAvisoWilddraw(host.getCodigo(),destino)));
+        assertTrue(como(1,()->service.convidarAvisoWilddraw(host.getCodigo(),destino)).path("enviado").asBoolean());
+        var lista=como(2,service::consultarAvisosWilddraw).path("avisos");
+        assertEquals(1,lista.size());assertFalse(lista.toString().contains(token));assertFalse(lista.toString().contains(host.getCodigo()));
+        String id=lista.get(0).path("id").asText();
+        assertTrue(como(3,service::consultarAvisosWilddraw).path("avisos").isEmpty());
+        assertThrows(NaoEncontradoException.class,()->como(3,()->service.aceitarAvisoWilddraw(id)));
+        assertTrue(como(3,()->service.dispensarAvisoWilddraw(id)).path("avisos").isEmpty());
+        var convite=como(2,()->service.aceitarAvisoWilddraw(id));
+        assertEquals(host.getCodigo(),convite.path("codigo").asText());assertEquals(token,convite.path("convite").asText());
+        assertEquals(1,como(2,()->service.entrar(convite.path("codigo").asText(),convite.path("convite").asText())).getVaga());
+        assertTrue(como(2,service::consultarAvisosWilddraw).path("avisos").isEmpty());
+        assertThrows(NaoEncontradoException.class,()->como(2,()->service.aceitarAvisoWilddraw(id)));
+        como(1,()->service.convidarAvisoWilddraw(host.getCodigo(),destino));
+        assertTrue(como(2,service::consultarAvisosWilddraw).path("avisos").isEmpty());
+    }
+
+    @Test
+    void avisoWilddrawExpiraComConviteRotacionadoOuOptOutSemSpam() {
+        var host=como(1,()->service.criar("limiar"));conectar(host,"aviso-host-2");
+        var destino=como(2,()->service.preferenciaAvisosWilddraw(true)).path("codigoReceber").asText();
+        como(1,()->service.alterarPrivacidade(host.getCodigo(),true));
+        como(1,()->service.convidarAvisoWilddraw(host.getCodigo(),destino));
+        como(1,()->service.convidarAvisoWilddraw(host.getCodigo(),destino));
+        var lista=como(2,service::consultarAvisosWilddraw).path("avisos");assertEquals(1,lista.size());
+        String id=lista.get(0).path("id").asText();
+        como(1,()->service.renovarConvite(host.getCodigo()));
+        assertTrue(como(2,service::consultarAvisosWilddraw).path("avisos").isEmpty());
+        assertThrows(NaoEncontradoException.class,()->como(2,()->service.aceitarAvisoWilddraw(id)));
+        como(2,()->service.preferenciaAvisosWilddraw(false));
+        assertThrows(ConflitoException.class,()->como(1,()->service.convidarAvisoWilddraw(host.getCodigo(),destino)));
+        assertNotEquals(destino,como(2,()->service.preferenciaAvisosWilddraw(true)).path("codigoReceber").asText());
+        relogio.andar(Duration.ofMinutes(11));
+        assertTrue(como(2,service::consultarAvisosWilddraw).path("avisos").isEmpty());
+    }
+
+    @Test
+    void avisoWilddrawLimitaEnviosERecusaSalaFechada() {
+        var host=como(1,()->service.criar("limiar"));var tela=conectar(host,"aviso-host-3");
+        var destino=como(2,()->service.preferenciaAvisosWilddraw(true)).path("codigoReceber").asText();
+        for(int i=0;i<5;i++)como(1,()->service.convidarAvisoWilddraw(host.getCodigo(),destino));
+        assertThrows(ConflitoException.class,()->como(1,()->service.convidarAvisoWilddraw(host.getCodigo(),destino)));
+        var lista=como(2,service::consultarAvisosWilddraw).path("avisos");assertEquals(1,lista.size());
+        String id=lista.get(0).path("id").asText();
+        service.receber(tela,"{\"t\":\"fechar\"}");
+        assertTrue(como(2,service::consultarAvisosWilddraw).path("avisos").isEmpty());
+        assertThrows(NaoEncontradoException.class,()->como(2,()->service.aceitarAvisoWilddraw(id)));
+    }
+
+    @Test
+    void wilddrawValidaIntencaoNormalizaDiagonalEIgnoraComandoRepetido() throws Exception {
+        GameSalaDto sala = como(1, () -> service.criar("limiar"));
+        Canal host = conectar(sala, "host-wd");
+        Canal a = conectar(como(2, () -> service.entrar(sala.getCodigo())), "a-wd");
+        Canal b = conectar(como(3, () -> service.entrar(sala.getCodigo())), "b-wd");
+        String d = "{\"x\":\"direita\",\"a\":true,\"b\":false,\"p\":true,\"eixoX\":1,\"eixoY\":1}";
+        String msg = "{\"t\":\"entrada\",\"n\":0,\"vaga\":0,\"d\":" + d + "}";
+        service.receber(a, msg);
+        JsonNode chegou = ultima(host);
+        assertEquals(1, chegou.path("vaga").asInt());
+        assertTrue(chegou.path("wd").asBoolean());
+        assertTrue(chegou.path("d").path("a").asBoolean());
+        assertFalse(chegou.path("d").path("p").asBoolean());
+        assertEquals(1, Math.hypot(chegou.path("d").path("eixoX").asDouble(), chegou.path("d").path("eixoY").asDouble()), 1e-9);
+        int antes = host.recebidas.size();
+        service.receber(a, msg);
+        service.receber(a, "{\"t\":\"entrada\",\"d\":" + d + "}");
+        service.receber(a, "{\"t\":\"entrada\",\"n\":1,\"d\":{\"x\":\"direita\",\"a\":true,\"b\":false,\"p\":false,\"dano\":999}}");
+        service.receber(a, "{\"t\":\"entrada\",\"n\":1,\"d\":{\"x\":\"direita\",\"a\":1,\"b\":false,\"p\":false}}");
+        service.receber(a, "{\"t\":\"entrada\",\"n\":1,\"d\":{\"x\":\"cima\",\"a\":false,\"b\":false,\"p\":false,\"eixoX\":8,\"eixoY\":0}}");
+        assertEquals(antes, host.recebidas.size());
+        service.receber(b, msg);
+        assertEquals(2, ultima(host).path("vaga").asInt());
+        service.receber(a, "{\"t\":\"entrada\",\"n\":1,\"d\":{\"x\":null,\"a\":false,\"b\":false,\"p\":false,\"eixoX\":1,\"eixoY\":1}}");
+        assertEquals(0, ultima(host).path("d").path("eixoX").asDouble(), 0);
+        service.receber(a, "{\"t\":\"ping\",\"n\":12}");
+        assertEquals("pong", ultima(a).path("t").asText());
+        assertEquals(12, ultima(a).path("n").asInt());
+        Canal reconectado = conectar(como(2, () -> service.entrar(sala.getCodigo())), "a-wd-retorno");
+        int ultimaAntes = host.recebidas.size();
+        service.receber(a, msg);
+        assertEquals(ultimaAntes, host.recebidas.size());
+        service.receber(reconectado, msg);
+        assertEquals(1, ultima(host).path("vaga").asInt());
+    }
+
+    @Test
+    void wilddrawAceitaControleLegadoSemSequenciaERecusaCamposNaoSemanticos() throws Exception {
+        ObjectMapper m = new ObjectMapper();
+        assertNotNull(GameSalaEntradaWilddraw.normalizar(m.readTree("{\"x\":\"cima\",\"a\":false,\"b\":true,\"p\":false}"), m));
+        assertNull(GameSalaEntradaWilddraw.normalizar(m.readTree("{\"x\":\"teleporte\",\"a\":true,\"b\":false,\"p\":false}"), m));
+        assertNull(GameSalaEntradaWilddraw.normalizar(m.readTree("{\"x\":null,\"a\":true,\"b\":false,\"p\":false,\"eixoX\":0.2}"), m));
+        assertNull(GameSalaEntradaWilddraw.normalizar(m.readTree("{\"x\":null,\"a\":true,\"b\":false,\"p\":false,\"moedas\":100}"), m));
+    }
+    @Test
+    void wilddrawUmaSalaPorContaReataMesmaVagaEInvalidaBilheteAntigo() throws Exception {
+        var host=como(1,()->service.criar("limiar"));
+        var tela=conectar(host,"wd-uma-conta-host");
+        var outro=como(3,()->service.criar("limiar"));
+        var outraTela=conectar(outro,"wd-outra-conta-host");
+        var convidado=como(2,()->service.entrar(host.getCodigo()));
+        var p2=conectar(convidado,"wd-uma-conta-p2");
+        // Abrir sala como anfitriao quando ja participa de outra nao pode retornar vaga de convidado ao cliente host.
+        assertThrows(ConflitoException.class,()->como(2,()->service.criar("limiar")));
+        var pendente=como(2,()->service.entrar(host.getCodigo()));
+        var novo=como(2,()->service.entrar(host.getCodigo()));
+        assertEquals(host.getCodigo(),novo.getCodigo());
+        assertEquals(convidado.getVaga(),novo.getVaga());
+        assertNull(tela.fechadoPor);assertNull(outraTela.fechadoPor);assertNull(p2.fechadoPor);
+        assertThrows(ConflitoException.class,()->como(2,()->service.entrar(outro.getCodigo())));
+        var expirado=conectar(pendente,"wd-bilhete-antigo");
+        assertNotNull(expirado.fechadoPor);assertNull(p2.fechadoPor);
+        var p2b=conectar(novo,"wd-uma-conta-p2-novo");
+        assertEquals("Conectado em outro aparelho",p2.fechadoPor);
+        service.desconectar(p2);
+        assertNull(p2b.fechadoPor);
+        var hostB=como(1,()->service.criar("limiar"));
+        assertEquals(host.getCodigo(),hostB.getCodigo());assertEquals(0,hostB.getVaga());
+        var novaTela=conectar(hostB,"wd-host-outro-aparelho");
+        assertEquals("Conectado em outro aparelho",tela.fechadoPor);assertNull(p2b.fechadoPor);
+        service.receber(p2b,"{\"t\":\"sair\"}");
+        var novoGrupo=como(2,()->service.entrar(outro.getCodigo()));
+        assertEquals(outro.getCodigo(),novoGrupo.getCodigo());
+        assertNull(novaTela.fechadoPor);assertNull(outraTela.fechadoPor);
+    }
+
+    @Test
+    void wilddrawReservaExpiradaNaoRecebeComandosEOutraContaContinua() throws Exception {
+        var reserva=mock(WilddrawSalaReserva.class);
+        var conflito=new java.util.concurrent.atomic.AtomicBoolean(false);
+        when(reserva.reservar(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.any(java.util.UUID.class),org.mockito.ArgumentMatchers.any(Instant.class)))
+            .thenAnswer(i->{long u=i.getArgument(0);Instant agora=i.getArgument(2);
+                if(u==2&&conflito.get())throw new ConflitoException("WILDDRAW_PARTIDA_ATIVA","Outra partida ativa.");
+                return agora.plus(WilddrawSalaReserva.VALIDADE);});
+        service.definirReservaWilddraw(reserva);
+        var host=como(1,()->service.criar("limiar"));var tela=conectar(host,"res-host");
+        var outro=como(2,()->service.entrar(host.getCodigo()));var p2=conectar(outro,"res-p2");
+        var p3=conectar(como(3,()->service.entrar(host.getCodigo())),"res-p3");
+        relogio.andar(Duration.ofSeconds(60));
+        conflito.set(true);
+        service.receber(p2,"{\"t\":\"ping\"}");
+        assertEquals("Reserva Wilddraw expirada",p2.fechadoPor);
+        assertNull(tela.fechadoPor);assertNull(p3.fechadoPor);
+        service.receber(p3,"{\"t\":\"ping\"}");assertEquals("pong",ultima(p3).path("t").asText());
+        assertThrows(ConflitoException.class,()->como(2,()->service.entrar(host.getCodigo())));
+    }
+    @Test
+    void checkpointWilddrawSomenteHostCompletoETransferenciaSemVazarAosOutros() throws Exception {
+        var host=como(1,()->service.criar("limiar"));
+        var tela=conectar(host,"checkpoint-host");
+        var guest=conectar(como(2,()->service.entrar(host.getCodigo())),"checkpoint-guest");
+        service.receber(tela,"{\"t\":\"fase\",\"emPartida\":true}");
+        var semSave=conectar(como(1,()->service.criar("limiar")),"checkpoint-sem-save");
+        assertEquals("Aguardando checkpoint Wilddraw do anfitrião",semSave.fechadoPor);
+        assertNull(tela.fechadoPor);assertNull(guest.fechadoPor);
+        String id=java.util.UUID.randomUUID().toString(),dados="AAAA";
+        service.receber(guest,"{\"t\":\"wd-checkpoint-inicio\",\"id\":\""+id+"\",\"partes\":1,\"tamanho\":4}");
+        service.receber(tela,"{\"t\":\"wd-checkpoint-inicio\",\"id\":\""+id+"\",\"partes\":1,\"tamanho\":4}");
+        service.receber(tela,"{\"t\":\"wd-checkpoint-parte\",\"id\":\""+id+"\",\"i\":0,\"d\":\""+dados+"\"}");
+        service.receber(tela,"{\"t\":\"wd-checkpoint-fim\",\"id\":\""+id+"\"}");
+        assertEquals("wd-checkpoint-ok",ultima(tela).path("t").asText());
+        assertFalse(guest.recebidas.stream().anyMatch(x->x.contains("wd-retomar")||x.contains("checkpoint-ok")));
+        relogio.andar(Duration.ofSeconds(4));
+        String incompleto=java.util.UUID.randomUUID().toString();
+        service.receber(tela,"{\"t\":\"wd-checkpoint-inicio\",\"id\":\""+incompleto+"\",\"partes\":1,\"tamanho\":4}");
+        var novo=conectar(como(1,()->service.criar("limiar")),"checkpoint-host-novo");
+        assertEquals("Conectado em outro aparelho",tela.fechadoPor);assertNull(guest.fechadoPor);
+        assertTrue(novo.recebidas.stream().anyMatch(x->x.contains("wd-retomar-fim")&&x.contains(id)));
+        assertFalse(novo.recebidas.stream().anyMatch(x->x.contains(incompleto)));
+        service.receber(tela,"{\"t\":\"wd-checkpoint-fim\",\"id\":\""+incompleto+"\"}");
+        assertFalse(novo.recebidas.stream().anyMatch(x->x.contains(incompleto)));
+        assertFalse(guest.recebidas.stream().anyMatch(x->x.contains("wd-retomar")));
+    }
 }
