@@ -1,0 +1,101 @@
+{
+  "preferencias": {
+    "biotipo": "equilibrado",
+    "camera": {
+      "zoom": 1,
+      "cinematica": true
+    },
+    "som": {
+      "efeitosAtivos": false,
+      "volumeEfeitos": 65,
+      "musicaAtiva": false,
+      "volumeMusica": 50,
+      "vibracao": 100
+    },
+    "avisos": {
+      "progresso": false,
+      "conquistas": false,
+      "contratos": false
+    },
+    "hud": {
+      "densidade": "compacto",
+      "opacidade": 90
+    },
+    "feedback": {
+      "intensidade": "normal",
+      "textoGrande": false
+    },
+    "desempenho": {
+      "perfil": "equilibrado",
+      "adaptar": true
+    },
+    "tutorial": "dispensado"
+  },
+  "campanhaLocal": {
+    "raiz": 99,
+    "capitulo": 1,
+    "bioma": "jardim",
+    "qualidadeCampoV2": true,
+    "objetivosBiomaV1": true,
+    "ondasTaticasV1": true,
+    "arcoNarrativoV1": false,
+    "historico": [
+      {
+        "raiz": 99,
+        "capitulo": 1,
+        "bioma": "jardim",
+        "qualidadeCampoV2": true,
+        "objetivosBiomaV1": true,
+        "ondasTaticasV1": true,
+        "arcoNarrativoV1": false
+      }
+    ]
+  },
+  "descobertas": {
+    "biomas": [
+      "jardim"
+    ],
+    "mobs": [],
+    "poderes": [
+      "pveneno"
+    ],
+    "sinergias": [],
+    "segredos": []
+  },
+  "diario": {
+    "origem": "vigia",
+    "arcosLidos": [
+      1
+    ],
+    "capitulosLidos": [
+      1
+    ],
+    "capitulosPulados": [],
+    "fechosLidos": [],
+    "pistas": [],
+    "decisoes": {}
+  },
+  "checkpointLocal": {
+    "contrato": "wilddraw-campanha-checkpoint-v2",
+    "versaoMotor": "motor-v3-native-v1",
+    "raiz": 99,
+    "capitulo": 1,
+    "bioma": "jardim",
+    "config": "[1,\"[[\\\"expedicao\\\",\\\"jardim\\\"],[[null,false,null,null,false]]]\",1]",
+    "dados": {
+      "versao": 1,
+      "estado": {
+        "versao": 1,
+        "id": "limiar",
+        "config": "[[\"expedicao\",\"jardim\"],[[null,false,null,null,false]]]",
+        "corpo": "[[\"r\",0],[[\"o\",[[\"estado\",[\"r\",1]],[\"tempo\",0.4]]],[\"o\",[[\"antecipacaoMobV1\",true],[\"combateV3\",true],[\"onda\",1],[\"tempoCapitulo\",24],[\"fluxoV2\",true],[\"sementeTerreno\",99],[\"campoWilddraw\",true],[\"qualidadeCampoV2\",true],[\"passo\",24],[\"fase\",\"batalha\"],[\"modo\",\"expedicao\"],[\"bioma\",\"jardim\"],[\"andar\",1],[\"limite\",0],[\"fimEm\",0],[\"relógio\",0],[\"chefes\",0],[\"jogadores\",[\"r\",2]],[\"monstros\",[\"r\",11]],[\"pulsos\",[\"r\",22]],[\"itens\",[\"r\",23]],[\"barreiras\",[\"r\",24]],[\"ofertas\",[\"r\",25]],[\"eventos\",[\"r\",26]],[\"stageTimer\",24],[\"timeLimit\",0],[\"sequência\",7],[\"rng\",[\"r\",27]],[\"resultado\",null],[\"vitória\",false],[\"favor\",0],[\"golpesNoAndar\",0],[\"subchefeInvocado\",[\"u\"]],[\"chefeInvocado\",[\"u\"]],[\"chefeVencido\",[\"u\"]],[\"modificadorOnda\",[\"u\"]],[\"ultimaOndaModificada\",0],[\"andarCenario\",1],[\"objetosBiomaV1\",[\"r\",28]],[\"destruicaoV1\",[\"r\",35]],[\"climaV1\",[\"r\",37]]]],[\"a\",[[\"r\",3]]],[\"o\",[[\"id\",0],[\"bot\",null],[\"x\",11.693280000000007],[\"y\",9],[\"hp\",100],[\"teto\",100],[\"cargasEsquiva\",2],[\"cartas\",[\"r\",4]],[\"a\",[\"r\",5]],[\"infusões\",[\"r\",6]],[\"aumentos\",[\"r\",7]],[\"familiares\",[\"r\",8]],[\"órbitas\",[\"r\",9]],[\"elixires\",[\"r\",10]],[\"nível\",1],[\"xp\",0],[\"pontos\",0],[\"abates\",0],[\"aAntes\",false],[\"bAntes\",false],[\"índice\",0],[\"fila\",0],[\"ritmo\",0],[\"passoParado\",0],[\"estáAndando\",true],[\"cdPulso\",38],[\"invulnerável\",75],[\"escudo\",0],[\"revives\",0],[\"quedouEm\",0],[\"resgate\",0],[\"bônusAbate\",0],[\"bônusAté\",0],[\"golpeAté\",0],[\"frenesi\",0],[\"sinal\",1],[\"dashAte\",0],[\"dashX\",0],[\"dashY\",0],[\"dashCd\",0],[\"moedas\",0],[\"diamantes\",0],[\"movX\",1],[\"movY\",0],[\"miraX\",0.49373517862246746],[\"miraY\",-0.86961231211997]]],[\"a\",[\"pveneno\"]],[\"o\",[]],[\"a\",[]],[\"a\",[]],[\"a\",[\"névoa\"]],[\"a\",[]],[\"a\",[]],[\"a\",[[\"r\",12],[\"r\",14],[\"r\",16],[\"r\",18],[\"r\",20]]],[\"o\",[[\"x\",4.031943131502994],[\"y\",9.129784661777842],[\"tipo\",\"muda\"],[\"classe\",\"simples\"],[\"variante\",2],[\"id\",1],[\"vida\",29],[\"max\",29],[\"fase\",0],[\"frio\",0],[\"marca\",0],[\"proximo\",31],[\"dot\",[\"r\",13]],[\"últimoFrio\",-999]]],[\"o\",[[\"x\",0],[\"y\",0]]],[\"o\",[[\"x\",7.349027911036634],[\"y\",14.146119255449948],[\"tipo\",\"muda\"],[\"classe\",\"simples\"],[\"variante\",2],[\"id\",2],[\"vida\",29],[\"max\",29],[\"fase\",0],[\"frio\",0],[\"marca\",0],[\"proximo\",51],[\"dot\",[\"r\",15]],[\"últimoFrio\",-999]]],[\"o\",[[\"x\",0],[\"y\",0]]],[\"o\",[[\"x\",9.022554406909828],[\"y\",3.2714742734673585],[\"tipo\",\"muda\"],[\"classe\",\"simples\"],[\"variante\",0],[\"id\",3],[\"vida\",29],[\"max\",29],[\"fase\",0],[\"frio\",0],[\"marca\",0],[\"proximo\",41],[\"dot\",[\"r\",17]],[\"últimoFrio\",-999]]],[\"o\",[[\"x\",0],[\"y\",0]]],[\"o\",[[\"x\",14.2566985642866],[\"y\",6.687105327728798],[\"tipo\",\"muda\"],[\"classe\",\"simples\"],[\"variante\",1],[\"id\",4],[\"vida\",29],[\"max\",29],[\"fase\",0],[\"frio\",0],[\"marca\",0],[\"proximo\",37],[\"dot\",[\"r\",19]],[\"últimoFrio\",-999]]],[\"o\",[[\"x\",0],[\"y\",0]]],[\"o\",[[\"x\",11.919410491330003],[\"y\",5.061542718503916],[\"tipo\",\"muda\"],[\"classe\",\"simples\"],[\"variante\",1],[\"id\",5],[\"vida\",9.200000000000003],[\"max\",29],[\"fase\",0],[\"frio\",0],[\"marca\",0],[\"proximo\",31],[\"dot\",[\"r\",21]],[\"últimoFrio\",-999]]],[\"o\",[[\"x\",0],[\"y\",0]]],[\"a\",[]],[\"a\",[]],[\"a\",[]],[\"o\",[]],[\"a\",[]],[\"g\",1177001345],[\"o\",[[\"chave\",\"jardim:99\"],[\"objetos\",[\"r\",29]]]],[\"a\",[[\"r\",30],[\"r\",31],[\"r\",32],[\"r\",33],[\"r\",34]]],[\"o\",[[\"x\",5.425],[\"y\",9.145],[\"id\",0],[\"tipo\",\"urna\"],[\"hp\",24],[\"max\",24],[\"usado\",false],[\"progresso\",0]]],[\"o\",[[\"x\",24.645],[\"y\",8.834999999999999],[\"id\",1],[\"tipo\",\"urna\"],[\"hp\",24],[\"max\",24],[\"usado\",false],[\"progresso\",0]]],[\"o\",[[\"x\",18.755],[\"y\",11.935],[\"id\",2],[\"tipo\",\"altar\"],[\"hp\",1],[\"max\",1],[\"usado\",false],[\"progresso\",0]]],[\"o\",[[\"x\",2.325],[\"y\",6.665],[\"id\",3],[\"tipo\",\"portal\"],[\"hp\",1],[\"max\",1],[\"usado\",false],[\"progresso\",0]]],[\"o\",[[\"x\",17.825],[\"y\",2.015],[\"id\",4],[\"tipo\",\"saida\"],[\"hp\",1],[\"max\",1],[\"usado\",false],[\"progresso\",0]]],[\"o\",[[\"chave\",\"jardim:99\"],[\"estrutura\",[\"r\",36]]]],[\"o\",[[\"x\",8.215],[\"y\",15.035],[\"id\",0],[\"r\",0.49],[\"hp\",34],[\"max\",34]]],[\"o\",[[\"chave\",\"jardim:99\"],[\"tempo\",24]]]]]",
+        "checksum": 4151022197
+      },
+      "rodada": 1,
+      "vitorias": [
+        0
+      ],
+      "pontos": null
+    }
+  }
+}
