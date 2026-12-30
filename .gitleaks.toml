@@ -8,3 +8,7 @@ paths = [
   '''^src/test/''',
   '''^\.env\.example$''',
 ]
+
+# Exact gameplay assignment in pinned replay bundles; not a credential.
+regexTarget = "match"
+regexes = ['''^e\.segredoCapituloV1,e\.segredoSemPontoV1=r;$''']
