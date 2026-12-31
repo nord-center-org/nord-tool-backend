@@ -31,16 +31,18 @@ public class WilddrawEconomiaVersoesServico {
     public WilddrawEconomiaProgressaoServico.PerfilV2 perfil(){return v2.perfil();}
     public Object aberta(){
         long u=usuario(Acao.LEITURA);
-        return dados.aberta(u).map(this::ticket).orElse(null);
+        return WilddrawLeituraTransacional.executar(tx,()->dados.aberta(u).map(this::ticket).orElse(null));
     }
     public Object consultarOperacao(UUID op){
         long u=usuario(Acao.LEITURA);if(op==null)throw invalido();
-        return dados.porOperacao(u,op).map(this::ticket).orElse(null);
+        return WilddrawLeituraTransacional.executar(tx,()->dados.porOperacao(u,op).map(this::ticket).orElse(null));
     }
-    public Object consultar(UUID id){return ticket(partida(Acao.LEITURA,id));}
+    public Object consultar(UUID id){return WilddrawLeituraTransacional.executar(tx,()->ticket(partida(Acao.LEITURA,id)));}
     public Object consultarRecibo(UUID id){
-        var p=partida(Acao.LEITURA,id);
-        return versaoV4(p)?v4().consultarRecibo(id):versaoV3(p)?v3.consultarRecibo(id):v2.consultarRecibo(id);
+        return WilddrawLeituraTransacional.executar(tx,()->{
+            var p=partida(Acao.LEITURA,id);
+            return versaoV4(p)?v4().consultarRecibo(id):versaoV3(p)?v3.consultarRecibo(id):v2.consultarRecibo(id);
+        });
     }
     public Object liquidar(UUID id,UUID lease,long epoch,JsonNode quadros){
         var p=partida(Acao.ESCRITA,id);
