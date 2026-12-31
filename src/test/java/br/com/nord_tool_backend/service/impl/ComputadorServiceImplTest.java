@@ -3,6 +3,9 @@ package br.com.nord_tool_backend.service.impl;
 import br.com.nord_tool_backend.dto.ComputadorDto;
 import br.com.nord_tool_backend.dto.ComputadorListaDto;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
+import br.com.nord_tool_backend.exception.NaoEncontradoException;
+import br.com.nord_tool_backend.exception.NegocioException;
+import br.com.nord_tool_backend.form.ComputadorComandoForm;
 import br.com.nord_tool_backend.form.ComputadorPresencaForm;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
 import br.com.nord_tool_backend.service.AutorizacaoService;
@@ -14,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Collections;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -117,6 +121,65 @@ class ComputadorServiceImplTest {
         assertEquals("0.0.0", s.listar().getCdVersaoMinima());
         assertFalse(s.registrarPresenca(form("aparelho-lugia", "0.0.1")).isInAbaixoDaMinima());
         assertEquals("0.0.0", new ComputadorServiceImpl(autorizacao, relogio, null).listar().getCdVersaoMinima());
+    }
+
+    @Test
+    void comandoPedidoChegaNoProximoSinalUmaVezSo() {
+        service.registrarPresenca(form("aparelho-lugia", "1.2.0"));
+        ComputadorDto pedido = service.pedirComando("aparelho-lugia", comando("MOSTRAR_NORDTOOL"));
+        assertEquals(List.of("MOSTRAR_NORDTOOL"), pedido.getCdComandos());
+        assertEquals(List.of("MOSTRAR_NORDTOOL"), service.listar().getComputadores().get(0).getCdComandos());
+        assertEquals(List.of("MOSTRAR_NORDTOOL"), service.registrarPresenca(form("aparelho-lugia", "1.2.0")).getCdComandos());
+        assertTrue(service.registrarPresenca(form("aparelho-lugia", "1.2.0")).getCdComandos().isEmpty());
+        assertTrue(service.listar().getComputadores().get(0).getCdComandos().isEmpty());
+    }
+
+    @Test
+    void mesmoComandoRepetidoNaoDuplica() {
+        service.registrarPresenca(form("aparelho-lugia", "1.2.0"));
+        service.pedirComando("aparelho-lugia", comando("MOSTRAR_NORDTOOL"));
+        assertEquals(1, service.pedirComando("aparelho-lugia", comando(" MOSTRAR_NORDTOOL ")).getCdComandos().size());
+    }
+
+    @Test
+    void comandoVencidoNaoEEntregue() {
+        service.registrarPresenca(form("aparelho-lugia", "1.2.0"));
+        service.pedirComando("aparelho-lugia", comando("MOSTRAR_NORDTOOL"));
+        relogio.avancar(Duration.ofMinutes(2).plusSeconds(1));
+        assertTrue(service.listar().getComputadores().get(0).getCdComandos().isEmpty());
+        assertTrue(service.registrarPresenca(form("aparelho-lugia", "1.2.0")).getCdComandos().isEmpty());
+    }
+
+    @Test
+    void comandoForaDaListaERecusado() {
+        service.registrarPresenca(form("aparelho-lugia", "1.2.0"));
+        assertThrows(EntradaInvalidaException.class, () -> service.pedirComando("aparelho-lugia", comando("DESLIGAR")));
+        assertThrows(EntradaInvalidaException.class, () -> service.pedirComando("aparelho-lugia", comando(null)));
+    }
+
+    @Test
+    void comandoParaComputadorDeOutraPessoaOuOfflineERecusado() {
+        service.registrarPresenca(form("aparelho-lugia", "1.2.0"));
+        assertThrows(NaoEncontradoException.class, () -> service.pedirComando("aparelho-outro", comando("MOSTRAR_NORDTOOL")));
+        logar(8L);
+        assertThrows(NaoEncontradoException.class, () -> service.pedirComando("aparelho-lugia", comando("MOSTRAR_NORDTOOL")));
+        logar(7L);
+        relogio.avancar(Duration.ofMinutes(3));
+        assertThrows(NegocioException.class, () -> service.pedirComando("aparelho-lugia", comando("MOSTRAR_NORDTOOL")));
+    }
+
+    @Test
+    void comandoDeUmaPessoaNaoChegaNoMesmoAparelhoDeOutra() {
+        service.registrarPresenca(form("aparelho-lugia", "1.2.0"));
+        service.pedirComando("aparelho-lugia", comando("MOSTRAR_NORDTOOL"));
+        logar(8L);
+        assertTrue(service.registrarPresenca(form("aparelho-lugia", "1.2.0")).getCdComandos().isEmpty());
+    }
+
+    private static ComputadorComandoForm comando(String c) {
+        ComputadorComandoForm f = new ComputadorComandoForm();
+        f.setCdComando(c);
+        return f;
     }
 
     private void logar(Long id) {
