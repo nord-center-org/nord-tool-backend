@@ -84,6 +84,7 @@ public class GameSalaServiceImpl implements GameSalaService {
     private static final String DADOS = "d";
     private static final String VAGA = "vaga";
     private static final Set<String> JOGOS_PRIVADOS = Set.of("cartas", "truco", "naval", "domino");
+    private static final Set<String> ESPELHO_PUBLICO = Set.of("bombas", "kart");
     private static final Set<String> FASES_PUBLICAS = Set.of("lobby", "contagem", "jogando", "fimRodada", "fimPartida");
 
     private static final class Vaga {
@@ -93,6 +94,8 @@ public class GameSalaServiceImpl implements GameSalaService {
         private final String dispositivo;
         private CanalSala canal;
         private Instant reservaAte;
+        private String jogoAssistido;
+        private long conexaoEspectador;
         private long janela;
         private int mensagens;
         /** Ordem de chegada na sala; a fila dos espectadores segue por ela, não pelo número da vaga, que é reaproveitado. */
@@ -449,6 +452,7 @@ public class GameSalaServiceImpl implements GameSalaService {
             }
         }
         vaga.canal = canal;
+        if (sala.snes == null && b.vaga >= MAX_VAGAS) { vaga.conexaoEspectador++; vaga.jogoAssistido = null; }
         if (sala.snes == null && b.vaga == 0) sala.anfitriaoAusenteDesde = null;
         banimentos.registrarParticipacao("SALA_JOGO", sala.codigo, sala, vaga.idUsuario);
         vaga.reservaAte = null;
@@ -614,10 +618,13 @@ public class GameSalaServiceImpl implements GameSalaService {
                 });
                 break;
             case "para":
-                Vaga alvo = sala.vagas.get(no.path(VAGA).asInt(-1));
+                int destino = no.path(VAGA).asInt(-1);
+                Vaga alvo = sala.vagas.get(destino);
                 if (alvo != null && alvo != sala.anfitriao() && alvo.canal != null) {
+                    JsonNode dados = no.path(DADOS);
+                    if (destino >= MAX_VAGAS && !dadoEspectador(sala, alvo, dados)) return;
                     ObjectNode para = mapper.createObjectNode().put(TIPO, "host");
-                    para.set(DADOS, no.path(DADOS));
+                    para.set(DADOS, dados);
                     alvo.canal.enviar(para.toString());
                 }
                 break;
@@ -627,6 +634,21 @@ public class GameSalaServiceImpl implements GameSalaService {
             default:
                 enviarErro(sala.anfitriao(), "Tipo de mensagem desconhecido");
         }
+    }
+
+    /** Espelho de espectador inicial: somente arenas de estado público, sem entrada direta, mãos ou resultado. */
+    private boolean dadoEspectador(Sala sala, Vaga alvo, JsonNode dados) {
+        String k = dados.path("k").asString("");
+        if ("partida".equals(k)) {
+            String jogo = dados.path("jogo").asString("");
+            if (!ESPELHO_PUBLICO.contains(jogo) || !jogo.equals(sala.jogo) || !dados.path("eu").isIntegralNumber()
+                    || dados.path("eu").asInt() != -1) { alvo.jogoAssistido = null; return false; }
+            alvo.jogoAssistido = jogo;return true;
+        }
+        if (!"quadro".equals(k) || alvo.jogoAssistido == null) return false;
+        JsonNode estado = dados.path("s");
+        return "bombas".equals(alvo.jogoAssistido) ? estado.path("jogadores").isArray() && estado.path("bombas").isArray()
+                : "natal-v2".equals(estado.path("versaoKart").asString("")) && estado.path("karts").isArray();
     }
 
     /** A difusão nunca leva quadro, partida ou mão privada. Nos jogos privados, só fase pública é permitida. */
@@ -730,7 +752,7 @@ public class GameSalaServiceImpl implements GameSalaService {
                 .collect(Collectors.toList());
         for (Map.Entry<Integer, Vaga> entrada : fila) {
             int e = entrada.getKey();
-            Vaga espectador = entrada.getValue();
+            Vaga espectador = entrada.getValue();espectador.jogoAssistido=null;
             Integer livre = null;
             for (int v = 1; v < MAX_VAGAS && livre == null; v++) if (!sala.vagas.containsKey(v)) livre = v;
             if (livre == null) break;
@@ -916,7 +938,12 @@ public class GameSalaServiceImpl implements GameSalaService {
                 .filter(e -> e.getKey() >= primeiroEspectador && e.getValue().canal != null).count();
         // Sempre manda a contagem, inclusive zero quando o último espectador sai.
         msg.put("espectadores", espectadores);
-        broadcast(sala, msg.toString());
+        if (sala.snes == null && sala.anfitriao().canal != null) {
+            ObjectNode host = msg.deepCopy();ArrayNode destinos = mapper.createArrayNode();
+            sala.vagas.forEach((indice,v)->{if(indice>=MAX_VAGAS&&v.canal!=null)destinos.addObject().put("vaga",indice).put("ordem",v.ordem).put("conexao",v.conexaoEspectador);});
+            host.set("espectadoresVagas",destinos);
+            sala.vagas.forEach((indice,v)->{if(v.canal!=null)v.canal.enviar((indice==sala.vagaAnfitriao()?host:msg).toString());});
+        } else broadcast(sala, msg.toString());
         enviarLobbySnes(sala);
     }
 

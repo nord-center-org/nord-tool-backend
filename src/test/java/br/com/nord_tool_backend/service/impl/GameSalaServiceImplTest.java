@@ -1368,4 +1368,32 @@ class GameSalaServiceImplTest {
         service.receber(tela, "{\"t\":\"fase\",\"emPartida\":false}");
         assertEquals(1, como(4, () -> service.entrar(sala.getCodigo())).getVaga());
     }
+    @Test
+    void espectadorRecebeApenasQuadrosPublicosAposPartidaSemVagaPrivada() throws Exception {
+        GameSalaDto sala = como(1, () -> service.criar("bombas"));
+        Canal tela = conectar(sala, "tela");
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":true}");
+        GameSalaDto ingresso = como(2, () -> service.entrar(sala.getCodigo(), true));
+        Canal espectador = conectar(ingresso, "espectador");
+        assertEquals(8, ingresso.getVaga());
+        assertEquals(8, ultima(tela).path("espectadoresVagas").get(0).path("vaga").asInt());
+        assertFalse(ultima(espectador).has("espectadoresVagas"));
+        long conexao = ultima(tela).path("espectadoresVagas").get(0).path("conexao").asLong();
+        int antes = espectador.recebidas.size();
+        service.receber(tela, "{\"t\":\"para\",\"vaga\":8,\"d\":{\"k\":\"mao\",\"cartas\":[\"privada\"]}}");
+        service.receber(tela, "{\"t\":\"para\",\"vaga\":8,\"d\":{\"k\":\"partida\",\"jogo\":\"cartas\",\"eu\":-1}}");
+        service.receber(tela, "{\"t\":\"para\",\"vaga\":8,\"d\":{\"k\":\"partida\",\"jogo\":\"bombas\",\"eu\":1}}");
+        assertEquals(antes, espectador.recebidas.size());
+        service.receber(tela, "{\"t\":\"para\",\"vaga\":8,\"d\":{\"k\":\"partida\",\"jogo\":\"bombas\",\"eu\":-1}}");
+        service.receber(tela, "{\"t\":\"para\",\"vaga\":8,\"d\":{\"k\":\"quadro\",\"s\":{\"jogadores\":[],\"bombas\":[]}}}");
+        assertEquals(antes + 2, espectador.recebidas.size());
+        Canal novo = conectar(como(2, () -> service.entrar(sala.getCodigo(), true)), "novo-espectador");
+        assertEquals(conexao + 1, ultima(tela).path("espectadoresVagas").get(0).path("conexao").asLong());
+        int semMetadados = novo.recebidas.size();
+        service.receber(tela, "{\"t\":\"para\",\"vaga\":8,\"d\":{\"k\":\"quadro\",\"s\":{\"jogadores\":[],\"bombas\":[]}}}");
+        assertEquals(semMetadados, novo.recebidas.size());
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":false}");
+        assertEquals(0, ultima(tela).path("espectadoresVagas").size());
+        assertTrue(novo.recebidas.stream().anyMatch(v -> v.contains("\"espectador\":false")));
+    }
 }
