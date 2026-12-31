@@ -24,7 +24,7 @@ public class WilddrawForjaRegionalServico {
     @Value public static class Cotacao {String versao;long revisaoCarteira;long moedas;long diamantes;boolean liberada;List<Oferta> receitas;}
     @Value public static class Recibo {UUID operacao;String versao;String bioma;long revisaoBase;boolean abandonada;String ficha;String item;String local;Integer fragmentos;Integer sucata;Long revisaoCarteira;Long moedas;Long diamantes;boolean idempotente;}
     public Cotacao cotar(){
-        long u=usuario(Acao.LEITURA);return tx.execute(st->{var camp=progresso.campanha(u,true);var c=dados.carteira(u);
+        long u=usuario(Acao.LEITURA);return WilddrawLeituraTransacional.executar(tx,()->{var camp=progresso.campanha(u,false);var c=dados.carteira(u);
             var biomas=progresso.capitulosConcluidosPorBioma(u);var m=forja.materiais(u);int sucata=m.getOrDefault("sucata-comum",0);
             boolean livre=novosPermitidos&&camp.isPresent()&&dados.aberta(u).isEmpty()&&loja.destino(u)!=null;
             var ofertas=new ArrayList<Oferta>();for(var r:catalogo.receitas()){
@@ -34,7 +34,7 @@ public class WilddrawForjaRegionalServico {
             return new Cotacao(VERSAO,c.getRevisao(),c.getMoedas(),c.getDiamantes(),livre,List.copyOf(ofertas));
         });
     }
-    public Recibo consultar(UUID op){if(op==null)throw invalido();return forja.registro(usuario(Acao.LEITURA),op).map(r->recibo(r,true)).orElse(null);}
+    public Recibo consultar(UUID op){if(op==null)throw invalido();return WilddrawLeituraTransacional.executar(tx,()->forja.registro(usuario(Acao.LEITURA),op).map(r->recibo(r,true)).orElse(null));}
     public Recibo executar(UUID op,String v,String bioma,long base){return operar(op,v,bioma,base,false);}
     public Recibo abandonar(UUID op,String v,String bioma,long base){return operar(op,v,bioma,base,true);}
     private Recibo operar(UUID op,String v,String bioma,long base,boolean abandono){

@@ -1,7 +1,5 @@
 package br.com.nord_tool_backend.service.impl;
 
-import org.springframework.transaction.annotation.Transactional;
-
 import br.com.nord_tool_backend.exception.*;
 import br.com.nord_tool_backend.security.*;
 import br.com.nord_tool_backend.service.AutorizacaoService;
@@ -22,10 +20,9 @@ public class WilddrawReliquiaOficialServico {
     }
     @Value public static class PremioVisao {String id;String nome;String raridade;String edicao;String tipo;Integer posicao;}
     @Value public static class Visao {List<PremioVisao> premios;String equipada;boolean partidaAberta;}
-    @Transactional(readOnly = true)
     public Visao consultar(){
         long u=usuario(Acao.LEITURA);
-        return visao(u);
+        return WilddrawLeituraTransacional.executar(tx,()->visao(u));
     }
     public Visao selecionar(String id){
         long u=usuario(Acao.ESCRITA);

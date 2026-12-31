@@ -28,7 +28,7 @@ public class WilddrawDescarteOficialServico {
     @Value public static class Favorito {String item;boolean favorito;}
     public Cotacao cotar(){
         long u=usuario(Acao.LEITURA);
-        return tx.execute(st->{var camp=progresso.campanha(u,true);var c=dados.carteira(u);var favoritos=descarte.favoritos(u);var reforcados=descarte.reforcados(u);var equipados=new HashSet<>(progresso.equipados(u).values());var m=descarte.materiais(u);
+        return WilddrawLeituraTransacional.executar(tx,()->{var camp=progresso.campanha(u,false);var c=dados.carteira(u);var favoritos=descarte.favoritos(u);var reforcados=descarte.reforcados(u);var equipados=new HashSet<>(progresso.equipados(u).values());var m=descarte.materiais(u);
             var lista=new ArrayList<Oferta>();boolean liberada=camp.isPresent()&&dados.aberta(u).isEmpty();
             for(var i:progresso.itens(u)){boolean fav=favoritos.contains(i.getId()),p=reforcados.contains(i.getId())||protegida(i,fav,equipados.contains(i.getId()));
                 String material=p?null:WilddrawDescarteOficialCatalogo.material(i.getFicha());
@@ -44,7 +44,7 @@ public class WilddrawDescarteOficialServico {
             descarte.favoritar(u,id,favorito);return new Favorito(id,favorito);
         });
     }
-    public Recibo consultar(UUID op){if(op==null)throw invalido();return descarte.registro(usuario(Acao.LEITURA),op).map(r->recibo(r,true)).orElse(null);}
+    public Recibo consultar(UUID op){if(op==null)throw invalido();return WilddrawLeituraTransacional.executar(tx,()->descarte.registro(usuario(Acao.LEITURA),op).map(r->recibo(r,true)).orElse(null));}
     public Recibo executar(UUID op,String v,String acao,String id,long base){return operar(op,v,acao,id,base,false);}
     public Recibo abandonar(UUID op,String v,String acao,String id,long base){return operar(op,v,acao,id,base,true);}
     private Recibo operar(UUID op,String v,String acao,String id,long base,boolean abandono){
