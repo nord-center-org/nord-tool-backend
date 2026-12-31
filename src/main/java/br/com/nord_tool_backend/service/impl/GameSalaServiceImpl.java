@@ -91,7 +91,7 @@ public class GameSalaServiceImpl implements GameSalaService {
         private final String dispositivo;
         private CanalSala canal;
         private Instant reservaAte;
-        private boolean saiuPartidaWilddraw;
+        private boolean saiuPartidaWilddraw, admitidaWilddraw;
         private Instant reservaWilddrawAte, novaTentativaWilddraw;
         private long janela;
         private int mensagens;
@@ -422,7 +422,7 @@ public class GameSalaServiceImpl implements GameSalaService {
         // A adesão normal ainda valida permissão, capacidade e reserva da vaga.
         ObjectNode ingresso = mapper.createObjectNode().put("codigo", a.sala);
         if (salas.get(a.sala).convites.privada()) ingresso.put("convite", a.token); else ingresso.putNull("convite");
-        avisosWilddraw.encerrar(a);
+        // O HTTP pode ser repetido; apenas a admissao WebSocket consome o aviso.
         return ingresso;
     }
 
@@ -625,6 +625,10 @@ public class GameSalaServiceImpl implements GameSalaService {
             boasVindas.put("wdRetomadaDisponivel", sala.checkpointWilddraw.tem());
         }
         canal.enviar(boasVindas.toString());
+        if (sala.permitePrivacidade()) {
+            vaga.admitidaWilddraw = true;
+            avisosWilddraw.encerrarNaSala(vaga.idUsuario, sala, clock.instant());
+        }
         if (sala.permitePrivacidade() && b.vaga == sala.vagaAnfitriao() && sala.emPartidaNativa) {
             for (ObjectNode parte : sala.checkpointWilddraw.enviar(mapper)) canal.enviar(parte.toString());
         }
@@ -981,9 +985,24 @@ public class GameSalaServiceImpl implements GameSalaService {
                 s.vagas.entrySet().removeIf(v -> v.getKey() != s.vagaAnfitriao() && v.getValue().canal == null
                         && (v.getValue().reservaAte == null || !agora.isBefore(v.getValue().reservaAte)));
             } else {
-                // Espectador que não conectou com o bilhete libera o lugar quando o bilhete vence.
-                s.vagas.entrySet().removeIf(v -> v.getKey() >= MAX_VAGAS && v.getValue().canal == null
-                        && bilhetes.values().stream().noneMatch(b -> b.codigo.equals(s.codigo) && b.vaga == v.getKey()));
+                liberarPendentesNativos(s);
+            }
+        }
+    }
+
+    private void liberarPendentesNativos(Sala s) {
+        for (Map.Entry<Integer, Vaga> e : new ArrayList<>(s.vagas.entrySet())) {
+            if (!salas.containsKey(s.codigo)) break;
+            int numero = e.getKey();
+            Vaga v = e.getValue();
+            if (v.canal != null || bilhetes.values().stream()
+                    .anyMatch(b -> b.codigo.equals(s.codigo) && b.vaga == numero && b.dono == v)) continue;
+            if (numero >= MAX_VAGAS) {
+                soltarVaga(s, numero);
+            } else if (s.permitePrivacidade() && !v.admitidaWilddraw && !v.saiuPartidaWilddraw) {
+                // Vaga nunca admitida nao pode renovar reserva indefinidamente.
+                // Em partida, a identidade da vaga fica preservada; no lobby pode ser liberada.
+                encerrarReservaWilddraw(s, numero, v);
             }
         }
     }

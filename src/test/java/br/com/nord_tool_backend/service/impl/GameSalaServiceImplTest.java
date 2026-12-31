@@ -1374,7 +1374,15 @@ class GameSalaServiceImplTest {
         assertTrue(como(3,()->service.dispensarAvisoWilddraw(id)).path("avisos").isEmpty());
         var convite=como(2,()->service.aceitarAvisoWilddraw(id));
         assertEquals(host.getCodigo(),convite.path("codigo").asText());assertEquals(token,convite.path("convite").asText());
-        assertEquals(1,como(2,()->service.entrar(convite.path("codigo").asText(),convite.path("convite").asText())).getVaga());
+        assertEquals(convite,como(2,()->service.aceitarAvisoWilddraw(id)));
+        var ingresso=como(2,()->service.entrar(convite.path("codigo").asText(),convite.path("convite").asText()));
+        assertEquals(1,ingresso.getVaga());
+        assertEquals(1,como(2,service::consultarAvisosWilddraw).path("avisos").size());
+        var invalido=new Canal("aviso-invalido");
+        service.conectar("bilhete-invalido",invalido);
+        assertNotNull(invalido.fechadoPor);
+        assertEquals(convite,como(2,()->service.aceitarAvisoWilddraw(id)));
+        assertNull(conectar(ingresso,"aviso-admitido").fechadoPor);
         assertTrue(como(2,service::consultarAvisosWilddraw).path("avisos").isEmpty());
         assertThrows(NaoEncontradoException.class,()->como(2,()->service.aceitarAvisoWilddraw(id)));
         como(1,()->service.convidarAvisoWilddraw(host.getCodigo(),destino));
@@ -1390,9 +1398,13 @@ class GameSalaServiceImplTest {
         como(1,()->service.convidarAvisoWilddraw(host.getCodigo(),destino));
         var lista=como(2,service::consultarAvisosWilddraw).path("avisos");assertEquals(1,lista.size());
         String id=lista.get(0).path("id").asText();
-        como(1,()->service.renovarConvite(host.getCodigo()));
+        var novoToken=como(1,()->service.renovarConvite(host.getCodigo())).getConvite();
         assertTrue(como(2,service::consultarAvisosWilddraw).path("avisos").isEmpty());
         assertThrows(NaoEncontradoException.class,()->como(2,()->service.aceitarAvisoWilddraw(id)));
+        como(1,()->service.convidarAvisoWilddraw(host.getCodigo(),destino));
+        var renovados=como(2,service::consultarAvisosWilddraw).path("avisos");
+        assertEquals(1,renovados.size());assertEquals(id,renovados.get(0).path("id").asText());
+        assertEquals(novoToken,como(2,()->service.aceitarAvisoWilddraw(id)).path("convite").asText());
         como(2,()->service.preferenciaAvisosWilddraw(false));
         assertThrows(ConflitoException.class,()->como(1,()->service.convidarAvisoWilddraw(host.getCodigo(),destino)));
         assertNotEquals(destino,como(2,()->service.preferenciaAvisosWilddraw(true)).path("codigoReceber").asText());
@@ -1510,6 +1522,52 @@ class GameSalaServiceImplTest {
         service.receber(p3,"{\"t\":\"ping\"}");assertEquals("pong",ultima(p3).path("t").asText());
         assertThrows(ConflitoException.class,()->como(2,()->service.entrar(host.getCodigo())));
     }
+    @Test
+    void wilddrawBilhetePendenteExpiradoLiberaReservaSemBloquearConta() {
+        var reserva=mock(WilddrawSalaReserva.class);
+        when(reserva.reservar(anyLong(),org.mockito.ArgumentMatchers.any(java.util.UUID.class),
+                org.mockito.ArgumentMatchers.any(Instant.class)))
+                .thenAnswer(a->a.<Instant>getArgument(2).plus(WilddrawSalaReserva.VALIDADE));
+        service.definirReservaWilddraw(reserva);
+        var host=como(1,()->service.criar("limiar"));
+        var tela=conectar(host,"pendente-host");
+        var pendente=como(2,()->service.entrar(host.getCodigo()));
+        var admitido=conectar(como(3,()->service.entrar(host.getCodigo())),"admitido");
+        service.desconectar(admitido);
+        relogio.andar(Duration.ofSeconds(61));
+        service.limpar();
+        verify(reserva).liberar(org.mockito.ArgumentMatchers.eq(2L),org.mockito.ArgumentMatchers.any(java.util.UUID.class));
+        verify(reserva,org.mockito.Mockito.never()).liberar(org.mockito.ArgumentMatchers.eq(3L),org.mockito.ArgumentMatchers.any(java.util.UUID.class));
+        assertNotNull(conectar(pendente,"pendente-expirado").fechadoPor);
+        assertNull(tela.fechadoPor);
+        assertEquals(1,como(4,()->service.entrar(host.getCodigo())).getVaga());
+        assertEquals(2,como(3,()->service.entrar(host.getCodigo())).getVaga());
+        assertNotEquals(host.getCodigo(),como(2,()->service.criar("limiar")).getCodigo());
+    }
+
+    @Test
+    void wilddrawPendenteEmPartidaPreservaVagaEEspectadorExpiradoLiberaReserva() {
+        var reserva=mock(WilddrawSalaReserva.class);
+        when(reserva.reservar(anyLong(),org.mockito.ArgumentMatchers.any(java.util.UUID.class),
+                org.mockito.ArgumentMatchers.any(Instant.class)))
+                .thenAnswer(a->a.<Instant>getArgument(2).plus(WilddrawSalaReserva.VALIDADE));
+        service.definirReservaWilddraw(reserva);
+        var host=como(1,()->service.criar("limiar"));
+        var tela=conectar(host,"pendente-partida-host");
+        assertEquals(1,como(2,()->service.entrar(host.getCodigo())).getVaga());
+        service.receber(tela,"{\"t\":\"fase\",\"emPartida\":true}");
+        assertEquals(8,como(3,()->service.entrar(host.getCodigo(),true)).getVaga());
+        relogio.andar(Duration.ofSeconds(61));
+        service.limpar();
+        verify(reserva).liberar(org.mockito.ArgumentMatchers.eq(2L),org.mockito.ArgumentMatchers.any(java.util.UUID.class));
+        verify(reserva).liberar(org.mockito.ArgumentMatchers.eq(3L),org.mockito.ArgumentMatchers.any(java.util.UUID.class));
+        assertNull(tela.fechadoPor);
+        assertEquals(2,como(4,()->service.entrar(host.getCodigo())).getVaga());
+        assertEquals(8,como(5,()->service.entrar(host.getCodigo(),true)).getVaga());
+        assertNotEquals(host.getCodigo(),como(2,()->service.criar("limiar")).getCodigo());
+        assertNotEquals(host.getCodigo(),como(3,()->service.criar("limiar")).getCodigo());
+    }
+
     @Test
     void checkpointWilddrawSomenteHostCompletoETransferenciaSemVazarAosOutros() throws Exception {
         var host=como(1,()->service.criar("limiar"));
