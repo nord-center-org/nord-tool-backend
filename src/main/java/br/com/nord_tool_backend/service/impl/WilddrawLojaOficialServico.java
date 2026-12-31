@@ -61,6 +61,7 @@ public class WilddrawLojaOficialServico {
                 return recibo(c,true);
             }
             if(loja.abandono(u,op).isPresent())throw conflito("Pedido encerrado sem compra.");
+            if(!VERSAO.equals(versao)&&!regionaisAtivos)throw conflito("Mercadores desabilitados para novas compras.");
             if(!dia.equals(dia()))throw conflito("As ofertas viraram. Atualize a loja.");
             if(dados.aberta(u).isPresent())throw conflito("Finalize a tentativa antes da compra.");
             progresso.campanha(u,true).orElseThrow(WilddrawLojaOficialServico::invalido);
@@ -94,7 +95,7 @@ public class WilddrawLojaOficialServico {
             return new Abandono(op,versao,dia.toString(),produto,base,null);
         });
     }
-    private void validar(UUID op,String versao,LocalDate dia,String produto,long base){boolean permitido=produto!=null&&(VERSAO.equals(versao)&&PRECOS.containsKey(produto)||regionaisAtivos&&WilddrawMercadorRegionalCatalogo.VERSAO.equals(versao)&&WilddrawMercadorRegionalCatalogo.conhecida(produto));if(op==null||!permitido||dia==null||base<0||base>=MAX_REV)throw invalido();}
+    private void validar(UUID op,String versao,LocalDate dia,String produto,long base){boolean permitido=produto!=null&&(VERSAO.equals(versao)&&PRECOS.containsKey(produto)||WilddrawMercadorRegionalCatalogo.VERSAO.equals(versao)&&WilddrawMercadorRegionalCatalogo.conhecida(produto));if(op==null||!permitido||dia==null||base<0||base>=MAX_REV)throw invalido();}
     private static void exigirMesmoPedido(String v,LocalDate d,String p,long b,String av,LocalDate ad,String ap,long ab){if(!v.equals(av)||!d.equals(ad)||!p.equals(ap)||b!=ab)throw conflito("UUID ja usado por outro pedido.");}
     private LocalDate dia(){return LocalDate.now(clock.withZone(BRASILIA));}
     private long usuario(Acao acao){return auth.exigir(Modulo.GAMES,acao).getId();}
