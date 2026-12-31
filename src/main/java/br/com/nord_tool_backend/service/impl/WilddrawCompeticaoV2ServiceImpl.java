@@ -117,6 +117,7 @@ public class WilddrawCompeticaoV2ServiceImpl implements WilddrawCompeticaoOficia
     }
     @Override
     public ReservaVisao retomar(UUID id,String particao){if(id==null||particao==null)throw invalido();return reserva(tentativas.retomar(id,particao,usuario(Acao.ESCRITA)));}
+    @Transactional(readOnly = true)
     @Override
     public Object prefixo(UUID id){if(id==null)throw invalido();return tentativas.prefixo(id,usuario(Acao.LEITURA));}
     @Override
