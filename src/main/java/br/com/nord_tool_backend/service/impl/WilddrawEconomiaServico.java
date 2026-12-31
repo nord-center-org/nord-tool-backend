@@ -11,6 +11,9 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import lombok.Value;
 import java.security.SecureRandom;
@@ -43,9 +46,13 @@ public class WilddrawEconomiaServico {
     private Instant agora(){return clock.instant().truncatedTo(ChronoUnit.MICROS);}
     private long usuario(Acao acao){return auth.exigir(Modulo.GAMES,acao).getId();}
 
+    @Transactional(readOnly=true)
     public Carteira carteira(){return carteiraVisao(dados.carteira(usuario(Acao.LEITURA)));}
+    @Transactional(readOnly=true)
     public Ticket aberta(){return dados.aberta(usuario(Acao.LEITURA)).map(WilddrawEconomiaServico::ticket).orElse(null);}
+    @Transactional(readOnly=true)
     public Ticket consultar(UUID id){if(id==null)throw invalido();return dados.partida(usuario(Acao.LEITURA),id,false).map(WilddrawEconomiaServico::ticket).orElseThrow(WilddrawEconomiaServico::invalido);}
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ,propagation=Propagation.REQUIRES_NEW)
     public Liquidacao consultarRecibo(UUID id){
         long u=usuario(Acao.LEITURA);if(id==null)throw invalido();
         var r=dados.recibo(u,id).orElseThrow(WilddrawEconomiaServico::invalido);
@@ -85,6 +92,7 @@ public class WilddrawEconomiaServico {
             return ticket(dados.partida(u,id,true).orElseThrow());
         });
     }
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ,propagation=Propagation.REQUIRES_NEW)
     public Prefixo prefixo(UUID id){
         long u=usuario(Acao.LEITURA);
         if(id==null)throw invalido();

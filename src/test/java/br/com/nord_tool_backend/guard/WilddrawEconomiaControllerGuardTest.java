@@ -28,6 +28,19 @@ class WilddrawEconomiaControllerGuardTest {
                 .withPropertyValues("wilddraw.save.habilitado=true")
                 .run(ctx->{assertTrue(ctx.getBeansOfType(WilddrawEconomiaController.class).isEmpty());assertTrue(ctx.getBeansOfType(WilddrawEconomiaServico.class).isEmpty());});
     }
+    @Test void consultasEconomicasDelimitamLeiturasESnapshots() throws Exception {
+        var tipo=WilddrawEconomiaServico.class;
+        for(var nome:new String[]{"carteira","aberta","consultar","prefixo","consultarRecibo"}){
+            var metodo=nome.equals("carteira")||nome.equals("aberta")?tipo.getMethod(nome):tipo.getMethod(nome,UUID.class);
+            var tx=metodo.getAnnotation(org.springframework.transaction.annotation.Transactional.class);
+            assertNotNull(tx,nome);assertTrue(tx.readOnly(),nome);
+            if(nome.equals("prefixo")||nome.equals("consultarRecibo")){
+                assertEquals(org.springframework.transaction.annotation.Isolation.REPEATABLE_READ,tx.isolation(),nome);
+                assertEquals(org.springframework.transaction.annotation.Propagation.REQUIRES_NEW,tx.propagation(),nome);
+            }
+        }
+    }
+
     @Test void rejeitaAlteracaoEconomicaOuAcaoNaoConfirmada()throws Exception{
         String id=UUID.randomUUID().toString(),lease=UUID.randomUUID().toString();
         String base="{\"idLease\":\""+lease+"\",\"epoch\":1";
