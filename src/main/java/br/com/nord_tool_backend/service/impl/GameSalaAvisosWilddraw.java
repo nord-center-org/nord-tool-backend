@@ -93,11 +93,15 @@ final class GameSalaAvisosWilddraw {
         Preferencia p = contas.get(id);
         if (p == null) throw indisponivel();
         // A mesma sala e o mesmo remetente não ressuscitam um aviso dispensado.
-        for (int i=0;i<p.avisos.size();i++) {
+        int existente=-1;
+        for(int i=0;i<p.avisos.size()&&existente<0;i++) {
             Aviso a=p.avisos.get(i);
-            if(a.instancia!=instancia||!a.remetente.equals(remetente)) continue;
+            if(a.instancia==instancia&&a.remetente.equals(remetente)) existente=i;
+        }
+        if(existente>=0) {
+            Aviso a=p.avisos.get(existente);
             if(!a.encerrado&&(!Objects.equals(a.token,token)||!a.vence.equals(vence)))
-                p.avisos.set(i,new Aviso(a.id,sala,anfitriao,token,instancia,remetente,vence));
+                p.avisos.set(existente,new Aviso(a.id,sala,anfitriao,token,instancia,remetente,vence));
             return;
         }
         if (p.avisos.size() >= MAX_AVISOS) throw indisponivel();
