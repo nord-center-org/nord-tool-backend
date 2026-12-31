@@ -34,8 +34,8 @@ public class WilddrawEconomiaProgressaoServico {
     @Value public static class PerfilV2 {boolean iniciada;Long raiz;int capituloLiberado;long xpJornada;long revisaoCarteira;long moedas;long diamantes;List<CapituloVisao> capitulos;List<ItemVisao> itens;Map<String,String> equipados;}
     public PerfilV2 perfil(){
         long u=usuario(Acao.LEITURA);
-        return tx.execute(st->{
-            var c=progresso.campanha(u,true);var carteira=dados.carteira(u);
+        return WilddrawLeituraTransacional.executar(tx,()->{
+            var c=progresso.campanha(u,false);var carteira=dados.carteira(u);
             if(c.isEmpty())return new PerfilV2(false,null,1,0,carteira.getRevisao(),carteira.getMoedas(),carteira.getDiamantes(),List.of(),List.of(),Map.of());
             List<CapituloVisao> fases=new ArrayList<>();
             for(var p:progresso.capitulos(u))fases.add(new CapituloVisao(p.getNumero(),p.getBioma(),p.isConcluido()));
@@ -45,21 +45,23 @@ public class WilddrawEconomiaProgressaoServico {
         });
     }
     public TicketV2 aberta(){
-        long u=usuario(Acao.LEITURA);var p=dados.aberta(u);
-        return p.map(t->ticket(t,regra(u,t))).orElse(null);
+        long u=usuario(Acao.LEITURA);
+        return WilddrawLeituraTransacional.executar(tx,()->dados.aberta(u).map(t->ticket(t,regra(u,t))).orElse(null));
     }
     /** Recupera a resposta perdida da emissão pelo UUID da operação da própria conta.
      * Não cria ticket/lease, não entrega ID de lease e não autoriza transferência. */
     public TicketV2 consultarOperacao(UUID op){
         long u=usuario(Acao.LEITURA);if(op==null)throw invalido();
-        return dados.porOperacao(u,op).map(p->ticket(p,regra(u,p))).orElse(null);
+        return WilddrawLeituraTransacional.executar(tx,()->dados.porOperacao(u,op).map(p->ticket(p,regra(u,p))).orElse(null));
     }
     public LiquidacaoV2 consultarRecibo(UUID id){
         long u=usuario(Acao.LEITURA);if(id==null)throw invalido();
-        var p=dados.partida(u,id,false).orElseThrow(WilddrawEconomiaProgressaoServico::invalido);regra(u,p);
-        if(!"LIQUIDADA".equals(p.getEstado()))throw conflito("Ticket ainda não liquidado.");
-        var recibo=dados.recibo(u,id).orElseThrow(WilddrawEconomiaProgressaoServico::reciboAusente);
-        return liquidacao(u,id,recibo,dados.carteira(u),true);
+        return WilddrawLeituraTransacional.executar(tx,()->{
+            var p=dados.partida(u,id,false).orElseThrow(WilddrawEconomiaProgressaoServico::invalido);regra(u,p);
+            if(!"LIQUIDADA".equals(p.getEstado()))throw conflito("Ticket ainda não liquidado.");
+            var recibo=dados.recibo(u,id).orElseThrow(WilddrawEconomiaProgressaoServico::reciboAusente);
+            return liquidacao(u,id,recibo,dados.carteira(u),true);
+        });
     }
     private long usuario(Acao a){return auth.exigir(Modulo.GAMES,a).getId();}
     private Instant agora(){return clock.instant().truncatedTo(ChronoUnit.MICROS);}
@@ -77,6 +79,7 @@ public class WilddrawEconomiaProgressaoServico {
             }
             if(v3Ativa||dados.exigeV3(u))throw conflito("Nova tentativa requer a regra V3.");
             if(dados.aberta(u).isPresent())throw conflito("Existe uma tentativa aberta.");
+            replay.exigirScript();
             var c=progresso.iniciar(u,Integer.toUnsignedLong(sorteio.nextInt()),t);
             var etapa=progresso.capitulo(u,capitulo).orElseThrow(()->conflito("Capítulo ainda não liberado."));
             if(capitulo>c.getLiberado())throw conflito("Capítulo ainda não liberado.");
@@ -89,7 +92,9 @@ public class WilddrawEconomiaProgressaoServico {
     }
     public TicketV2 consultar(UUID id){
         long u=usuario(Acao.LEITURA);if(id==null)throw invalido();
-        var p=dados.partida(u,id,false).orElseThrow(WilddrawEconomiaProgressaoServico::invalido);return ticket(p,regra(u,p));
+        return WilddrawLeituraTransacional.executar(tx,()->{
+            var p=dados.partida(u,id,false).orElseThrow(WilddrawEconomiaProgressaoServico::invalido);return ticket(p,regra(u,p));
+        });
     }
     public LiquidacaoV2 liquidar(UUID id,UUID lease,long epoch,JsonNode quadros){
         long u=usuario(Acao.ESCRITA);validar(id,lease,epoch);WilddrawReplayEconomiaClient.validarQuadros(quadros);

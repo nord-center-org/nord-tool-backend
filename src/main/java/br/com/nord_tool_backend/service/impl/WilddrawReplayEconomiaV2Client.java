@@ -31,7 +31,7 @@ class WilddrawReplayEconomiaV2Client {
     @Value static class Conclusao {int capitulo;String bioma;long passo;long tempo;int xp;int moedas;String idItem;String ficha;}
     @Value static class Resultado {int ticks;int moedas;int diamantes;int abates;boolean capituloConcluido;List<Loot> loot;Conclusao conclusao;}
 
-    private void exigirScript(){
+    void exigirScript(){
         try{
             if(!Files.isRegularFile(script)||!Files.isReadable(script)||Files.size(script)>1_000_000L||
                 !SHA_BUNDLE.equals(WilddrawReplayEconomiaClient.sha256(Files.readAllBytes(script))))throw new IOException("Bundle V2 ausente ou divergente");
