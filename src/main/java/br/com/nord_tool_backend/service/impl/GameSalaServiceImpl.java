@@ -2,6 +2,7 @@ package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.dto.AvatarDto;
 import br.com.nord_tool_backend.dto.GameSalaDto;
+import br.com.nord_tool_backend.dto.GameSalaContratoDto;
 import br.com.nord_tool_backend.dto.GameSalaSnesResumoDto;
 import br.com.nord_tool_backend.exception.AcessoNegadoException;
 import br.com.nord_tool_backend.exception.ConflitoException;
@@ -440,6 +441,7 @@ public class GameSalaServiceImpl implements GameSalaService {
                 .put("espectador", sala.snes != null ? b.vaga >= VAGAS_SNES : b.vaga >= MAX_VAGAS);
         if (sala.snes == null) boasVindas.put("emPartida", sala.emPartidaNativa);
         else sala.snes.informarEstado(boasVindas.put("snesEco", true).put("snesInicioDireto", true).put("snesRelogio", true));
+        boasVindas.set("contrato", mapper.valueToTree(contrato(sala)));
         boasVindas.set("jogadores", jogadores(sala));
         canal.enviar(boasVindas.toString());
         if (sala.snes != null && b.vaga != sala.vagaAnfitriao() && sala.snes.emPartida()) {
@@ -794,6 +796,13 @@ public class GameSalaServiceImpl implements GameSalaService {
         return new Vaga(idUsuario, nome, a == null ? null : a.getDsConfig(), dispositivo);
     }
 
+    /** Uma autoridade declarada por gênero: host simula os nativos; SNES coordena entradas/relógio no servidor. */
+    private GameSalaContratoDto contrato(Sala sala) {
+        return sala.snes == null
+                ? new GameSalaContratoDto(1, "nativo", "anfitriao", MAX_VAGAS, MAX_ESPECTADORES)
+                : new GameSalaContratoDto(1, "snes", "servidor-entradas", VAGAS_SNES, MAX_ESPECTADORES_SNES);
+    }
+
     private GameSalaDto ingresso(Sala sala, int vaga) {
         if (sala.snes != null) bilhetes.values().removeIf(b -> b.codigo.equals(sala.codigo) && b.vaga == vaga);
         String bilhete = novoBilhete();
@@ -801,7 +810,7 @@ public class GameSalaServiceImpl implements GameSalaService {
         if (sala.snes != null) sala.vagas.get(vaga).reservaAte = expira;
         bilhetes.put(bilhete, new Bilhete(sala.codigo, vaga, sala.vagas.get(vaga), expira));
         return new GameSalaDto(sala.codigo, sala.jogo, vaga, vaga == sala.vagaAnfitriao(), bilhete,
-                sala.snes != null ? vaga >= VAGAS_SNES : vaga >= MAX_VAGAS);
+                sala.snes != null ? vaga >= VAGAS_SNES : vaga >= MAX_VAGAS, contrato(sala));
     }
 
     private ArrayNode jogadores(Sala sala) {

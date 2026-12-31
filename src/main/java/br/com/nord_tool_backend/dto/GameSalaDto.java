@@ -15,4 +15,9 @@ public class GameSalaDto {
     private boolean anfitriao;
     private String bilhete;
     private boolean espectador;
+    private GameSalaContratoDto contrato;
+    /** Compatibilidade interna com quem instancia o DTO legado. */
+    public GameSalaDto(String codigo, String jogo, int vaga, boolean anfitriao, String bilhete, boolean espectador) {
+        this(codigo, jogo, vaga, anfitriao, bilhete, espectador, null);
+    }
 }
