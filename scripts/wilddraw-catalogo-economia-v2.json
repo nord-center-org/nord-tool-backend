@@ -1,0 +1,310 @@
+{
+  "versao": "campanha-loot-v2",
+  "itens": [
+    {
+      "ficha": "amuleto-travessia",
+      "slots": [
+        "amuleto"
+      ]
+    },
+    {
+      "ficha": "anel-abrigado",
+      "slots": [
+        "anel1",
+        "anel2"
+      ]
+    },
+    {
+      "ficha": "anel-merito",
+      "slots": [
+        "anel1",
+        "anel2"
+      ]
+    },
+    {
+      "ficha": "arco-campanario",
+      "slots": [
+        "arco",
+        "armaReserva"
+      ]
+    },
+    {
+      "ficha": "arco-freixo",
+      "slots": [
+        "arco",
+        "armaReserva"
+      ]
+    },
+    {
+      "ficha": "arco-raiz-antiga",
+      "slots": [
+        "arco",
+        "armaReserva"
+      ]
+    },
+    {
+      "ficha": "botas-estufa",
+      "slots": [
+        "pes"
+      ]
+    },
+    {
+      "ficha": "botas-garca-galho",
+      "slots": [
+        "pes"
+      ]
+    },
+    {
+      "ficha": "botas-pressao",
+      "slots": [
+        "pes"
+      ]
+    },
+    {
+      "ficha": "botas-vereda",
+      "slots": [
+        "pes"
+      ]
+    },
+    {
+      "ficha": "braceadeiras-torre-caida",
+      "slots": [
+        "maos"
+      ]
+    },
+    {
+      "ficha": "calcas-viagem",
+      "slots": [
+        "pernas"
+      ]
+    },
+    {
+      "ficha": "capuz-cisne-camarote",
+      "slots": [
+        "cabeca"
+      ]
+    },
+    {
+      "ficha": "capuz-fendas",
+      "slots": [
+        "cabeca"
+      ]
+    },
+    {
+      "ficha": "capuz-indice-selado",
+      "slots": [
+        "cabeca"
+      ]
+    },
+    {
+      "ficha": "capuz-linho",
+      "slots": [
+        "cabeca"
+      ]
+    },
+    {
+      "ficha": "capuz-naufragio",
+      "slots": [
+        "cabeca"
+      ]
+    },
+    {
+      "ficha": "capuz-penumbra",
+      "slots": [
+        "cabeca"
+      ]
+    },
+    {
+      "ficha": "coroa-catedral-fungica",
+      "slots": [
+        "cabeca"
+      ]
+    },
+    {
+      "ficha": "coroa-galhada-cascata",
+      "slots": [
+        "cabeca"
+      ]
+    },
+    {
+      "ficha": "couraca-anciao-cratera",
+      "slots": [
+        "torso"
+      ]
+    },
+    {
+      "ficha": "couraca-perola-matriarca",
+      "slots": [
+        "torso"
+      ]
+    },
+    {
+      "ficha": "diadema-regente-raios",
+      "slots": [
+        "cabeca"
+      ]
+    },
+    {
+      "ficha": "elmo-colosso-antigo",
+      "slots": [
+        "cabeca"
+      ]
+    },
+    {
+      "ficha": "elmo-cordilheira",
+      "slots": [
+        "cabeca"
+      ]
+    },
+    {
+      "ficha": "gibao-cabine-tita",
+      "slots": [
+        "torso"
+      ]
+    },
+    {
+      "ficha": "gibao-couro",
+      "slots": [
+        "torso"
+      ]
+    },
+    {
+      "ficha": "gibao-eclipse",
+      "slots": [
+        "torso"
+      ]
+    },
+    {
+      "ficha": "gibao-lastro",
+      "slots": [
+        "torso"
+      ]
+    },
+    {
+      "ficha": "gibao-paginas-serpe",
+      "slots": [
+        "torso"
+      ]
+    },
+    {
+      "ficha": "gibao-portao-faminto",
+      "slots": [
+        "torso"
+      ]
+    },
+    {
+      "ficha": "gibao-resina",
+      "slots": [
+        "torso"
+      ]
+    },
+    {
+      "ficha": "gibao-tres-fornalhas",
+      "slots": [
+        "torso"
+      ]
+    },
+    {
+      "ficha": "gibao-triptico-dourado",
+      "slots": [
+        "torso"
+      ]
+    },
+    {
+      "ficha": "luvas-corcel-mares",
+      "slots": [
+        "maos"
+      ]
+    },
+    {
+      "ficha": "luvas-costura",
+      "slots": [
+        "maos"
+      ]
+    },
+    {
+      "ficha": "luvas-cristal",
+      "slots": [
+        "maos"
+      ]
+    },
+    {
+      "ficha": "luvas-escoria",
+      "slots": [
+        "maos"
+      ]
+    },
+    {
+      "ficha": "luvas-teia-micelio",
+      "slots": [
+        "maos"
+      ]
+    },
+    {
+      "ficha": "manto-barqueiro",
+      "slots": [
+        "manto"
+      ]
+    },
+    {
+      "ficha": "manto-condor-cobre",
+      "slots": [
+        "manto"
+      ]
+    },
+    {
+      "ficha": "manto-dorso-estrato",
+      "slots": [
+        "manto"
+      ]
+    },
+    {
+      "ficha": "manto-espinheiro",
+      "slots": [
+        "manto"
+      ]
+    },
+    {
+      "ficha": "manto-fenix-basalto",
+      "slots": [
+        "manto"
+      ]
+    },
+    {
+      "ficha": "manto-grifo-espigao",
+      "slots": [
+        "manto"
+      ]
+    },
+    {
+      "ficha": "manto-penas-gesso",
+      "slots": [
+        "manto"
+      ]
+    },
+    {
+      "ficha": "manto-raizes-suspensas",
+      "slots": [
+        "manto"
+      ]
+    },
+    {
+      "ficha": "manto-viajante",
+      "slots": [
+        "manto"
+      ]
+    },
+    {
+      "ficha": "perneiras-aqueduto",
+      "slots": [
+        "pernas"
+      ]
+    },
+    {
+      "ficha": "perneiras-pantera-chuva",
+      "slots": [
+        "pernas"
+      ]
+    }
+  ]
+}

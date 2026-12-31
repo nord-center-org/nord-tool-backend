@@ -1,0 +1,2708 @@
+{
+  "versao": "campanha-aprimorada-v3",
+  "itens": [
+    {
+      "ficha": "amuleto-travessia",
+      "slots": [
+        "amuleto"
+      ],
+      "raridade": "comum",
+      "reforcoMoedas": [
+        80,
+        140,
+        230,
+        360,
+        540
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 100,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "ficha": "anel-abrigado",
+      "slots": [
+        "anel1",
+        "anel2"
+      ],
+      "raridade": "comum",
+      "reforcoMoedas": [
+        80,
+        140,
+        230,
+        360,
+        540
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 100,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "ficha": "anel-merito",
+      "slots": [
+        "anel1",
+        "anel2"
+      ],
+      "raridade": "comum",
+      "reforcoMoedas": [
+        80,
+        140,
+        230,
+        360,
+        540
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 100,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "ficha": "arco-campanario",
+      "slots": [
+        "arco",
+        "armaReserva"
+      ],
+      "raridade": "rara",
+      "reforcoMoedas": [
+        128,
+        224,
+        368,
+        576,
+        864
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 160,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "arco-freixo",
+      "slots": [
+        "arco",
+        "armaReserva"
+      ],
+      "raridade": "comum",
+      "reforcoMoedas": [
+        80,
+        140,
+        230,
+        360,
+        540
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 100,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "ficha": "arco-raiz-antiga",
+      "slots": [
+        "arco",
+        "armaReserva"
+      ],
+      "raridade": "rara",
+      "reforcoMoedas": [
+        128,
+        224,
+        368,
+        576,
+        864
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 160,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "botas-estufa",
+      "slots": [
+        "pes"
+      ],
+      "raridade": "rara",
+      "reforcoMoedas": [
+        128,
+        224,
+        368,
+        576,
+        864
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 160,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "botas-garca-galho",
+      "slots": [
+        "pes"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "botas-pressao",
+      "slots": [
+        "pes"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "botas-vereda",
+      "slots": [
+        "pes"
+      ],
+      "raridade": "comum",
+      "reforcoMoedas": [
+        80,
+        140,
+        230,
+        360,
+        540
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 100,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "ficha": "braceadeiras-torre-caida",
+      "slots": [
+        "maos"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "calcas-viagem",
+      "slots": [
+        "pernas"
+      ],
+      "raridade": "comum",
+      "reforcoMoedas": [
+        80,
+        140,
+        230,
+        360,
+        540
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 100,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "ficha": "capuz-cisne-camarote",
+      "slots": [
+        "cabeca"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "capuz-fendas",
+      "slots": [
+        "cabeca"
+      ],
+      "raridade": "epica",
+      "reforcoMoedas": [
+        160,
+        280,
+        460,
+        720,
+        1080
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 200,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "ficha": "capuz-indice-selado",
+      "slots": [
+        "cabeca"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "capuz-linho",
+      "slots": [
+        "cabeca"
+      ],
+      "raridade": "comum",
+      "reforcoMoedas": [
+        80,
+        140,
+        230,
+        360,
+        540
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 100,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "ficha": "capuz-naufragio",
+      "slots": [
+        "cabeca"
+      ],
+      "raridade": "rara",
+      "reforcoMoedas": [
+        128,
+        224,
+        368,
+        576,
+        864
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 160,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "capuz-penumbra",
+      "slots": [
+        "cabeca"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "coroa-catedral-fungica",
+      "slots": [
+        "cabeca"
+      ],
+      "raridade": "epica",
+      "reforcoMoedas": [
+        160,
+        280,
+        460,
+        720,
+        1080
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 200,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "ficha": "coroa-galhada-cascata",
+      "slots": [
+        "cabeca"
+      ],
+      "raridade": "epica",
+      "reforcoMoedas": [
+        160,
+        280,
+        460,
+        720,
+        1080
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 200,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "ficha": "couraca-anciao-cratera",
+      "slots": [
+        "torso"
+      ],
+      "raridade": "epica",
+      "reforcoMoedas": [
+        160,
+        280,
+        460,
+        720,
+        1080
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 200,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "ficha": "couraca-perola-matriarca",
+      "slots": [
+        "torso"
+      ],
+      "raridade": "epica",
+      "reforcoMoedas": [
+        160,
+        280,
+        460,
+        720,
+        1080
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 200,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "ficha": "diadema-regente-raios",
+      "slots": [
+        "cabeca"
+      ],
+      "raridade": "epica",
+      "reforcoMoedas": [
+        160,
+        280,
+        460,
+        720,
+        1080
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 200,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "ficha": "elmo-colosso-antigo",
+      "slots": [
+        "cabeca"
+      ],
+      "raridade": "epica",
+      "reforcoMoedas": [
+        160,
+        280,
+        460,
+        720,
+        1080
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 200,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "ficha": "elmo-cordilheira",
+      "slots": [
+        "cabeca"
+      ],
+      "raridade": "epica",
+      "reforcoMoedas": [
+        160,
+        280,
+        460,
+        720,
+        1080
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 200,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "ficha": "forjado-bastilha-trovao",
+      "slots": [
+        "amuleto"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-biblioteca-viva",
+      "slots": [
+        "anel1",
+        "anel2"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-bosque-invertido",
+      "slots": [
+        "anel1",
+        "anel2"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-brejo-sinos",
+      "slots": [
+        "anel1",
+        "anel2"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-campo-esporos",
+      "slots": [
+        "amuleto"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-costa-afundada",
+      "slots": [
+        "amuleto"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-cratera-rubra",
+      "slots": [
+        "anel1",
+        "anel2"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-deserto-cinza",
+      "slots": [
+        "anel1",
+        "anel2"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-desfiladeiro-sal",
+      "slots": [
+        "amuleto"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-eclipse",
+      "slots": [
+        "amuleto"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-falesias-cobre",
+      "slots": [
+        "amuleto"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-forja-submersa",
+      "slots": [
+        "anel1",
+        "anel2"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-geada",
+      "slots": [
+        "anel1",
+        "anel2"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-jardim",
+      "slots": [
+        "amuleto"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-mina-ambar",
+      "slots": [
+        "anel1",
+        "anel2"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-picos-vidro",
+      "slots": [
+        "amuleto"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-pomar-celeste",
+      "slots": [
+        "anel1",
+        "anel2"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-recife-madreperola",
+      "slots": [
+        "anel1",
+        "anel2"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-salao-espelhos",
+      "slots": [
+        "amuleto"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "forjado-vale-ossadas",
+      "slots": [
+        "amuleto"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "gibao-cabine-tita",
+      "slots": [
+        "torso"
+      ],
+      "raridade": "epica",
+      "reforcoMoedas": [
+        160,
+        280,
+        460,
+        720,
+        1080
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 200,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "ficha": "gibao-couro",
+      "slots": [
+        "torso"
+      ],
+      "raridade": "comum",
+      "reforcoMoedas": [
+        80,
+        140,
+        230,
+        360,
+        540
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 100,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "ficha": "gibao-eclipse",
+      "slots": [
+        "torso"
+      ],
+      "raridade": "epica",
+      "reforcoMoedas": [
+        160,
+        280,
+        460,
+        720,
+        1080
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 200,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "ficha": "gibao-lastro",
+      "slots": [
+        "torso"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "gibao-paginas-serpe",
+      "slots": [
+        "torso"
+      ],
+      "raridade": "epica",
+      "reforcoMoedas": [
+        160,
+        280,
+        460,
+        720,
+        1080
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 200,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "ficha": "gibao-portao-faminto",
+      "slots": [
+        "torso"
+      ],
+      "raridade": "epica",
+      "reforcoMoedas": [
+        160,
+        280,
+        460,
+        720,
+        1080
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 200,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "ficha": "gibao-resina",
+      "slots": [
+        "torso"
+      ],
+      "raridade": "epica",
+      "reforcoMoedas": [
+        160,
+        280,
+        460,
+        720,
+        1080
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 200,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "ficha": "gibao-tres-fornalhas",
+      "slots": [
+        "torso"
+      ],
+      "raridade": "epica",
+      "reforcoMoedas": [
+        160,
+        280,
+        460,
+        720,
+        1080
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 200,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "ficha": "gibao-triptico-dourado",
+      "slots": [
+        "torso"
+      ],
+      "raridade": "epica",
+      "reforcoMoedas": [
+        160,
+        280,
+        460,
+        720,
+        1080
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 200,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "ficha": "luvas-corcel-mares",
+      "slots": [
+        "maos"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "luvas-costura",
+      "slots": [
+        "maos"
+      ],
+      "raridade": "comum",
+      "reforcoMoedas": [
+        80,
+        140,
+        230,
+        360,
+        540
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 100,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "ficha": "luvas-cristal",
+      "slots": [
+        "maos"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "luvas-escoria",
+      "slots": [
+        "maos"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "luvas-teia-micelio",
+      "slots": [
+        "maos"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "predador",
+        "bastiao"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "manto-barqueiro",
+      "slots": [
+        "manto"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "manto-condor-cobre",
+      "slots": [
+        "manto"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "manto-dorso-estrato",
+      "slots": [
+        "manto"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "manto-espinheiro",
+      "slots": [
+        "manto"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "manto-fenix-basalto",
+      "slots": [
+        "manto"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "manto-grifo-espigao",
+      "slots": [
+        "manto"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "manto-penas-gesso",
+      "slots": [
+        "manto"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "manto-raizes-suspensas",
+      "slots": [
+        "manto"
+      ],
+      "raridade": "epica",
+      "reforcoMoedas": [
+        160,
+        280,
+        460,
+        720,
+        1080
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 200,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "ficha": "manto-viajante",
+      "slots": [
+        "manto"
+      ],
+      "raridade": "comum",
+      "reforcoMoedas": [
+        80,
+        140,
+        230,
+        360,
+        540
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 100,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "bastiao",
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "ficha": "perneiras-aqueduto",
+      "slots": [
+        "pernas"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "ficha": "perneiras-pantera-chuva",
+      "slots": [
+        "pernas"
+      ],
+      "raridade": "incomum",
+      "reforcoMoedas": [
+        100,
+        175,
+        288,
+        450,
+        675
+      ],
+      "reforcoDiamantes": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "encantoMoedas": 130,
+      "encantoDiamantes": 3,
+      "encantos": [
+        "vitalidade",
+        "passo"
+      ],
+      "encaixes": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    }
+  ],
+  "gemas": [
+    "rubi",
+    "safira",
+    "esmeralda",
+    "ambar",
+    "ametista",
+    "onix"
+  ],
+  "receitas": [
+    {
+      "id": "regional-v1:jardim",
+      "bioma": "jardim",
+      "ficha": "forjado-jardim",
+      "materiais": {
+        "fragmento:jardim": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:geada",
+      "bioma": "geada",
+      "ficha": "forjado-geada",
+      "materiais": {
+        "fragmento:geada": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:eclipse",
+      "bioma": "eclipse",
+      "ficha": "forjado-eclipse",
+      "materiais": {
+        "fragmento:eclipse": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:brejo-sinos",
+      "bioma": "brejo-sinos",
+      "ficha": "forjado-brejo-sinos",
+      "materiais": {
+        "fragmento:brejo-sinos": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:costa-afundada",
+      "bioma": "costa-afundada",
+      "ficha": "forjado-costa-afundada",
+      "materiais": {
+        "fragmento:costa-afundada": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:mina-ambar",
+      "bioma": "mina-ambar",
+      "ficha": "forjado-mina-ambar",
+      "materiais": {
+        "fragmento:mina-ambar": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:desfiladeiro-sal",
+      "bioma": "desfiladeiro-sal",
+      "ficha": "forjado-desfiladeiro-sal",
+      "materiais": {
+        "fragmento:desfiladeiro-sal": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:forja-submersa",
+      "bioma": "forja-submersa",
+      "ficha": "forjado-forja-submersa",
+      "materiais": {
+        "fragmento:forja-submersa": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:picos-vidro",
+      "bioma": "picos-vidro",
+      "ficha": "forjado-picos-vidro",
+      "materiais": {
+        "fragmento:picos-vidro": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:deserto-cinza",
+      "bioma": "deserto-cinza",
+      "ficha": "forjado-deserto-cinza",
+      "materiais": {
+        "fragmento:deserto-cinza": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:falesias-cobre",
+      "bioma": "falesias-cobre",
+      "ficha": "forjado-falesias-cobre",
+      "materiais": {
+        "fragmento:falesias-cobre": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:biblioteca-viva",
+      "bioma": "biblioteca-viva",
+      "ficha": "forjado-biblioteca-viva",
+      "materiais": {
+        "fragmento:biblioteca-viva": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:campo-esporos",
+      "bioma": "campo-esporos",
+      "ficha": "forjado-campo-esporos",
+      "materiais": {
+        "fragmento:campo-esporos": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:bosque-invertido",
+      "bioma": "bosque-invertido",
+      "ficha": "forjado-bosque-invertido",
+      "materiais": {
+        "fragmento:bosque-invertido": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:bastilha-trovao",
+      "bioma": "bastilha-trovao",
+      "ficha": "forjado-bastilha-trovao",
+      "materiais": {
+        "fragmento:bastilha-trovao": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:recife-madreperola",
+      "bioma": "recife-madreperola",
+      "ficha": "forjado-recife-madreperola",
+      "materiais": {
+        "fragmento:recife-madreperola": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:salao-espelhos",
+      "bioma": "salao-espelhos",
+      "ficha": "forjado-salao-espelhos",
+      "materiais": {
+        "fragmento:salao-espelhos": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:pomar-celeste",
+      "bioma": "pomar-celeste",
+      "ficha": "forjado-pomar-celeste",
+      "materiais": {
+        "fragmento:pomar-celeste": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:vale-ossadas",
+      "bioma": "vale-ossadas",
+      "ficha": "forjado-vale-ossadas",
+      "materiais": {
+        "fragmento:vale-ossadas": 2,
+        "sucata-comum": 1
+      }
+    },
+    {
+      "id": "regional-v1:cratera-rubra",
+      "bioma": "cratera-rubra",
+      "ficha": "forjado-cratera-rubra",
+      "materiais": {
+        "fragmento:cratera-rubra": 2,
+        "sucata-comum": 1
+      }
+    }
+  ]
+}

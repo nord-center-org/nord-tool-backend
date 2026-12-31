@@ -8,3 +8,16 @@ paths = [
   '''^src/test/''',
   '''^\.env\.example$''',
 ]
+
+# Expressao de estado do gameplay nos sete bundles reproduzidos, com SHA-256 pinado.
+[[rules]]
+id = "generic-api-key"
+  [[rules.allowlists]]
+  description = "Wilddraw: expressao de gameplay nao-credencial dos verificadores pinados"
+  condition = "AND"
+  regexTarget = "match"
+  paths = [
+    '''^scripts/wilddraw-campanha-economia(-v[234])?-replay\.cjs$''',
+    '''^scripts/wilddraw-competicao-motor-v2\.[123]\.cjs$''',
+  ]
+  regexes = ['''^e\.segredoCapituloV1,e\.segredoSemPontoV1=r;$''']
