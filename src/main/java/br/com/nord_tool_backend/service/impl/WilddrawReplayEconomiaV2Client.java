@@ -94,7 +94,7 @@ class WilddrawReplayEconomiaV2Client {
         JsonNode c=o.get("conclusao");Conclusao conclusao=null;
         if(concluido&&!r.repeticao){
             var premio=c.path("premio");var item=c.path("item");
-            int xp=6+Math.min(10,((r.capitulo-1)/5)*2),moedas=20+Math.min(40,(r.capitulo-1)*2);
+            int xp=6+Math.min(10,(r.capitulo-1)/5*2),moedas=20+Math.min(40,(r.capitulo-1)*2);
             if(!c.isObject()||c.size()!=6||!inteiro(c.path("capitulo"),r.capitulo,r.capitulo)||!texto(c,"bioma")||!r.bioma.equals(c.path("bioma").textValue())||
                 !inteiro(c.path("passo"),1,ticks)||!inteiro(c.path("tempo"),1,c.path("passo").longValue())||
                 !premio.isObject()||premio.size()!=3||!inteiro(premio.path("v"),1,1)||!inteiro(premio.path("xp"),xp,xp)||!inteiro(premio.path("moedas"),moedas,moedas)||
