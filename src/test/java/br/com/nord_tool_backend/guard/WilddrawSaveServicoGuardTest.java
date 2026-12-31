@@ -31,6 +31,13 @@ class WilddrawSaveServicoGuardTest {
     private final Relogio relogio=new Relogio();
     private WilddrawSaveServico servico;
 
+    @Test void leituraPublicaDelimitaTransacaoSomenteLeitura() throws Exception {
+        var metodo=WilddrawSaveServico.class.getMethod("ler");
+        var transacao=metodo.getAnnotation(org.springframework.transaction.annotation.Transactional.class);
+        assertNotNull(transacao);
+        assertTrue(transacao.readOnly());
+    }
+
     @BeforeEach void preparar(){
         servico=new WilddrawSaveServico(auth,dados,tx,json,relogio);
         autenticar(7);

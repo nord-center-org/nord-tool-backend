@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
@@ -56,6 +57,7 @@ public class WilddrawSaveServico {
      * comparação para que release imediato não pareça ocupado por arredondamento. */
     private Instant agora(){return relogio.instant().truncatedTo(ChronoUnit.MICROS);}
 
+    @Transactional(readOnly=true)
     public Visao ler(){
         long usuario=usuario(Acao.LEITURA);
         return visao(dados.ler(usuario).orElseGet(WilddrawSaveDados.Registro::vazio),agora());
