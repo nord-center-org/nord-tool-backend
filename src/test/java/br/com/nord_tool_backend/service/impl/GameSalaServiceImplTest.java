@@ -1569,6 +1569,55 @@ class GameSalaServiceImplTest {
     }
 
     @Test
+    void consultasDeSalaNaoLiberamNemRenovamReservaPersistida() {
+        var reserva=mock(WilddrawSalaReserva.class);
+        when(reserva.reservar(anyLong(),org.mockito.ArgumentMatchers.any(java.util.UUID.class),
+                org.mockito.ArgumentMatchers.any(Instant.class)))
+                .thenAnswer(a->a.<Instant>getArgument(2).plus(WilddrawSalaReserva.VALIDADE));
+        service.definirReservaWilddraw(reserva);
+        var host=como(1,()->service.criar("limiar"));
+        conectar(host,"consulta-host");
+        como(2,()->service.entrar(host.getCodigo()));
+        assertEquals(2,como(1,service::salasNativas).get(0).getJogadores());
+        relogio.andar(Duration.ofSeconds(61));
+        org.mockito.Mockito.clearInvocations(reserva);
+        var read=new br.com.nord_tool_backend.controller.read.GameSalaReadController(service);
+        var lista=como(1,read::salasNativas);
+        assertEquals("no-store",lista.getHeaders().getCacheControl());
+        assertEquals(1,lista.getBody().getBody().get(0).getJogadores());
+        assertEquals("no-store",como(1,()->read.privacidade(host.getCodigo())).getHeaders().getCacheControl());
+        assertEquals("no-store",como(2,read::avisosWilddraw).getHeaders().getCacheControl());
+        assertThrows(NaoEncontradoException.class,
+                ()->como(1,()->read.quadrosSnes(host.getCodigo(),0,null)));
+        org.mockito.Mockito.verifyNoInteractions(reserva);
+        // Somente o job/comando pode liberar, sem recontar a vaga expirada.
+        service.limpar();
+        verify(reserva).liberar(org.mockito.ArgumentMatchers.eq(2L),org.mockito.ArgumentMatchers.any(java.util.UUID.class));
+        assertEquals(1,como(1,service::salasNativas).get(0).getJogadores());
+    }
+
+    @Test
+    void rotasDeSalaMantemEntradaLegadaEConvitePrivadoSemCache() {
+        var read=new br.com.nord_tool_backend.controller.read.GameSalaReadController(service);
+        var write=new br.com.nord_tool_backend.controller.write.GameSalaWriteController(service);
+        var host=como(1,()->service.criar("limiar"));
+        conectar(host,"rota-host");
+        var entradaLegada=como(2,()->write.entrar(host.getCodigo(),false,null));
+        assertEquals("no-store",entradaLegada.getHeaders().getCacheControl());
+        assertEquals(1,entradaLegada.getBody().getBody().getVaga());
+        var privacidade=como(1,()->write.alterarPrivacidade(host.getCodigo(),true));
+        assertEquals("no-store",privacidade.getHeaders().getCacheControl());
+        assertTrue(privacidade.getBody().getBody().isPrivada());
+        assertThrows(NaoEncontradoException.class,()->como(3,()->read.privacidade(host.getCodigo())));
+        assertThrows(NaoEncontradoException.class,()->como(3,()->write.entrar(host.getCodigo(),false,null)));
+        var form=new br.com.nord_tool_backend.form.GameSalaEntradaForm();
+        form.setConvite(privacidade.getBody().getBody().getConvite());
+        var entrada=como(3,()->write.entrar(host.getCodigo(),false,form));
+        assertEquals("no-store",entrada.getHeaders().getCacheControl());
+        assertEquals(2,entrada.getBody().getBody().getVaga());
+    }
+
+    @Test
     void checkpointWilddrawSomenteHostCompletoETransferenciaSemVazarAosOutros() throws Exception {
         var host=como(1,()->service.criar("limiar"));
         var tela=conectar(host,"checkpoint-host");
