@@ -177,6 +177,9 @@ nord-tool:
   retencao:
     habilitada: ${NORD_RETENCAO_HABILITADA:false}
     cron: ${NORD_RETENCAO_CRON:0 47 3 * * *}
+  # Versão mínima do NordTool Exe (SPEC-40 E014): abaixo dela o painel e o Exe mostram o aviso de atualizar.
+  exe:
+    versao-minima: ${NORD_EXE_VERSAO_MINIMA:0.0.0}
   lugia:
     orquestracao:
       habilitada: ${NORD_LUGIA_ORQUESTRACAO_HABILITADA:false}
