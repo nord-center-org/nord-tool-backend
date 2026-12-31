@@ -1225,4 +1225,46 @@ class GameSalaServiceImplTest {
         assertEquals(GameSalaServiceImpl.MAX_SALAS, service.salasAbertas());
         assertThrows(ConflitoException.class, () -> como(99_999L, () -> service.criar("bombas")));
     }
+    @Test
+    void contratoNativoVersionadoIgualNoIngressoEWebsocketSemDuplicarSala() throws Exception {
+        GameSalaDto primeiro = como(1, () -> service.criar("bombas"));
+        Canal anterior = conectar(primeiro, "anterior");
+        GameSalaDto segundo = como(1, () -> service.criar("bombas"));
+        assertEquals(1, service.salasAbertas());
+        assertNotEquals(primeiro.getCodigo(), segundo.getCodigo());
+        assertEquals("Quem hospeda abriu outra sala", anterior.fechadoPor);
+        assertEquals(1, segundo.getContrato().versao());
+        assertEquals("nativo", segundo.getContrato().protocolo());
+        assertEquals("anfitriao", segundo.getContrato().autoridade());
+        assertEquals(8, segundo.getContrato().vagas());
+        assertEquals(12, segundo.getContrato().espectadores());
+        Canal tela = conectar(segundo, "tela");
+        JsonNode boasVindas = mapper.readTree(tela.recebidas.get(0));
+        assertEquals(mapper.valueToTree(segundo.getContrato()), boasVindas.get("contrato"));
+        GameSalaDto outraPessoa = como(2, () -> service.criar("bombas"));
+        assertEquals(2, service.salasAbertas());
+        assertNotEquals(segundo.getCodigo(), outraPessoa.getCodigo());
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":true}");
+        GameSalaDto espectador = como(3, () -> service.entrar(segundo.getCodigo(), true));
+        assertTrue(espectador.isEspectador());
+        assertEquals(segundo.getContrato(), espectador.getContrato());
+        Canal canal = conectar(espectador, "espectador");
+        int antes = tela.recebidas.size();
+        service.receber(canal, "{\"t\":\"entrada\",\"d\":{\"a\":true}}");
+        assertEquals(antes, tela.recebidas.size());
+    }
+    @Test
+    void contratoSnesSeparaAutoridadeDeEntradasDaSimulacaoEReutilizaSala() throws Exception {
+        service = new GameSalaServiceImpl(autorizacao, avatares, mapper, relogio, new SecureRandom(), biblioteca, true, banimentos);
+        when(biblioteca.hashDoCartucho(CARTUCHO)).thenReturn(Optional.of(ROM));
+        GameSalaDto entrada = como(1, () -> service.criar("sn-" + CARTUCHO));
+        GameSalaDto repetida = como(1, () -> service.criar("sn-" + CARTUCHO));
+        assertEquals(entrada.getCodigo(), repetida.getCodigo());
+        assertEquals(1, service.salasAbertas());
+        assertEquals("snes", repetida.getContrato().protocolo());
+        assertEquals("servidor-entradas", repetida.getContrato().autoridade());
+        assertEquals(5, repetida.getContrato().vagas());
+        Canal tela = conectar(repetida, "snes");
+        assertEquals(mapper.valueToTree(repetida.getContrato()), mapper.readTree(tela.recebidas.get(0)).get("contrato"));
+    }
 }
