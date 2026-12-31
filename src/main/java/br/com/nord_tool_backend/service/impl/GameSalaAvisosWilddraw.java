@@ -93,7 +93,13 @@ final class GameSalaAvisosWilddraw {
         Preferencia p = contas.get(id);
         if (p == null) throw indisponivel();
         // A mesma sala e o mesmo remetente não ressuscitam um aviso dispensado.
-        if (p.avisos.stream().anyMatch(a -> a.instancia == instancia && a.remetente.equals(remetente))) return;
+        for (int i=0;i<p.avisos.size();i++) {
+            Aviso a=p.avisos.get(i);
+            if(a.instancia!=instancia||!a.remetente.equals(remetente)) continue;
+            if(!a.encerrado&&(!Objects.equals(a.token,token)||!a.vence.equals(vence)))
+                p.avisos.set(i,new Aviso(a.id,sala,anfitriao,token,instancia,remetente,vence));
+            return;
+        }
         if (p.avisos.size() >= MAX_AVISOS) throw indisponivel();
         String c;
         do { c=codigo(random); } while (existe(p,c));
@@ -111,6 +117,11 @@ final class GameSalaAvisosWilddraw {
     }
 
     void encerrar(Aviso a) { if (a != null) a.encerrado=true; }
+    // Consome o aviso somente depois de uma conexao autenticada realmente admitida.
+    void encerrarNaSala(Long conta,Object instancia,Instant agora) {
+        Preferencia p=consultar(conta,agora);
+        if(p!=null)p.avisos.stream().filter(a->a.instancia==instancia).forEach(this::encerrar);
+    }
     private static ConflitoException indisponivel() {
         return new ConflitoException("Não foi possível entregar o convite. Confira o código ou tente depois.");
     }
