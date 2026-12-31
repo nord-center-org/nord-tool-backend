@@ -1330,4 +1330,42 @@ class GameSalaServiceImplTest {
             assertEquals(antes, p3.recebidas.size());
         }
     }
+    @Test
+    void reservaNativaSessentaSegundosSemRouboDeVagaDurantePartida() throws Exception {
+        GameSalaDto sala = como(1, () -> service.criar("bombas"));
+        Canal tela = conectar(sala, "tela");
+        Canal p2 = conectar(como(2, () -> service.entrar(sala.getCodigo())), "p2");
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":true}");
+        service.desconectar(p2);
+        relogio.andar(Duration.ofSeconds(59));
+        Canal retorno = conectar(como(2, () -> service.entrar(sala.getCodigo())), "p2-retorno");
+        assertEquals(1, mapper.readTree(retorno.recebidas.get(0)).path("vaga").asInt());
+        service.desconectar(retorno);
+        relogio.andar(Duration.ofSeconds(59));
+        GameSalaDto atrasado = como(2, () -> service.entrar(sala.getCodigo()));
+        relogio.andar(Duration.ofSeconds(1));
+        Canal recusado = conectar(atrasado, "atrasado");
+        assertNotNull(recusado.fechadoPor);
+        assertThrows(ConflitoException.class, () -> como(2, () -> service.entrar(sala.getCodigo())));
+        assertEquals(2, como(3, () -> service.entrar(sala.getCodigo())).getVaga(), "nao toma vaga expirada ativa");
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":false}");
+        assertEquals(1, como(4, () -> service.entrar(sala.getCodigo())).getVaga(), "lobby libera com seguranca");
+    }
+    @Test
+    void saidaVoluntariaAtivaNaoPermiteOutroUsuarioReceberVagaPrivada() throws Exception {
+        GameSalaDto sala = como(1, () -> service.criar("cartas"));
+        Canal tela = conectar(sala, "tela");
+        Canal p2 = conectar(como(2, () -> service.entrar(sala.getCodigo())), "p2");
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":true}");
+        service.receber(p2, "{\"t\":\"sair\"}");
+        assertThrows(ConflitoException.class, () -> como(2, () -> service.entrar(sala.getCodigo())));
+        GameSalaDto novo = como(3, () -> service.entrar(sala.getCodigo()));
+        assertEquals(2, novo.getVaga());
+        Canal p3 = conectar(novo, "p3");
+        int antes = p3.recebidas.size();
+        service.receber(tela, "{\"t\":\"para\",\"vaga\":1,\"d\":{\"k\":\"mao\",\"cartas\":[\"segredo\"]}}");
+        assertEquals(antes, p3.recebidas.size());
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":false}");
+        assertEquals(1, como(4, () -> service.entrar(sala.getCodigo())).getVaga());
+    }
 }
