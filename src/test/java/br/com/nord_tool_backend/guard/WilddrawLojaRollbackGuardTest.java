@@ -2,6 +2,7 @@ package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.domain.wilddraw.WilddrawMercadorRegionalCatalogo;
 import br.com.nord_tool_backend.exception.ConflitoException;
+import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.security.Acao;
 import br.com.nord_tool_backend.security.Modulo;
 import br.com.nord_tool_backend.security.UsuarioAutenticado;
@@ -56,7 +57,7 @@ class WilddrawLojaRollbackGuardTest {
     }
 
     @Test void recusaNovaCompraRegionalComFlagOffAntesDoDebito(){
-        assertThrows(ConflitoException.class,()->svc.comprar(OP,VERSAO,DIA,PRODUTO,2));
+        assertThrows(EntradaInvalidaException.class,()->svc.comprar(OP,VERSAO,DIA,PRODUTO,2));
         verify(saves).bloquear(USUARIO);
         verifyNoInteractions(dados,progresso);
         verify(loja,never()).inserir(anyLong(),any(),any());

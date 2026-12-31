@@ -61,7 +61,7 @@ public class WilddrawLojaOficialServico {
                 return recibo(c,true);
             }
             if(loja.abandono(u,op).isPresent())throw conflito("Pedido encerrado sem compra.");
-            if(!VERSAO.equals(versao)&&!regionaisAtivos)throw conflito("Mercadores desabilitados para novas compras.");
+            if(!VERSAO.equals(versao)&&!regionaisAtivos)throw invalido();
             if(!dia.equals(dia()))throw conflito("As ofertas viraram. Atualize a loja.");
             if(dados.aberta(u).isPresent())throw conflito("Finalize a tentativa antes da compra.");
             progresso.campanha(u,true).orElseThrow(WilddrawLojaOficialServico::invalido);
