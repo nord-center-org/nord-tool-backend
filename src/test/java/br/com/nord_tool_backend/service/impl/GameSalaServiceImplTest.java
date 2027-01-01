@@ -1833,4 +1833,45 @@ class GameSalaServiceImplTest {
         service.receber(antigo, "{\"t\":\"entrada\",\"d\":{\"a\":true}}");
         assertEquals(hostAntes, tela.recebidas.size());
     }
+    @Test
+    void espectadorRecebeSomenteProjecaoPublicaNaGeracaoCorreta() throws Exception {
+        GameSalaDto sala=como(1,()->service.criar("bombas"));
+        Canal tela=conectar(sala,"host-espectador");
+        service.receber(tela,"{\"t\":\"fase\",\"emPartida\":true}");
+        Canal espectador=conectar(como(2,()->service.entrar(sala.getCodigo(),true)),"espectador");
+        JsonNode destino=ultima(tela).path("espectadoresVagas").get(0);
+        assertEquals(8,destino.path("vaga").asInt());
+        assertFalse(ultima(espectador).has("espectadoresVagas"));
+        long ordem=destino.path("ordem").asLong(),conexao=destino.path("conexao").asLong();
+        String prefixo="{\"t\":\"para\",\"vaga\":8,\"destinoOrdem\":"+ordem+",\"destinoConexao\":"+conexao+",\"d\":";
+        int antes=espectador.recebidas.size();
+        service.receber(tela,prefixo+"{\"k\":\"mao\",\"cartas\":[\"privada\"]}}");
+        service.receber(tela,prefixo+"{\"k\":\"partida\",\"jogo\":\"cartas\",\"eu\":-1,\"vagas\":[]}}");
+        service.receber(tela,prefixo+"{\"k\":\"quadro\",\"n\":0,\"s\":{\"jogadores\":[],\"bombas\":[]},\"m\":{\"fase\":\"jogando\"}}}");
+        assertEquals(antes,espectador.recebidas.size());
+        String partida="{\"k\":\"partida\",\"jogo\":\"bombas\",\"eu\":-1,\"modo\":\"sobrevivencia\",\"vagas\":[{\"nome\":\"Um\",\"bot\":null,\"avatar\":{},\"idUsuario\":99}],\"checkpoint\":\"privado\"}";
+        String quadro="{\"k\":\"quadro\",\"n\":3,\"s\":{\"jogadores\":[{\"id\":0,\"idUsuario\":99}],\"bombas\":[],\"escondidos\":{\"__m\":[[1,\"fogo\"]]},\"semente\":111},\"m\":{\"fase\":\"jogando\",\"mao\":\"privada\"},\"ev\":[]}";
+        service.receber(tela,prefixo+partida+"}");
+        assertFalse(ultima(espectador).path("d").path("vagas").get(0).has("idUsuario"));
+        assertFalse(ultima(espectador).path("d").has("checkpoint"));
+        service.receber(tela,prefixo+quadro+"}");
+        JsonNode publico=ultima(espectador).path("d");assertEquals(3,publico.path("n").asInt());
+        assertFalse(publico.path("s").has("semente"));assertEquals(0,publico.path("s").path("escondidos").path("__m").size());
+        assertFalse(publico.path("s").path("jogadores").get(0).has("idUsuario"));
+        assertFalse(publico.path("m").has("mao"));
+        Canal novo=conectar(como(2,()->service.entrar(sala.getCodigo(),true)),"novo-espectador");
+        long novaConexao=ultima(tela).path("espectadoresVagas").get(0).path("conexao").asLong();
+        assertEquals(conexao+1,novaConexao);
+        int semMetadados=novo.recebidas.size();
+        service.receber(tela,prefixo+partida+"}");service.receber(tela,prefixo+quadro+"}");
+        assertEquals(semMetadados,novo.recebidas.size());
+        String novaPrefixo=prefixo.replace("\"destinoConexao\":"+conexao,"\"destinoConexao\":"+novaConexao);
+        service.receber(tela,novaPrefixo+quadro+"}");
+        assertEquals(semMetadados,novo.recebidas.size());
+        service.receber(tela,novaPrefixo+partida+"}");service.receber(tela,novaPrefixo+quadro+"}");
+        assertEquals(semMetadados+2,novo.recebidas.size());
+        service.receber(tela,"{\"t\":\"fase\",\"emPartida\":false}");
+        assertEquals(0,ultima(tela).path("espectadoresVagas").size());
+        assertTrue(novo.recebidas.stream().anyMatch(v->v.contains("\"espectador\":false")));
+    }
 }

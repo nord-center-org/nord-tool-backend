@@ -86,6 +86,8 @@ public class GameSalaServiceImpl implements GameSalaService {
     private static final String DADOS = "d";
     private static final String VAGA = "vaga";
     private static final Set<String> JOGOS_PRIVADOS = Set.of("cartas", "truco", "naval", "domino", "tycoon", "limiar");
+    private static final Set<String> ESPELHO_PUBLICO = Set.of("bombas", "kart");
+    private static final Set<String> CAMPOS_PRIVADOS_ESPELHO = Set.of("semente", "escondidos", "mao", "cartas", "frota", "frotas", "checkpoint", "idUsuario", "idRemoto", "destinoUsuario", "bilhete", "token");
     private static final Set<String> FASES_PUBLICAS = Set.of("lobby", "contagem", "jogando", "fimRodada", "fimPartida");
 
     private static final class Vaga {
@@ -95,6 +97,8 @@ public class GameSalaServiceImpl implements GameSalaService {
         private final String dispositivo;
         private CanalSala canal;
         private Instant reservaAte;
+        private String jogoAssistido;
+        private long conexaoEspectador;
         private boolean saiuPartidaWilddraw, admitidaWilddraw;
         private Instant reservaWilddrawAte, novaTentativaWilddraw;
         private long janela;
@@ -630,6 +634,7 @@ public class GameSalaServiceImpl implements GameSalaService {
             }
         }
         vaga.canal = canal;
+        if (sala.snes == null && b.vaga >= MAX_VAGAS) { vaga.conexaoEspectador++; vaga.jogoAssistido = null; }
         if (sala.snes == null && b.vaga == 0) sala.anfitriaoAusenteDesde = null;
         banimentos.registrarParticipacao("SALA_JOGO", sala.codigo, sala, vaga.idUsuario);
         vaga.ultimaEntradaWilddraw = -1;
@@ -807,6 +812,7 @@ public class GameSalaServiceImpl implements GameSalaService {
                     if (!livres.isEmpty()) enviarJogadores(sala);
                 }
                 if (!sala.emPartidaNativa) {
+                    sala.vagas.forEach((indice,v)->{if(indice>=MAX_VAGAS)v.jogoAssistido=null;});
                     boolean liberou = liberarVagasNativasExpiradas(sala, clock.instant());
                     if (promoverEspectadores(sala) || liberou) enviarJogadores(sala);
                 }
@@ -844,6 +850,10 @@ public class GameSalaServiceImpl implements GameSalaService {
                 if (alvo != null && alvo != sala.anfitriao() && alvo.canal != null) {
                     JsonNode dados = dadosParaVaga(sala, destino, alvo, no);
                     if (dados == null) { enviarErro(sala.anfitriao(), "Destinatário da vaga mudou ou exige identidade"); return; }
+                    if (destino >= MAX_VAGAS) {
+                        dados = projetarEspectador(sala, alvo, no, dados);
+                        if (dados == null) return;
+                    }
                     ObjectNode para = mapper.createObjectNode().put(TIPO, "host");
                     para.set(DADOS, dados);
                     alvo.canal.enviar(para.toString());
@@ -855,6 +865,68 @@ public class GameSalaServiceImpl implements GameSalaService {
             default:
                 enviarErro(sala.anfitriao(), "Tipo de mensagem desconhecido");
         }
+    }
+
+    /** Geração da conexão é ecoada pelo host: frame antigo não é redirecionado após reconexão/promoção. */
+    private JsonNode projetarEspectador(Sala sala, Vaga alvo, JsonNode envelope, JsonNode dados) {
+        JsonNode ordem=envelope.path("destinoOrdem"), conexao=envelope.path("destinoConexao");
+        if (!ordem.isIntegralNumber() || !ordem.canConvertToLong() || ordem.longValue()!=alvo.ordem
+                || !conexao.isIntegralNumber() || !conexao.canConvertToLong() || conexao.longValue()!=alvo.conexaoEspectador
+                || !ESPELHO_PUBLICO.contains(sala.jogo)) return null;
+        String k=dados.path("k").asString("");
+        if ("partida".equals(k)) {
+            String jogo=dados.path("jogo").asString("");
+            JsonNode vagas=dados.path("vagas");
+            if(!sala.jogo.equals(jogo)||!dados.path("eu").isIntegralNumber()||dados.path("eu").asInt()!=-1
+                    || !vagas.isArray() || vagas.isEmpty() || vagas.size()>MAX_VAGAS) {alvo.jogoAssistido=null;return null;}
+            ObjectNode publico=copiarCampos(dados,"k","jogo","modo","cenario","eu","vitoriasParaVencer","numero","soControle");
+            ArrayNode elenco=mapper.createArrayNode();
+            for(JsonNode v:vagas) {
+                if(!v.isObject()){alvo.jogoAssistido=null;return null;}
+                elenco.add(copiarCampos(v,"nome","bot","avatar"));
+            }
+            publico.set("vagas",elenco);
+            alvo.jogoAssistido=jogo;return semCamposPrivados(publico,0);
+        }
+        if(!"quadro".equals(k)||!sala.jogo.equals(alvo.jogoAssistido))return null;
+        JsonNode estado=dados.path("s"),meta=dados.path("m"),n=dados.path("n");
+        if(!n.isIntegralNumber()||!n.canConvertToLong()||n.longValue()<0||!meta.isObject()
+                ||!FASES_PUBLICAS.contains(meta.path("fase").asString(""))||!estado.isObject())return null;
+        ObjectNode desenho;
+        if("bombas".equals(alvo.jogoAssistido)){
+            if(!estado.path("jogadores").isArray()||!estado.path("bombas").isArray())return null;
+            desenho=copiarCampos(estado,"campanha","largura","altura","bioma","modo","grade","jogadores","bombas","chamas","itens","moedas","passo","duracao","proximoId","morteSubita","terminado","vencedor","timeVencedor");
+        }else{
+            if(!"natal-v2".equals(estado.path("versaoKart").asString(""))||!estado.path("karts").isArray())return null;
+            desenho=copiarCampos(estado,"modo","pista","karts","caixas","misseis","oleos","bombas","falsas","alvos","chegados","fimEm","meta","passo","terminado","vencedor","versaoKart","extra");
+        }
+        ObjectNode publico=mapper.createObjectNode().put("k","quadro").put("n",n.longValue());
+        publico.set("s",semCamposPrivados(desenho,0));
+        // O motor de Bombas exige o Map vazio, nunca as posições/item escondidos.
+        if("bombas".equals(alvo.jogoAssistido))((ObjectNode)publico.get("s")).set("escondidos",mapper.createObjectNode().set("__m",mapper.createArrayNode()));
+        ((ObjectNode)publico.get("s")).set("eventos",mapper.createArrayNode());
+        publico.set("ev",dados.path("ev").isArray()?semCamposPrivados(dados.path("ev"),0):mapper.createArrayNode());
+        publico.set("m",semCamposPrivados(copiarCampos(meta,"fase","contagem","pausado","rodada","vitorias","placar","ultimo"),0));
+        return publico;
+    }
+
+    private ObjectNode copiarCampos(JsonNode origem, String... campos) {
+        ObjectNode o=mapper.createObjectNode();for(String campo:campos)if(origem.has(campo))o.set(campo,origem.get(campo));return o;
+    }
+
+    /** Defesa adicional contra inclusão acidental de campos privados em objetos de renderização. */
+    private JsonNode semCamposPrivados(JsonNode valor,int profundidade) {
+        if(profundidade>40)return mapper.nullNode();
+        if(valor.isObject()){
+            ObjectNode o=mapper.createObjectNode();
+            for(Map.Entry<String,JsonNode> campo:valor.properties())if(!CAMPOS_PRIVADOS_ESPELHO.contains(campo.getKey()))
+                o.set(campo.getKey(),semCamposPrivados(campo.getValue(),profundidade+1));
+            return o;
+        }
+        if(valor.isArray()){
+            ArrayNode a=mapper.createArrayNode();for(JsonNode item:valor)a.add(semCamposPrivados(item,profundidade+1));return a;
+        }
+        return valor;
     }
 
     /**
@@ -1005,6 +1077,7 @@ public class GameSalaServiceImpl implements GameSalaService {
             Integer livre = null;
             for (int v = 1; v < MAX_VAGAS && livre == null; v++) if (!sala.vagas.containsKey(v)) livre = v;
             if (livre == null) break;
+            espectador.jogoAssistido=null;
             // Muda a vaga sem liberar a reserva autoritativa do jogador que continua conectado.
             sala.vagas.remove(e);
             bilhetes.values().removeIf(b -> b.codigo.equals(sala.codigo) && b.vaga == e);
@@ -1304,7 +1377,14 @@ public class GameSalaServiceImpl implements GameSalaService {
                 .filter(e -> e.getKey() >= primeiroEspectador && e.getValue().canal != null).count();
         // Sempre manda a contagem, inclusive zero quando o último espectador sai.
         msg.put("espectadores", espectadores);
-        broadcast(sala, msg.toString());
+        if (sala.snes == null && sala.anfitriao().canal != null && ESPELHO_PUBLICO.contains(sala.jogo)) {
+            ObjectNode host = msg.deepCopy();
+            ArrayNode destinos = mapper.createArrayNode();
+            sala.vagas.forEach((indice,v)->{if(indice>=MAX_VAGAS&&v.canal!=null)destinos.addObject().put("vaga",indice).put("ordem",v.ordem).put("conexao",v.conexaoEspectador);});
+            host.set("espectadoresVagas",destinos);
+            sala.vagas.forEach((indice,v)->{if(v.canal!=null)v.canal.enviar((indice==sala.vagaAnfitriao()?host:msg).toString());});
+            // Envia metadados exclusivamente ao host; nenhum ID de conta ou envelope privado.
+        } else broadcast(sala, msg.toString());
         enviarLobbySnes(sala);
     }
 
