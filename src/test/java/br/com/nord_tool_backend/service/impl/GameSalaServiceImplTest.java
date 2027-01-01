@@ -1772,4 +1772,65 @@ class GameSalaServiceImplTest {
             assertEquals(antes, p3.recebidas.size());
         }
     }
+    @Test
+    void reservaNativaSessentaSegundosSemRouboDeVagaDurantePartida() throws Exception {
+        GameSalaDto sala = como(1, () -> service.criar("bombas"));
+        Canal tela = conectar(sala, "tela");
+        Canal p2 = conectar(como(2, () -> service.entrar(sala.getCodigo())), "p2");
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":true}");
+        service.desconectar(p2);
+        relogio.andar(Duration.ofSeconds(59));
+        Canal retorno = conectar(como(2, () -> service.entrar(sala.getCodigo())), "p2-retorno");
+        assertEquals(1, mapper.readTree(retorno.recebidas.get(0)).path("vaga").asInt());
+        service.desconectar(retorno);
+        relogio.andar(Duration.ofSeconds(59));
+        GameSalaDto atrasado = como(2, () -> service.entrar(sala.getCodigo()));
+        relogio.andar(Duration.ofSeconds(1));
+        Canal recusado = conectar(atrasado, "atrasado");
+        assertNotNull(recusado.fechadoPor);
+        assertThrows(ConflitoException.class, () -> como(2, () -> service.entrar(sala.getCodigo())));
+        assertEquals(2, como(3, () -> service.entrar(sala.getCodigo())).getVaga(), "nao toma vaga expirada ativa");
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":false}");
+        assertEquals(1, como(4, () -> service.entrar(sala.getCodigo())).getVaga(), "lobby libera com seguranca");
+    }
+    @Test
+    void saidaVoluntariaAtivaNaoPermiteOutroUsuarioReceberVagaPrivada() throws Exception {
+        GameSalaDto sala = como(1, () -> service.criar("cartas"));
+        Canal tela = conectar(sala, "tela");
+        Canal p2 = conectar(como(2, () -> service.entrar(sala.getCodigo())), "p2");
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":true}");
+        service.receber(p2, "{\"t\":\"sair\"}");
+        assertThrows(ConflitoException.class, () -> como(2, () -> service.entrar(sala.getCodigo())));
+        GameSalaDto novo = como(3, () -> service.entrar(sala.getCodigo()));
+        assertEquals(2, novo.getVaga());
+        Canal p3 = conectar(novo, "p3");
+        int antes = p3.recebidas.size();
+        service.receber(tela, "{\"t\":\"para\",\"vaga\":1,\"d\":{\"k\":\"mao\",\"cartas\":[\"segredo\"]}}");
+        assertEquals(antes, p3.recebidas.size());
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":false}");
+        assertEquals(1, como(4, () -> service.entrar(sala.getCodigo())).getVaga());
+    }
+    @Test
+    void destinatarioPrivadoConfereIdentidadeMesmoDepoisDeReaproveitarVaga() throws Exception {
+        GameSalaDto sala = como(1, () -> service.criar("cartas"));
+        Canal tela = conectar(sala, "identidade-host");
+        Canal antigo = conectar(como(2, () -> service.entrar(sala.getCodigo())), "identidade-antigo");
+        service.receber(tela, "{\"t\":\"para\",\"vaga\":1,\"d\":{\"k\":\"mao\",\"cartas\":[\"legado\"]}}");
+        assertEquals("legado", ultima(antigo).path("d").path("cartas").get(0).asString());
+        service.receber(antigo, "{\"t\":\"sair\"}");
+        Canal novo = conectar(como(3, () -> service.entrar(sala.getCodigo())), "identidade-novo");
+        int antes = novo.recebidas.size();
+        service.receber(tela, "{\"t\":\"para\",\"vaga\":1,\"d\":{\"k\":\"mao\",\"cartas\":[\"atrasada\"]}}");
+        service.receber(tela, "{\"t\":\"para\",\"vaga\":1,\"destinoUsuario\":2,\"d\":{\"k\":\"mao\",\"cartas\":[\"atrasada\"]}}");
+        service.receber(tela, "{\"t\":\"para\",\"vaga\":1,\"destinoUsuario\":\"3\",\"d\":{\"k\":\"mao\",\"cartas\":[\"invalida\"]}}");
+        assertEquals(antes, novo.recebidas.size());
+        service.receber(tela, "{\"t\":\"para\",\"vaga\":1,\"destinoUsuario\":3,\"d\":{\"k\":\"mao\",\"cartas\":[\"nova\"]}}");
+        assertEquals("nova", ultima(novo).path("d").path("cartas").get(0).asString());
+        service.receber(tela, "{\"t\":\"para\",\"vaga\":1,\"d\":{\"k\":\"fase\",\"fase\":\"lobby\",\"mao\":[\"atrasada\"]}}");
+        assertEquals(2, ultima(novo).path("d").size());
+        assertFalse(ultima(novo).path("d").has("mao"));
+        int hostAntes = tela.recebidas.size();
+        service.receber(antigo, "{\"t\":\"entrada\",\"d\":{\"a\":true}}");
+        assertEquals(hostAntes, tela.recebidas.size());
+    }
 }
