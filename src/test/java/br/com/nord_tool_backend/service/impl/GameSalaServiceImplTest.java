@@ -1685,4 +1685,69 @@ class GameSalaServiceImplTest {
         service.receber(tela, "{\"t\":\"fase\",\"emPartida\":false,\"modo\":\"voltas\"}");
         assertNull(como(1, service::salasNativas).get(0).getModo());
     }
+    @Test
+    void nativoReconectaAnfitriaoNaMesmaVagaEExpiraSeAusenteMesmoComPings() throws Exception {
+        GameSalaDto sala = como(1, () -> service.criar("bombas"));
+        Canal host = conectar(sala, "host");
+        Canal jogador = conectar(como(2, () -> service.entrar(sala.getCodigo())), "jogador");
+        service.desconectar(host);
+        relogio.andar(Duration.ofSeconds(299));
+        service.receber(jogador, "{\"t\":\"ping\"}");
+        service.limpar();
+        assertEquals(1, service.salasAbertas());
+        GameSalaDto retorno = como(1, () -> service.entrar(sala.getCodigo()));
+        assertEquals(0, retorno.getVaga());
+        Canal host2 = conectar(retorno, "host2");
+        relogio.andar(Duration.ofSeconds(2));
+        service.limpar();
+        assertEquals(1, service.salasAbertas(), "reconectar reinicia prazo");
+        service.desconectar(host2);
+        relogio.andar(Duration.ofSeconds(299));
+        GameSalaDto bilheteAtrasado = como(1, () -> service.entrar(sala.getCodigo()));
+        relogio.andar(Duration.ofSeconds(1));
+        Canal host3 = conectar(bilheteAtrasado, "host3");
+        assertEquals("Sala encerrada por ausência do anfitrião", host3.fechadoPor);
+        assertEquals("fechada", ultima(jogador).path("t").asString());
+        assertEquals(0, service.salasAbertas());
+        assertTrue(service.bilhetesGuardados().isEmpty());
+    }
+    @Test
+    void wilddrawAusenciaDoHostExpiraSemGETLiberarReservaECheckpointPrivadoContinuaAtePrazo() throws Exception {
+        var reserva=mock(WilddrawSalaReserva.class);
+        when(reserva.reservar(anyLong(),org.mockito.ArgumentMatchers.any(java.util.UUID.class),
+                org.mockito.ArgumentMatchers.any(Instant.class)))
+                .thenAnswer(a->a.<Instant>getArgument(2).plus(WilddrawSalaReserva.VALIDADE));
+        service.definirReservaWilddraw(reserva);
+        var host=como(1,()->service.criar("limiar"));
+        var tela=conectar(host,"ausente-wd-host");
+        String convite=como(1,()->service.alterarPrivacidade(host.getCodigo(),true)).getConvite();
+        var guest=conectar(como(2,()->service.entrar(host.getCodigo(),convite,false)),"ausente-wd-guest");
+        service.receber(tela,"{\"t\":\"fase\",\"emPartida\":true}");
+        String id=java.util.UUID.randomUUID().toString();
+        service.receber(tela,"{\"t\":\"wd-checkpoint-inicio\",\"id\":\""+id+"\",\"partes\":1,\"tamanho\":4}");
+        service.receber(tela,"{\"t\":\"wd-checkpoint-parte\",\"id\":\""+id+"\",\"i\":0,\"d\":\"AAAA\"}");
+        service.receber(tela,"{\"t\":\"wd-checkpoint-fim\",\"id\":\""+id+"\"}");
+        service.desconectar(tela);
+        relogio.andar(Duration.ofSeconds(299));
+        service.receber(guest,"{\"t\":\"ping\"}");
+        assertNull(guest.fechadoPor);
+        var retorno=como(1,()->service.entrar(host.getCodigo()));
+        assertEquals(0,retorno.getVaga());
+        var host2=conectar(retorno,"ausente-wd-retorno");
+        assertTrue(host2.recebidas.stream().anyMatch(x->x.contains("wd-retomar-fim")&&x.contains(id)));
+        assertFalse(guest.recebidas.stream().anyMatch(x->x.contains("wd-retomar")));
+        service.desconectar(host2);
+        relogio.andar(Duration.ofSeconds(299));
+        service.receber(guest,"{\"t\":\"ping\"}");
+        relogio.andar(Duration.ofSeconds(1));
+        org.mockito.Mockito.clearInvocations(reserva);
+        assertTrue(como(3,service::salasNativas).isEmpty());
+        org.mockito.Mockito.verifyNoInteractions(reserva);
+        assertNull(guest.fechadoPor);
+        service.limpar();
+        assertEquals("Sala encerrada por ausência do anfitrião",guest.fechadoPor);
+        verify(reserva).liberar(org.mockito.ArgumentMatchers.eq(1L),org.mockito.ArgumentMatchers.any(java.util.UUID.class));
+        verify(reserva).liberar(org.mockito.ArgumentMatchers.eq(2L),org.mockito.ArgumentMatchers.any(java.util.UUID.class));
+        assertEquals(0,service.salasAbertas());
+    }
 }
