@@ -1755,4 +1755,46 @@ class GameSalaServiceImplTest {
         }
     }
 
+    @Test
+    void espacialOitoVagasEncaminhaEixosEQuadrosNosTresModos() throws Exception {
+        for (String modo : List.of("corrida", "asteroides", "coleta")) {
+            GameSalaDto sala = como(1, () -> service.criar("espacial"));
+            Canal host = conectar(sala, "host-" + modo);
+            List<Canal> celulares = new ArrayList<>();
+            for (int i = 1; i < 8; i++) {
+                final int usuario = i + 1;
+                GameSalaDto ingresso = como(usuario, () -> service.entrar(sala.getCodigo()));
+                assertEquals(i, ingresso.getVaga());
+                celulares.add(conectar(ingresso, modo + "-" + i));
+            }
+            assertThrows(ConflitoException.class, () -> como(9, () -> service.entrar(sala.getCodigo())));
+            service.receber(host, "{\"t\":\"fase\",\"emPartida\":true,\"modo\":\"" + modo + "\"}");
+            for (int i = 1; i < 8; i++) {
+                Canal jogador = celulares.get(i - 1);
+                service.receber(jogador, "{\"t\":\"entrada\",\"vaga\":0,\"d\":{\"x\":\"direita\",\"eixoX\":" + (i / 8.0) + ",\"eixoY\":1,\"a\":false,\"b\":true,\"p\":false}}");
+                JsonNode entrada = ultima(host);
+                assertEquals("entrada", entrada.path("t").asString());
+                assertEquals(i, entrada.path("vaga").asInt(), "não pode forjar a vaga");
+                assertEquals(i / 8.0, entrada.path("d").path("eixoX").asDouble());
+                assertEquals(1.0, entrada.path("d").path("eixoY").asDouble());
+            }
+            for (int i = 1; i < 8; i++) {
+                final int destino = i;
+                List<Integer> antes = celulares.stream().map(c -> c.recebidas.size()).toList();
+                service.receber(host, "{\"t\":\"para\",\"vaga\":" + i + ",\"destinoUsuario\":" + (i + 1) + ",\"d\":{\"k\":\"quadro\",\"n\":" + i + ",\"s\":{\"qa\":" + i + "}}}");
+                assertEquals(destino, ultima(celulares.get(i - 1)).path("d").path("s").path("qa").asInt());
+                for (int j = 1; j < 8; j++) assertEquals(antes.get(j - 1) + (j == i ? 1 : 0), celulares.get(j - 1).recebidas.size());
+            }
+            service.desconectar(celulares.get(2));
+            GameSalaDto retorno = como(4, () -> service.entrar(sala.getCodigo()));
+            assertEquals(3, retorno.getVaga());
+            Canal reaberto = conectar(retorno, modo + "-retorno");
+            service.receber(reaberto, "{\"t\":\"entrada\",\"d\":{\"x\":\"esquerda\",\"eixoX\":-0.8,\"eixoY\":0.6,\"a\":false,\"b\":true,\"p\":false}}");
+            assertEquals(3, ultima(host).path("vaga").asInt());
+            assertEquals(-0.8, ultima(host).path("d").path("eixoX").asDouble());
+            service.receber(host, "{\"t\":\"fechar\"}");
+            assertEquals(0, service.salasAbertas());
+        }
+    }
+
 }
