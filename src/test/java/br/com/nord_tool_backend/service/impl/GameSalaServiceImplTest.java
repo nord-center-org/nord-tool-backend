@@ -1283,4 +1283,30 @@ class GameSalaServiceImplTest {
         service.receber(tela, "{\"t\":\"fase\",\"emPartida\":false,\"modo\":\"voltas\"}");
         assertNull(como(1, service::salasNativas).get(0).getModo());
     }
+    @Test
+    void nativoReconectaAnfitriaoNaMesmaVagaEExpiraSeAusenteMesmoComPings() throws Exception {
+        GameSalaDto sala = como(1, () -> service.criar("bombas"));
+        Canal host = conectar(sala, "host");
+        Canal jogador = conectar(como(2, () -> service.entrar(sala.getCodigo())), "jogador");
+        service.desconectar(host);
+        relogio.andar(Duration.ofSeconds(299));
+        service.receber(jogador, "{\"t\":\"ping\"}");
+        service.limpar();
+        assertEquals(1, service.salasAbertas());
+        GameSalaDto retorno = como(1, () -> service.entrar(sala.getCodigo()));
+        assertEquals(0, retorno.getVaga());
+        Canal host2 = conectar(retorno, "host2");
+        relogio.andar(Duration.ofSeconds(2));
+        service.limpar();
+        assertEquals(1, service.salasAbertas(), "reconectar reinicia prazo");
+        service.desconectar(host2);
+        relogio.andar(Duration.ofSeconds(299));
+        GameSalaDto bilheteAtrasado = como(1, () -> service.entrar(sala.getCodigo()));
+        relogio.andar(Duration.ofSeconds(1));
+        Canal host3 = conectar(bilheteAtrasado, "host3");
+        assertEquals("Sala encerrada por ausência do anfitrião", host3.fechadoPor);
+        assertEquals("fechada", ultima(jogador).path("t").asString());
+        assertEquals(0, service.salasAbertas());
+        assertTrue(service.bilhetesGuardados().isEmpty());
+    }
 }
