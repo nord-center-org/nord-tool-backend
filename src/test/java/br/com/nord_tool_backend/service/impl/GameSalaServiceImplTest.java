@@ -1750,4 +1750,26 @@ class GameSalaServiceImplTest {
         verify(reserva).liberar(org.mockito.ArgumentMatchers.eq(2L),org.mockito.ArgumentMatchers.any(java.util.UUID.class));
         assertEquals(0,service.salasAbertas());
     }
+    @Test
+    void difusaoPrivadaNaoVazaMaoFrotaOuQuadroParaTerceiros() throws Exception {
+        for (String jogo : List.of("cartas", "truco", "naval", "domino", "tycoon", "limiar")) {
+            GameSalaDto sala = como(1, () -> service.criar(jogo));
+            Canal tela = conectar(sala, "t" + jogo);
+            Canal p2 = conectar(como(2, () -> service.entrar(sala.getCodigo())), "p2" + jogo);
+            Canal p3 = conectar(como(3, () -> service.entrar(sala.getCodigo())), "p3" + jogo);
+            int antes = p3.recebidas.size();
+            service.receber(tela, "{\"t\":\"todos\",\"d\":{\"k\":\"mao\",\"cartas\":[\"segredo\"]}}");
+            service.receber(tela, "{\"t\":\"todos\",\"d\":{\"k\":\"quadro\",\"s\":{\"frotas\":[\"segredo\"]}}}");
+            service.receber(tela, "{\"t\":\"todos\",\"d\":{\"k\":\"wd-retomar-parte\",\"d\":\"AAAA\"}}");
+            assertEquals(antes, p3.recebidas.size());
+            service.receber(tela, "{\"t\":\"todos\",\"d\":{\"k\":\"fase\",\"fase\":\"jogando\",\"mao\":[\"segredo\"],\"checkpoint\":\"AAAA\"}}");
+            JsonNode publico = ultima(p3).path("d");
+            assertEquals(2, publico.size());assertEquals("jogando", publico.path("fase").asString());
+            assertFalse(publico.has("mao"));assertFalse(publico.has("checkpoint"));assertFalse(publico.has("checkpoint"));
+            antes = p3.recebidas.size();
+            service.receber(tela, "{\"t\":\"para\",\"vaga\":1,\"d\":{\"k\":\"mao\",\"cartas\":[\"segredo\"]}}");
+            assertEquals("segredo", ultima(p2).path("d").path("cartas").get(0).asString());
+            assertEquals(antes, p3.recebidas.size());
+        }
+    }
 }
