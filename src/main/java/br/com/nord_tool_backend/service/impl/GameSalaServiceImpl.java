@@ -83,7 +83,7 @@ public class GameSalaServiceImpl implements GameSalaService {
     private static final String TIPO = "t";
     private static final String DADOS = "d";
     private static final String VAGA = "vaga";
-    private static final Set<String> JOGOS_PRIVADOS = Set.of("cartas", "truco", "naval", "domino");
+    private static final Set<String> JOGOS_PRIVADOS = Set.of("cartas", "truco", "naval", "domino", "tycoon", "limiar");
     private static final Set<String> FASES_PUBLICAS = Set.of("lobby", "contagem", "jogando", "fimRodada", "fimPartida");
 
     private static final class Vaga {
