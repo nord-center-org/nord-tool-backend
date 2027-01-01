@@ -73,6 +73,7 @@ public class GameSalaServiceImpl implements GameSalaService {
     static final Duration SALA_MAXIMA = Duration.ofHours(6);
     static final String ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     static final int TAMANHO_CODIGO = 4;
+    private static final Pattern MODO = Pattern.compile("^[a-z0-9_-]{1,40}$");
     private static final Pattern JOGO = Pattern.compile("^[a-z0-9-]{1,40}$");
     private static final String PREFIXO_SNES = "sn-";
     private static final int MAX_ESPECTADORES_SNES = 12;
@@ -115,6 +116,7 @@ public class GameSalaServiceImpl implements GameSalaService {
         private final Map<Integer, Vaga> vagas = new TreeMap<>();
         private Instant ultimaAtividade;
         private boolean emPartidaNativa;
+        private String modoNativo;
         private long proximaOrdem;
         private final GameSalaConvites convites = new GameSalaConvites();
         private final GameSalaCheckpointWilddraw checkpointWilddraw = new GameSalaCheckpointWilddraw();
@@ -469,7 +471,7 @@ public class GameSalaServiceImpl implements GameSalaService {
                         else espectadores++;
                     }
                     return new GameSalaSnesResumoDto(s.codigo, s.jogo, s.permitePrivacidade() ? vagasWilddrawVisiveis(s, agora) : nomes.size(), espectadores, true,
-                            s.emPartidaNativa, nomePublico(s.anfitriao()), MAX_VAGAS, nomes, true);
+                            s.emPartidaNativa, nomePublico(s.anfitriao()), MAX_VAGAS, nomes, true, s.modoNativo, contrato(s));
                 }).collect(Collectors.toList());
     }
 
@@ -483,7 +485,7 @@ public class GameSalaServiceImpl implements GameSalaService {
         }
         return new GameSalaSnesResumoDto(sala.codigo, sala.jogo, nomes.size(), espectadores,
                 sala.anfitriao().canal != null, sala.snes.emPartida(), nomePublico(sala.anfitriao()),
-                VAGAS_SNES, nomes, sala.snes.replayDisponivel());
+                VAGAS_SNES, nomes, sala.snes.replayDisponivel(), null, contrato(sala));
     }
 
     private static String nomePublico(Vaga pessoa) {
@@ -774,6 +776,8 @@ public class GameSalaServiceImpl implements GameSalaService {
             case "fase":
                 if (!no.path("emPartida").isBoolean()) return;
                 sala.emPartidaNativa = no.path("emPartida").booleanValue();
+                String modo = no.path("modo").asString("");
+                sala.modoNativo = sala.emPartidaNativa && MODO.matcher(modo).matches() ? modo : null;
                 // O elenco do Wilddraw permanece vinculado à conta durante uma partida.
                 // Só libera quem pediu para sair quando o host volta ao lobby.
                 if (sala.permitePrivacidade() && !sala.emPartidaNativa) {

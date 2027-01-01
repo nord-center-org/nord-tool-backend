@@ -1669,4 +1669,20 @@ class GameSalaServiceImplTest {
                 org.mockito.ArgumentMatchers.any(java.util.UUID.class));
         assertEquals(1, como(2, () -> service.entrar(host.getCodigo())).getVaga());
     }
+    @Test
+    void diretorioNativoMostraModoValidadoContratoEIgnoraModoEnviadoPorConvidado() {
+        GameSalaDto sala = como(1, () -> service.criar("kart"));
+        Canal tela = conectar(sala, "tela");
+        Canal outro = conectar(como(2, () -> service.entrar(sala.getCodigo())), "outro");
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":true,\"modo\":\"voltas\"}");
+        var item = como(1, service::salasNativas).get(0);
+        assertEquals("voltas", item.getModo());
+        assertEquals(sala.getContrato(), item.getContrato());
+        service.receber(outro, "{\"t\":\"fase\",\"emPartida\":true,\"modo\":\"falso\"}");
+        assertEquals("voltas", como(1, service::salasNativas).get(0).getModo());
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":true,\"modo\":\"<script>\"}");
+        assertNull(como(1, service::salasNativas).get(0).getModo());
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":false,\"modo\":\"voltas\"}");
+        assertNull(como(1, service::salasNativas).get(0).getModo());
+    }
 }
