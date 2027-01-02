@@ -1,6 +1,8 @@
 package br.com.nord_tool_backend.service.impl;
 
 import br.com.nord_tool_backend.dto.GameTelemetriaDto;
+import br.com.nord_tool_backend.domain.games.telemetria.GameTelemetriaAgregados;
+import br.com.nord_tool_backend.domain.games.telemetria.GameTelemetriaRecebimento;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.exception.LimiteRequisicoesException;
 import br.com.nord_tool_backend.form.GameTelemetriaForm;

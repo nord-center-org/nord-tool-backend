@@ -1,4 +1,4 @@
-package br.com.nord_tool_backend.service.impl;
+package br.com.nord_tool_backend.domain.games.telemetria;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
  * entrada são usadas até atingir cinco contas distintas por lote. Sem persistência.
  * Valores são relatos dos clientes, não prova de ranking nem de segurança.
  */
-final class GameTelemetriaAgregados {
+public final class GameTelemetriaAgregados {
     static final Set<String> JOGOS = Set.of("limiar", "bombas", "cartas", "duelo", "encaixe",
             "naval", "horda", "masmorra", "coroa", "espacial", "torres", "defesa", "pescaria",
             "mineracao", "kart", "tanques", "caos", "hexagonos", "fps", "cozinha", "ritmo",
@@ -27,10 +27,10 @@ final class GameTelemetriaAgregados {
     private static final int MAX_RELATOS = 100_000;
     private static final int MIN_CONTAS_PAINEL = 5;
 
-    record Relato(String jogo, String versao, String tela, Integer fpsMediana, Integer fpsPior5,
+    public record Relato(String jogo, String versao, String tela, Integer fpsMediana, Integer fpsPior5,
                   Integer cargaMsMediana, int partidas, int quedas) {}
-    record Chave(String jogo, String versao, String tela) {}
-    record Linha(Chave chave, int relatos, Integer mediaFpsMedianas, Integer mediaFpsPior5,
+    public record Chave(String jogo, String versao, String tela) {}
+    public record Linha(Chave chave, int relatos, Integer mediaFpsMedianas, Integer mediaFpsPior5,
                  Integer mediaCargasMedianasMs, long partidas, long quedas) {}
 
     private static final class Media {

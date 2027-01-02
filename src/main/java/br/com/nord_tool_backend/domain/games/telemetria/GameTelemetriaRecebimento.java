@@ -1,4 +1,4 @@
-package br.com.nord_tool_backend.service.impl;
+package br.com.nord_tool_backend.domain.games.telemetria;
 
 import java.nio.ByteBuffer;
 import java.security.GeneralSecurityException;
@@ -20,8 +20,8 @@ import javax.crypto.spec.SecretKeySpec;
  * explícito para o envio. Não armazena titular, IP, sala ou IDs persistentes. Expira agregados
  * no primeiro acesso após 24 horas; reinício também descarta tudo.
  */
-final class GameTelemetriaRecebimento {
-    enum Resultado { ACEITO, REPETIDO, RECUSADO, LIMITE }
+public final class GameTelemetriaRecebimento {
+    public enum Resultado { ACEITO, REPETIDO, RECUSADO, LIMITE }
 
     private static final int MAX_CONTAS = 10_000;
     private static final int MAX_IDS = 50_000;
@@ -32,6 +32,7 @@ final class GameTelemetriaRecebimento {
     private record Cota(long inicio, int recebidos) {}
     private record ChaveEnvio(String marca, UUID id) {}
 
+    private static final SecureRandom GERADOR_CHAVE = new SecureRandom();
     private final Clock clock;
     private final byte[] chave = new byte[32];
     private final Map<String, Cota> cotas = new HashMap<>();
@@ -39,11 +40,11 @@ final class GameTelemetriaRecebimento {
     private final GameTelemetriaAgregados agregados;
     private long inicioJanela;
 
-    GameTelemetriaRecebimento(Clock clock, GameTelemetriaAgregados agregados) {
+    public GameTelemetriaRecebimento(Clock clock, GameTelemetriaAgregados agregados) {
         this.clock = clock;
         this.agregados = agregados;
         this.inicioJanela = clock.millis();
-        new SecureRandom().nextBytes(chave);
+        GERADOR_CHAVE.nextBytes(chave);
     }
 
     private String marca(long contaAutenticada) {
@@ -63,13 +64,13 @@ final class GameTelemetriaRecebimento {
         }
     }
 
-    synchronized java.util.List<GameTelemetriaAgregados.Linha> painel() {
+    public synchronized java.util.List<GameTelemetriaAgregados.Linha> painel() {
         expirarAgregado(clock.millis());
         return agregados.painel();
     }
 
     /** Retentativas do mesmo UUID não duplicam relatos; novas IDs não contornam a cota. */
-    synchronized Resultado receber(long contaAutenticada, boolean consentimentoExplicito,
+    public synchronized Resultado receber(long contaAutenticada, boolean consentimentoExplicito,
                                     UUID idEnvio, GameTelemetriaAgregados.Relato relato) {
         if (contaAutenticada <= 0 || !consentimentoExplicito || idEnvio == null
                 || idEnvio.version() != 4 || idEnvio.variant() != 2 || !GameTelemetriaAgregados.valido(relato)) {

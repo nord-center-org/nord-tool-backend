@@ -1,4 +1,4 @@
-package br.com.nord_tool_backend.service.impl;
+package br.com.nord_tool_backend.domain.games.telemetria;
 
 import java.time.Clock;
 import java.time.Instant;
