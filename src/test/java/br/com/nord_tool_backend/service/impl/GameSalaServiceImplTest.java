@@ -356,6 +356,7 @@ class GameSalaServiceImplTest {
         JsonNode entrada = ultima(tela);
         assertEquals("entrada", entrada.path("t").asString());
         assertEquals(1, entrada.path("vaga").asInt());
+        assertEquals(2L, entrada.path("origemUsuario").asLong());
         assertEquals("cima", entrada.path("d").path("direcao").asString());
 
         service.receber(tela, "{\"t\":\"todos\",\"d\":{\"fase\":\"jogando\"}}");
@@ -1390,4 +1391,42 @@ class GameSalaServiceImplTest {
         assertNull(atual.fechadoPor);
         assertNull(host.fechadoPor);
     }
+    @Test
+    void destinatarioExplicitoNaoEntregaMensagemAVagaReciclada() throws Exception {
+        GameSalaDto sala = como(1, () -> service.criar("cartas"));
+        Canal tela = conectar(sala, "tela");
+        Canal antigo = conectar(como(2, () -> service.entrar(sala.getCodigo())), "antigo");
+        service.receber(tela, "{\"t\":\"para\",\"vaga\":1,\"destinoUsuario\":2,\"d\":{\"k\":\"mao\",\"c\":[\"antiga\"]}}");
+        assertEquals("antiga", ultima(antigo).path("d").path("c").get(0).asString());
+        service.receber(antigo, "{\"t\":\"sair\"}");
+        GameSalaDto ingresso = como(3, () -> service.entrar(sala.getCodigo()));
+        assertEquals(1, ingresso.getVaga());
+        Canal atual = conectar(ingresso, "atual");
+        int antes = atual.recebidas.size();
+        for (String invalido : List.of("2", "null", "\"3\"", "3.0", "0", "9223372036854775811")) {
+            service.receber(tela, "{\"t\":\"para\",\"vaga\":1,\"destinoUsuario\":" + invalido
+                    + ",\"d\":{\"k\":\"mao\",\"c\":[\"antiga\"]}}");
+            assertEquals(antes, atual.recebidas.size(), "identidade inválida: " + invalido);
+        }
+        service.receber(tela, "{\"t\":\"para\",\"vaga\":1,\"destinoUsuario\":3,\"d\":{\"k\":\"mao\",\"c\":[\"nova\"]}}");
+        assertEquals("nova", ultima(atual).path("d").path("c").get(0).asString());
+        // Rollout compatível: a obrigatoriedade só entra após o frontend sempre enviar identidade.
+        service.receber(tela, "{\"t\":\"para\",\"vaga\":1,\"d\":{\"k\":\"fase\",\"fase\":\"lobby\"}}");
+        assertEquals("lobby", ultima(atual).path("d").path("fase").asString());
+    }
+
+    @Test
+    void origemDeEntradaESinalVemDaConexaoNaoDoPayload() throws Exception {
+        GameSalaDto sala = como(1, () -> service.criar("bombas"));
+        Canal tela = conectar(sala, "tela");
+        Canal jogador = conectar(como(2, () -> service.entrar(sala.getCodigo())), "jogador");
+        for (String tipo : List.of("entrada", "sinal")) {
+            service.receber(jogador, "{\"t\":\"" + tipo + "\",\"vaga\":7,\"origemUsuario\":99,\"d\":{}}");
+            JsonNode msg = ultima(tela);
+            assertEquals(tipo, msg.path("t").asString());
+            assertEquals(1, msg.path("vaga").asInt());
+            assertEquals(2L, msg.path("origemUsuario").asLong());
+        }
+    }
+
 }

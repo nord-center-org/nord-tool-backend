@@ -616,7 +616,8 @@ public class GameSalaServiceImpl implements GameSalaService {
                 break;
             case "para":
                 Vaga alvo = sala.vagas.get(no.path(VAGA).asInt(-1));
-                if (alvo != null && alvo != sala.anfitriao() && alvo.canal != null) {
+                if (alvo != null && alvo != sala.anfitriao() && alvo.canal != null
+                        && destinoConfere(alvo, no.get("destinoUsuario"))) {
                     ObjectNode para = mapper.createObjectNode().put(TIPO, "host");
                     para.set(DADOS, no.path(DADOS));
                     alvo.canal.enviar(para.toString());
@@ -628,6 +629,16 @@ public class GameSalaServiceImpl implements GameSalaService {
             default:
                 enviarErro(sala.anfitriao(), "Tipo de mensagem desconhecido");
         }
+    }
+
+    /**
+     * Compatibilidade de rollout: clientes anteriores ainda enviam apenas a vaga. Quando a mensagem já
+     * vincula o destinatário, nunca entregar após reciclagem da vaga para outra conta. Não confiar em coerção
+     * textual, valores fracionários ou inteiros fora do alcance de Long.
+     */
+    private static boolean destinoConfere(Vaga alvo, JsonNode identidade) {
+        return identidade == null || (identidade.isIntegralNumber() && identidade.canConvertToLong()
+                && identidade.longValue() == alvo.idUsuario);
     }
 
     /** A difusão nunca leva quadro, partida ou mão privada. Nos jogos privados, só fase pública é permitida. */
@@ -647,7 +658,10 @@ public class GameSalaServiceImpl implements GameSalaService {
             // "sinal": a negociação da conexão direta (celular ↔ tela) também passa só para a tela.
             Vaga anfitriao = sala.anfitriao();
             if (anfitriao != null && anfitriao.canal != null) {
-                ObjectNode entrada = mapper.createObjectNode().put(TIPO, tipo).put(VAGA, vaga);
+                Vaga origem = sala.vagas.get(vaga);
+                if (origem == null) return;
+                ObjectNode entrada = mapper.createObjectNode().put(TIPO, tipo).put(VAGA, vaga)
+                        .put("origemUsuario", origem.idUsuario);
                 entrada.set(DADOS, no.path(DADOS));
                 anfitriao.canal.enviar(entrada.toString());
             }
