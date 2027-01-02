@@ -1,0 +1,101 @@
+package br.com.nord_tool_backend.service.impl;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/**
+ * Núcleo de agregação volátil E339. Nenhuma conta, IP, sala, dispositivo ou
+ * evento bruto entra no contrato. Ainda sem endpoint e sem persistência.
+ * Valores são relatos dos clientes, não prova de ranking nem de segurança.
+ */
+final class GameTelemetriaAgregados {
+    static final Set<String> JOGOS = Set.of("limiar", "bombas", "cartas", "duelo", "encaixe",
+            "naval", "horda", "masmorra", "coroa", "espacial", "torres", "defesa", "pescaria",
+            "mineracao", "kart", "tanques", "caos", "hexagonos", "fps", "cozinha", "ritmo",
+            "chefao", "truco", "domino", "batata", "arkanoid", "micro", "parkour", "futebol",
+            "fighter", "run", "reliquia", "tycoon");
+    private static final Set<String> TELAS = Set.of("celular", "tablet", "computador");
+    private static final Pattern VERSAO = Pattern.compile("(?:[0-9]{1,4}|[a-f0-9]{40})");
+    private static final int MAX_CHAVES = 198;
+    private static final int MAX_RELATOS = 100_000;
+    private static final int MIN_RELATOS_PAINEL = 5;
+
+    record Relato(String jogo, String versao, String tela, Integer fpsMediana, Integer fpsPior5,
+                  Integer cargaMsMediana, int partidas, int quedas) {}
+    record Chave(String jogo, String versao, String tela) {}
+    record Linha(Chave chave, int relatos, Integer mediaFpsMedianas, Integer mediaFpsPior5,
+                 Integer mediaCargasMedianasMs, long partidas, long quedas) {}
+
+    private static final class Media {
+        long soma;
+        int n;
+        void incluir(Integer v) { if (v != null) { soma += v; n++; } }
+        Integer valor() { return n == 0 ? null : (int) Math.round((double) soma / n); }
+    }
+
+    private static final class Acumulador {
+        int relatos;
+        long partidas, quedas;
+        final Media fps = new Media(), pior = new Media(), carga = new Media();
+        void incluir(Relato r) {
+            relatos++;
+            fps.incluir(r.fpsMediana());
+            pior.incluir(r.fpsPior5());
+            carga.incluir(r.cargaMsMediana());
+            partidas += r.partidas();
+            quedas += r.quedas();
+        }
+    }
+
+    private final Map<Chave, Acumulador> dados = new LinkedHashMap<>();
+
+    private static boolean medida(Integer v, int minimo, int maximo) {
+        return v == null || (v >= minimo && v <= maximo);
+    }
+
+    static boolean valido(Relato r) {
+        return r != null && r.jogo() != null && JOGOS.contains(r.jogo())
+                && r.versao() != null && VERSAO.matcher(r.versao()).matches()
+                && r.tela() != null && TELAS.contains(r.tela())
+                && medida(r.fpsMediana(), 1, 360) && medida(r.fpsPior5(), 1, 360)
+                && medida(r.cargaMsMediana(), 0, 600_000)
+                && (r.fpsMediana() == null) == (r.fpsPior5() == null)
+                && (r.fpsPior5() == null || r.fpsPior5() <= r.fpsMediana())
+                && r.partidas() >= 0 && r.partidas() <= 10_000
+                && r.quedas() >= 0 && r.quedas() <= r.partidas()
+                && (r.partidas() > 0 || r.fpsMediana() != null || r.cargaMsMediana() != null);
+    }
+
+    /** O chamador deve ensaiar a prova de consentimento e autenticação antes de conectar o núcleo. */
+    synchronized boolean incluir(Relato r, boolean consentimentoVigente) {
+        if (!consentimentoVigente || !valido(r)) return false;
+        Chave chave = new Chave(r.jogo(), r.versao(), r.tela());
+        Acumulador a = dados.get(chave);
+        if (a == null) {
+            if (dados.size() >= MAX_CHAVES) return false;
+            a = new Acumulador();
+            dados.put(chave, a);
+        }
+        if (a.relatos >= MAX_RELATOS) return false;
+        a.incluir(r);
+        return true;
+    }
+
+    /** Apenas médias das medianas relatadas, nunca denominadas mediana global. */
+    synchronized List<Linha> painel() {
+        List<Linha> linhas = new ArrayList<>();
+        dados.forEach((chave, a) -> {
+            if (a.relatos >= MIN_RELATOS_PAINEL) {
+                linhas.add(new Linha(chave, a.relatos, a.fps.valor(), a.pior.valor(), a.carga.valor(),
+                        a.partidas, a.quedas));
+            }
+        });
+        return List.copyOf(linhas);
+    }
+
+    synchronized void limpar() { dados.clear(); }
+}
