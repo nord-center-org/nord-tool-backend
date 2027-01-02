@@ -109,6 +109,7 @@ public class GameSalaServiceImpl implements GameSalaService {
         private final Instant criadaEm;
         private final Map<Integer, Vaga> vagas = new TreeMap<>();
         private Instant ultimaAtividade;
+        private Instant anfitriaoAusenteDesde;
         private boolean emPartidaNativa;
         private String modoNativo;
         private long proximaOrdem;
@@ -120,6 +121,7 @@ public class GameSalaServiceImpl implements GameSalaService {
             this.criadaEm = agora;
             this.snes = snes;
             this.ultimaAtividade = agora;
+            this.anfitriaoAusenteDesde = snes == null ? agora : null;
         }
 
         private int vagaAnfitriao() { return snes == null ? 0 : snes.lider(); }
@@ -410,6 +412,10 @@ public class GameSalaServiceImpl implements GameSalaService {
     public synchronized void conectar(String bilhete, CanalSala canal) {
         Bilhete b = bilhete == null ? null : bilhetes.remove(bilhete);
         Sala sala = b == null ? null : salas.get(b.codigo);
+        if (sala != null && expirouSemAnfitriao(sala, clock.instant())) {
+            fecharSala(sala, "Sala encerrada por ausência do anfitrião");
+            canal.fechar("Sala encerrada por ausência do anfitrião");return;
+        }
         Vaga vaga = sala == null ? null : sala.vagas.get(b.vaga);
         if (vaga == null || vaga != b.dono || !clock.instant().isBefore(b.expiraEm) || sala.snes != null && expirouVazia(sala, clock.instant())) {
             canal.fechar("Bilhete inválido ou vencido");
@@ -434,6 +440,7 @@ public class GameSalaServiceImpl implements GameSalaService {
             }
         }
         vaga.canal = canal;
+        if (sala.snes == null && b.vaga == 0) sala.anfitriaoAusenteDesde = null;
         banimentos.registrarParticipacao("SALA_JOGO", sala.codigo, sala, vaga.idUsuario);
         vaga.reservaAte = null;
         ligacoes.put(canal.id(), new Ligacao(sala.codigo, b.vaga));
@@ -459,6 +466,7 @@ public class GameSalaServiceImpl implements GameSalaService {
         Sala sala = l == null ? null : salas.get(l.codigo);
         Vaga vaga = sala == null ? null : sala.vagas.get(l.vaga);
         if (vaga == null || mensagem == null) return;
+        if (expirouSemAnfitriao(sala, clock.instant())) { fecharSala(sala, "Sala encerrada por ausência do anfitrião"); return; }
         boolean daTela = l.vaga == 0;
         int tamanhoMaximo = sala.snes == null ? (daTela ? MAX_MENSAGEM_TELA : MAX_MENSAGEM) : MAX_MENSAGEM_SNES;
         if (mensagem.length() > tamanhoMaximo) {
@@ -637,6 +645,7 @@ public class GameSalaServiceImpl implements GameSalaService {
         if (vaga == null || vaga.canal != canal) return;
         vaga.canal = null;
         sala.ultimaAtividade = clock.instant();
+        if (sala.snes == null && l.vaga == 0) sala.anfitriaoAusenteDesde = sala.ultimaAtividade;
         if (sala.snes != null) {
             if (l.vaga == sala.vagaAnfitriao()) {
                 if (!promoverSnes(sala)) pausarSnes(sala);
@@ -732,6 +741,8 @@ public class GameSalaServiceImpl implements GameSalaService {
             if (expirouVazia(s, agora)
                     || s.snes == null && agora.isAfter(s.criadaEm.plus(SALA_MAXIMA))) {
                 fecharSala(s, "Sala encerrada por tempo");
+            } else if (expirouSemAnfitriao(s, agora)) {
+                fecharSala(s, "Sala encerrada por ausência do anfitrião");
             } else if (s.snes != null) {
                 s.vagas.entrySet().removeIf(v -> v.getKey() != s.vagaAnfitriao() && v.getValue().canal == null
                         && (v.getValue().reservaAte == null || !agora.isBefore(v.getValue().reservaAte)));
@@ -741,6 +752,12 @@ public class GameSalaServiceImpl implements GameSalaService {
                         && bilhetes.values().stream().noneMatch(b -> b.codigo.equals(s.codigo) && b.vaga == v.getKey()));
             }
         }
+    }
+
+    /** Motor nativo roda no host; ping de outro jogador não pode manter uma sala órfã indefinidamente. */
+    private static boolean expirouSemAnfitriao(Sala sala, Instant agora) {
+        return sala.snes == null && sala.anfitriaoAusenteDesde != null
+                && !agora.isBefore(sala.anfitriaoAusenteDesde.plus(SALA_OCIOSA));
     }
 
     private static boolean expirouVazia(Sala sala, Instant agora) {
