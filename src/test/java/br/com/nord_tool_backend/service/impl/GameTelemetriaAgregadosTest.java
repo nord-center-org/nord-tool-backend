@@ -5,28 +5,32 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class GameTelemetriaAgregadosTest {
     private final GameTelemetriaAgregados a = new GameTelemetriaAgregados();
+    private int contador;
+    private boolean incluir(GameTelemetriaAgregados.Relato r, boolean consentimento) {
+        return a.incluir(r, consentimento, String.format("%064x", ++contador));
+    }
 
     private GameTelemetriaAgregados.Relato relato(String jogo, String versao, String tela, int fps, int pior, int partidas, int quedas) {
         return new GameTelemetriaAgregados.Relato(jogo, versao, tela, fps, pior, 1500, partidas, quedas);
     }
 
     @Test void consentimentoObrigatorioEChavesRestritas() {
-        assertFalse(a.incluir(relato("kart", "1", "celular", 60, 30, 1, 0), false));
-        assertFalse(a.incluir(relato("NOME_PESSOA", "1", "celular", 60, 30, 1, 0), true));
-        assertFalse(a.incluir(relato("kart", "email", "celular", 60, 30, 1, 0), true));
-        assertFalse(a.incluir(relato("kart", "1", "ip", 60, 30, 1, 0), true));
-        assertFalse(a.incluir(relato("kart", "1", "celular", 60, 70, 1, 0), true));
-        assertFalse(a.incluir(relato("kart", "1", "celular", 60, 30, 1, 2), true));
-        assertFalse(a.incluir(relato("kart", "1", "celular", -1, 0, 1, 0), true));
+        assertFalse(incluir(relato("kart", "1", "celular", 60, 30, 1, 0), false));
+        assertFalse(incluir(relato("NOME_PESSOA", "1", "celular", 60, 30, 1, 0), true));
+        assertFalse(incluir(relato("kart", "email", "celular", 60, 30, 1, 0), true));
+        assertFalse(incluir(relato("kart", "1", "ip", 60, 30, 1, 0), true));
+        assertFalse(incluir(relato("kart", "1", "celular", 60, 70, 1, 0), true));
+        assertFalse(incluir(relato("kart", "1", "celular", 60, 30, 1, 2), true));
+        assertFalse(incluir(relato("kart", "1", "celular", -1, 0, 1, 0), true));
         assertTrue(a.painel().isEmpty());
     }
 
     @Test void painelAgregaSemExporRelatoIndividual() {
         String sha = "0123456789abcdef0123456789abcdef01234567";
-        for (int i = 0; i < 4; i++) assertTrue(a.incluir(relato("kart", sha, "celular", 50, 25, 2, 1), true));
+        for (int i = 0; i < 4; i++) assertTrue(incluir(relato("kart", sha, "celular", 50, 25, 2, 1), true));
         assertTrue(a.painel().isEmpty());
-        assertTrue(a.incluir(relato("kart", sha, "celular", 60, 30, 3, 0), true));
-        assertTrue(a.incluir(relato("truco", sha, "celular", 30, 20, 1, 0), true));
+        assertTrue(incluir(relato("kart", sha, "celular", 60, 30, 3, 0), true));
+        assertTrue(incluir(relato("truco", sha, "celular", 30, 20, 1, 0), true));
         var linha = a.painel().getFirst();
         assertEquals(5, linha.relatos());
         assertEquals(52, linha.mediaFpsMedianas());
@@ -40,9 +44,9 @@ class GameTelemetriaAgregadosTest {
     }
 
     @Test void limitaChavesERejeitaVazio() {
-        for (int i = 0; i < 198; i++) assertTrue(a.incluir(relato("kart", String.valueOf(i), "celular", 60, 20, 1, 0), true));
-        assertFalse(a.incluir(relato("truco", "199", "tablet", 60, 20, 1, 0), true));
-        assertFalse(a.incluir(new GameTelemetriaAgregados.Relato("kart", "1", "celular", null, null, null, 0, 0), true));
-        assertTrue(a.incluir(relato("kart", "1", "celular", 60, 20, 1, 0), true));
+        for (int i = 0; i < 198; i++) assertTrue(incluir(relato("kart", String.valueOf(i), "celular", 60, 20, 1, 0), true));
+        assertFalse(incluir(relato("truco", "199", "tablet", 60, 20, 1, 0), true));
+        assertFalse(incluir(new GameTelemetriaAgregados.Relato("kart", "1", "celular", null, null, null, 0, 0), true));
+        assertTrue(incluir(relato("kart", "1", "celular", 60, 20, 1, 0), true));
     }
 }

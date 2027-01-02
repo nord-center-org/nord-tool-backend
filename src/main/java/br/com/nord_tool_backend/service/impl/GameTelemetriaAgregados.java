@@ -1,6 +1,7 @@
 package br.com.nord_tool_backend.service.impl;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,7 +10,8 @@ import java.util.regex.Pattern;
 
 /**
  * Núcleo de agregação volátil E339. Nenhuma conta, IP, sala, dispositivo ou
- * evento bruto entra no contrato. Ainda sem endpoint e sem persistência.
+ * evento bruto entra no relato. Só marcas HMAC temporárias da guarda de
+ * entrada são usadas até atingir cinco contas distintas. Sem endpoint/persistência.
  * Valores são relatos dos clientes, não prova de ranking nem de segurança.
  */
 final class GameTelemetriaAgregados {
@@ -20,9 +22,10 @@ final class GameTelemetriaAgregados {
             "fighter", "run", "reliquia", "tycoon");
     private static final Set<String> TELAS = Set.of("celular", "tablet", "computador");
     private static final Pattern VERSAO = Pattern.compile("(?:[0-9]{1,4}|[a-f0-9]{40})");
+    private static final Pattern VERSAO_MARCA = Pattern.compile("[a-f0-9]{64}");
     private static final int MAX_CHAVES = 198;
     private static final int MAX_RELATOS = 100_000;
-    private static final int MIN_RELATOS_PAINEL = 5;
+    private static final int MIN_CONTAS_PAINEL = 5;
 
     record Relato(String jogo, String versao, String tela, Integer fpsMediana, Integer fpsPior5,
                   Integer cargaMsMediana, int partidas, int quedas) {}
@@ -39,10 +42,20 @@ final class GameTelemetriaAgregados {
 
     private static final class Acumulador {
         int relatos;
+        final Set<String> participantesAteLimiar = new HashSet<>();
+        boolean limiarAtingido;
         long partidas, quedas;
         final Media fps = new Media(), pior = new Media(), carga = new Media();
-        void incluir(Relato r) {
+        void incluir(Relato r, String marcaTemporaria) {
             relatos++;
+            // Guarda apenas até o limiar; não mantém vínculo de todos os participantes.
+            if (!limiarAtingido) {
+                participantesAteLimiar.add(marcaTemporaria);
+                if (participantesAteLimiar.size() == MIN_CONTAS_PAINEL) {
+                    limiarAtingido = true;
+                    participantesAteLimiar.clear();
+                }
+            }
             fps.incluir(r.fpsMediana());
             pior.incluir(r.fpsPior5());
             carga.incluir(r.cargaMsMediana());
@@ -71,8 +84,8 @@ final class GameTelemetriaAgregados {
     }
 
     /** O chamador deve ensaiar a prova de consentimento e autenticação antes de conectar o núcleo. */
-    synchronized boolean incluir(Relato r, boolean consentimentoVigente) {
-        if (!consentimentoVigente || !valido(r)) return false;
+    synchronized boolean incluir(Relato r, boolean consentimentoVigente, String marcaTemporaria) {
+        if (!consentimentoVigente || !valido(r) || marcaTemporaria == null || !VERSAO_MARCA.matcher(marcaTemporaria).matches()) return false;
         Chave chave = new Chave(r.jogo(), r.versao(), r.tela());
         Acumulador a = dados.get(chave);
         if (a == null) {
@@ -81,7 +94,7 @@ final class GameTelemetriaAgregados {
             dados.put(chave, a);
         }
         if (a.relatos >= MAX_RELATOS) return false;
-        a.incluir(r);
+        a.incluir(r, marcaTemporaria);
         return true;
     }
 
@@ -89,7 +102,7 @@ final class GameTelemetriaAgregados {
     synchronized List<Linha> painel() {
         List<Linha> linhas = new ArrayList<>();
         dados.forEach((chave, a) -> {
-            if (a.relatos >= MIN_RELATOS_PAINEL) {
+            if (a.limiarAtingido) {
                 linhas.add(new Linha(chave, a.relatos, a.fps.valor(), a.pior.valor(), a.carga.valor(),
                         a.partidas, a.quedas));
             }
