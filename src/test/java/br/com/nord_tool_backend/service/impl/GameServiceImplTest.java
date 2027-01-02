@@ -223,4 +223,46 @@ class GameServiceImplTest {
         assertTrue(service.copas().isEmpty());
         verify(autorizacao).exigir(Modulo.GAMES, Acao.LEITURA);
     }
+
+    @Test
+    void progressoGlobalLeSomenteContaAutenticadaEMantemCalculoEntreInstancias() {
+        when(repository.totais(eq(EU), isNull())).thenReturn(totais(12, 4, 999, 3, 0, 0));
+        when(repository.conquistas(EU)).thenReturn(Map.of("PRIMEIRA_PARTIDA", LocalDateTime.of(2026, 12, 30, 10, 0)));
+        var primeiro = service.progresso();
+        var novaSessao = new GameServiceImpl(repository, autorizacao, new JsonMapper()).progresso();
+        assertEquals(240L, primeiro.xp());
+        assertEquals(3L, primeiro.nivel());
+        assertEquals(40L, primeiro.xpNoNivel());
+        assertEquals(100L, primeiro.xpProximoNivel());
+        assertEquals(primeiro, novaSessao);
+        verify(repository, never()).registrarPartida(anyLong(), any());
+        verify(repository, never()).ganharConquista(anyLong(), anyString());
+        verify(autorizacao, org.mockito.Mockito.times(2)).exigir(Modulo.GAMES, Acao.LEITURA);
+    }
+
+    @Test
+    void progressoUsaTitularAtualSemMisturarContaNemPremiarConquistaNaoGanha() {
+        when(repository.totais(eq(EU), isNull())).thenReturn(totais(2, 1, 1, 1, 0, 0));
+        when(repository.conquistas(EU)).thenReturn(Collections.emptyMap());
+        assertEquals(45L, service.progresso().xp());
+        Long outro = 8L;
+        when(autorizacao.exigir(any(), any())).thenReturn(new UsuarioAutenticado(outro, "outro@obra.com", "USUARIO",
+                Collections.emptyMap(), 0, Instant.now()));
+        when(repository.totais(eq(outro), isNull())).thenReturn(totais(0, 0, 0, 0, 0, 0));
+        when(repository.conquistas(outro)).thenReturn(Collections.emptyMap());
+        var r = service.progresso();
+        assertEquals(0L, r.xp());
+        assertEquals(1L, r.nivel());
+        assertTrue(r.conquistas().stream().allMatch(c -> c.getDhCriacao() == null));
+        verify(repository).totais(outro, null);
+        verify(repository).conquistas(outro);
+    }
+
+    @Test
+    void progressoSaturadoNaoEstouraInteiroSeguroENaoAceitaTotaisInconsistentes() {
+        var t = totais(Long.MAX_VALUE, Long.MAX_VALUE, 1, 1, 0, 0);
+        var r = GameProgresso.calcular(t, Collections.emptyList());
+        assertEquals(9_007_199_254_740_991L, r.xp());
+        assertThrows(IllegalStateException.class, () -> GameProgresso.calcular(totais(1, 2, 0, 0, 0, 0), Collections.emptyList()));
+    }
 }

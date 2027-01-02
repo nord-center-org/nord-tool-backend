@@ -4,6 +4,7 @@ import br.com.nord_tool_backend.dto.GameConquistaDto;
 import br.com.nord_tool_backend.dto.GameCopaDto;
 import br.com.nord_tool_backend.dto.GameRegistroDto;
 import br.com.nord_tool_backend.dto.GameResumoDto;
+import br.com.nord_tool_backend.dto.GameProgressoDto;
 import br.com.nord_tool_backend.dto.GameTotaisDto;
 import br.com.nord_tool_backend.exception.EntradaInvalidaException;
 import br.com.nord_tool_backend.form.GameCopaForm;
@@ -104,6 +105,12 @@ public class GameServiceImpl implements GameService {
                 repository.historico(eu, jogo, LIMITE_HISTORICO));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public GameProgressoDto progresso() {
+        Long eu = autorizacao.exigir(Modulo.GAMES, Acao.LEITURA).getId();
+        return GameProgresso.calcular(repository.totais(eu, null), lerConquistas(eu));
+    }
     @Override
     @Transactional(readOnly = true)
     public List<GameConquistaDto> conquistas() {
