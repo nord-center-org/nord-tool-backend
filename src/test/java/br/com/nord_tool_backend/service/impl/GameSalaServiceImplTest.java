@@ -211,7 +211,10 @@ class GameSalaServiceImplTest {
         Canal c9 = conectar(assiste, "c9");
         JsonNode boasVindas = mapper.readTree(c9.recebidas.get(0));
         assertTrue(boasVindas.path("espectador").asBoolean());
+        assertFalse(boasVindas.path("jogadores").get(0).has("idUsuario"));
+        assertFalse(ultima(c9).path("jogadores").get(0).has("idUsuario"));
         JsonNode lista = ultima(tela);
+        assertTrue(lista.path("jogadores").get(0).has("idUsuario"));
         assertEquals(8, lista.path("jogadores").size());
         assertEquals(1, lista.path("espectadores").asInt());
 
@@ -1429,4 +1432,105 @@ class GameSalaServiceImplTest {
         }
     }
 
+    @Test
+    void espectadorRecebeSomenteProjecaoPublicaNaGeracaoCorreta() throws Exception {
+        GameSalaDto sala=como(1,()->service.criar("bombas"));
+        Canal tela=conectar(sala,"host-espectador");
+        service.receber(tela,"{\"t\":\"fase\",\"emPartida\":true}");
+        Canal espectador=conectar(como(2,()->service.entrar(sala.getCodigo(),true)),"espectador");
+        JsonNode destino=ultima(tela).path("espectadoresVagas").get(0);
+        assertEquals(8,destino.path("vaga").asInt());
+        assertFalse(ultima(espectador).has("espectadoresVagas"));
+        long ordem=destino.path("ordem").asLong(),conexao=destino.path("conexao").asLong();
+        String prefixo="{\"t\":\"para\",\"vaga\":8,\"destinoOrdem\":"+ordem+",\"destinoConexao\":"+conexao+",\"d\":";
+        int antes=espectador.recebidas.size();
+        service.receber(tela,prefixo+"{\"k\":\"mao\",\"cartas\":[\"privada\"]}}");
+        service.receber(tela,prefixo+"{\"k\":\"partida\",\"jogo\":\"cartas\",\"eu\":-1,\"vagas\":[]}}");
+        service.receber(tela,prefixo+"{\"k\":\"quadro\",\"n\":0,\"s\":{\"jogadores\":[],\"bombas\":[]},\"m\":{\"fase\":\"jogando\"}}}");
+        assertEquals(antes,espectador.recebidas.size());
+        String partida="{\"k\":\"partida\",\"jogo\":\"bombas\",\"eu\":-1,\"modo\":\"sobrevivencia\",\"vagas\":[{\"nome\":\"Um\",\"bot\":null,\"avatar\":{},\"idUsuario\":99}],\"checkpoint\":\"privado\"}";
+        String quadro="{\"k\":\"quadro\",\"n\":3,\"s\":{\"jogadores\":[{\"id\":0,\"idUsuario\":99}],\"bombas\":[],\"escondidos\":{\"__m\":[[1,\"fogo\"]]},\"semente\":111},\"m\":{\"fase\":\"jogando\",\"mao\":\"privada\"},\"ev\":[]}";
+        service.receber(tela, prefixo.replace("\"vaga\":8", "\"vaga\":\"8\"") + partida + "}");
+        service.receber(tela, prefixo.replace("\"destinoOrdem\":" + ordem, "\"destinoOrdem\":" + (ordem + 1)) + partida + "}");
+        service.receber(tela, prefixo.replace("\"d\":", "\"destinoUsuario\":99,\"d\":") + partida + "}");
+        assertEquals(antes, espectador.recebidas.size());
+        service.receber(tela,prefixo+partida+"}");
+        assertFalse(ultima(espectador).path("d").path("vagas").get(0).has("idUsuario"));
+        assertFalse(ultima(espectador).path("d").has("checkpoint"));
+        service.receber(tela,prefixo+quadro+"}");
+        JsonNode publico=ultima(espectador).path("d");assertEquals(3,publico.path("n").asInt());
+        assertFalse(publico.path("s").has("semente"));assertEquals(0,publico.path("s").path("escondidos").path("__m").size());
+        assertFalse(publico.path("s").path("jogadores").get(0).has("idUsuario"));
+        assertFalse(publico.path("m").has("mao"));
+        Canal novo=conectar(como(2,()->service.entrar(sala.getCodigo(),true)),"novo-espectador");
+        long novaConexao=ultima(tela).path("espectadoresVagas").get(0).path("conexao").asLong();
+        assertEquals(conexao+1,novaConexao);
+        int semMetadados=novo.recebidas.size();
+        service.receber(tela,prefixo+partida+"}");service.receber(tela,prefixo+quadro+"}");
+        assertEquals(semMetadados,novo.recebidas.size());
+        String novaPrefixo=prefixo.replace("\"destinoConexao\":"+conexao,"\"destinoConexao\":"+novaConexao);
+        service.receber(tela,novaPrefixo+quadro+"}");
+        assertEquals(semMetadados,novo.recebidas.size());
+        service.receber(tela,novaPrefixo+partida+"}");service.receber(tela,novaPrefixo+quadro+"}");
+        assertEquals(semMetadados+2,novo.recebidas.size());
+        service.receber(tela,"{\"t\":\"fase\",\"emPartida\":false}");
+        assertEquals(0,ultima(tela).path("espectadoresVagas").size());
+        assertTrue(novo.recebidas.stream().anyMatch(v->v.contains("\"espectador\":false")));
+        int promovido = novo.recebidas.size();
+        service.receber(tela, novaPrefixo.replace("\"vaga\":8", "\"vaga\":1") + quadro + "}");
+        assertEquals(promovido, novo.recebidas.size(), "envelope de espectador nunca vira mensagem de jogador");
+        service.receber(tela, "{\"t\":\"para\",\"vaga\":1,\"destinoUsuario\":2,\"d\":{\"k\":\"fase\",\"fase\":\"lobby\"}}");
+        assertEquals(promovido + 1, novo.recebidas.size());
+        assertTrue(ultima(novo).path("d").path("fase").asString().equals("lobby"));
+    }
+
+    @Test
+    void espectadoresRecebemSoFasePublicaMesmoEmJogosSemEspelho() throws Exception {
+        for (String jogo : List.of("bombas", "cartas", "wilddraw")) {
+            GameSalaDto sala = como(1, () -> service.criar(jogo));
+            Canal host = conectar(sala, "host-" + jogo);
+            Canal ativo = conectar(como(2, () -> service.entrar(sala.getCodigo())), "ativo-" + jogo);
+            service.receber(host, "{\"t\":\"fase\",\"emPartida\":true}");
+            Canal viewer = conectar(como(3, () -> service.entrar(sala.getCodigo(), true)), "viewer-" + jogo);
+            int antes = viewer.recebidas.size();
+            service.receber(host, "{\"t\":\"para\",\"vaga\":8,\"destinoUsuario\":3,\"d\":{\"k\":\"mao\",\"c\":[\"segredo\"]}}");
+            service.receber(host, "{\"t\":\"todos\",\"d\":{\"k\":\"sinal\",\"token\":\"segredo\"}}");
+            assertEquals(antes, viewer.recebidas.size());
+            service.receber(host, "{\"t\":\"todos\",\"d\":{\"k\":\"fase\",\"fase\":\"jogando\",\"extra\":{\"checkpoint\":\"segredo\"}}}");
+            assertEquals(antes + 1, viewer.recebidas.size());
+            assertEquals("jogando", ultima(viewer).path("d").path("fase").asString());
+            assertEquals(2, ultima(viewer).path("d").size());
+            assertFalse(ultima(viewer).path("d").has("extra"));
+            assertEquals("jogando", ultima(ativo).path("d").path("fase").asString());
+            service.receber(host, "{\"t\":\"fechar\"}");
+        }
+    }
+    @Test
+    void espelhoKartNaoAceitaQuadroDeOutroMotorOuCamposPrivados() throws Exception {
+        GameSalaDto sala = como(1, () -> service.criar("kart"));
+        Canal tela = conectar(sala, "host-kart");
+        service.receber(tela, "{\"t\":\"fase\",\"emPartida\":true}");
+        Canal espectador = conectar(como(2, () -> service.entrar(sala.getCodigo(), true)), "espectador-kart");
+        JsonNode destino = ultima(tela).path("espectadoresVagas").get(0);
+        String prefixo = "{\"t\":\"para\",\"vaga\":8,\"destinoOrdem\":" + destino.path("ordem").longValue()
+                + ",\"destinoConexao\":" + destino.path("conexao").longValue() + ",\"d\":";
+        service.receber(tela, prefixo + "{\"k\":\"partida\",\"jogo\":\"kart\",\"eu\":-1,\"soControle\":true,"
+                + "\"cenario\":{\"checkpoint\":\"segredo\"},\"vagas\":[{\"nome\":\"Um\",\"avatar\":{\"idUsuario\":99}}]}}");
+        JsonNode meta = ultima(espectador).path("d");
+        assertFalse(meta.path("soControle").asBoolean());
+        assertFalse(meta.has("cenario"));
+        assertFalse(meta.path("vagas").get(0).path("avatar").has("idUsuario"));
+        int antes = espectador.recebidas.size();
+        service.receber(tela, prefixo + "{\"k\":\"quadro\",\"n\":1,\"s\":{\"versaoKart\":\"antiga\",\"karts\":[]},\"m\":{\"fase\":\"jogando\"}}}");
+        assertEquals(antes, espectador.recebidas.size());
+        service.receber(tela, prefixo + "{\"k\":\"quadro\",\"n\":2,\"s\":{\"versaoKart\":\"natal-v2\","
+                + "\"karts\":[{\"id\":0,\"idRemoto\":99,\"email\":\"segredo\"}],\"checkpoint\":\"segredo\"},"
+                + "\"m\":{\"fase\":\"jogando\"},\"ev\":[{\"tipo\":\"turbo\",\"senha\":\"segredo\"}]}}");
+        JsonNode quadro = ultima(espectador).path("d");
+        assertEquals(2, quadro.path("n").asInt());
+        assertFalse(quadro.path("s").has("checkpoint"));
+        assertFalse(quadro.path("s").path("karts").get(0).has("idRemoto"));
+        assertFalse(quadro.path("s").path("karts").get(0).has("email"));
+        assertFalse(quadro.path("ev").get(0).has("senha"));
+    }
 }
