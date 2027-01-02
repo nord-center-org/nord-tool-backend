@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -82,6 +83,8 @@ public class GameSalaServiceImpl implements GameSalaService {
     private static final String TIPO = "t";
     private static final String DADOS = "d";
     private static final String VAGA = "vaga";
+    private static final Set<String> JOGOS_PRIVADOS = Set.of("cartas", "truco", "naval", "domino", "tycoon", "limiar");
+    private static final Set<String> FASES_PUBLICAS = Set.of("lobby", "contagem", "jogando", "fimRodada", "fimPartida");
 
     private static final class Vaga {
         private final Long idUsuario;
@@ -593,8 +596,10 @@ public class GameSalaServiceImpl implements GameSalaService {
                 if (!sala.emPartidaNativa && promoverEspectadores(sala)) enviarJogadores(sala);
                 break;
             case "todos":
+                JsonNode publico = mensagemPublica(sala, no.path(DADOS));
+                if (publico == null) { enviarErro(sala.anfitriao(), "Mensagem privada deve ser enviada por vaga"); return; }
                 ObjectNode todos = mapper.createObjectNode().put(TIPO, "host");
-                todos.set(DADOS, no.path(DADOS));
+                todos.set(DADOS, publico);
                 sala.vagas.forEach((v, vaga) -> {
                     if (v != 0 && vaga.canal != null) vaga.canal.enviar(todos.toString());
                 });
@@ -613,6 +618,17 @@ public class GameSalaServiceImpl implements GameSalaService {
             default:
                 enviarErro(sala.anfitriao(), "Tipo de mensagem desconhecido");
         }
+    }
+
+    /** A difusão nunca leva quadro, partida ou mão privada. Nos jogos privados, só fase pública é permitida. */
+    private JsonNode mensagemPublica(Sala sala, JsonNode dados) {
+        String k = dados.path("k").asString("");
+        if (Set.of("quadro", "mao", "partida").contains(k)) return null;
+        if (!JOGOS_PRIVADOS.contains(sala.jogo)) return dados;
+        String fase = dados.path("fase").asString("");
+        if ((!k.isEmpty() && !"fase".equals(k)) || !FASES_PUBLICAS.contains(fase)) return null;
+        // Reconstrói só os dois campos públicos; nunca repassa extras com cartas ou frotas.
+        return mapper.createObjectNode().put("k", "fase").put("fase", fase);
     }
 
     private void doControle(Sala sala, int vaga, String tipo, JsonNode no) {
