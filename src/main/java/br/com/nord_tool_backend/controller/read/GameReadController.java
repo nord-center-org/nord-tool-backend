@@ -5,6 +5,7 @@ import br.com.nord_tool_backend.controller.response.BaseResponse;
 import br.com.nord_tool_backend.dto.GameConquistaDto;
 import br.com.nord_tool_backend.dto.GameCopaDto;
 import br.com.nord_tool_backend.dto.GameResumoDto;
+import br.com.nord_tool_backend.dto.GameProgressoDto;
 import br.com.nord_tool_backend.service.GameService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,6 +30,12 @@ public class GameReadController implements BaseResponse {
     @GetMapping("/resumo")
     public ResponseEntity<ApiResponseBody<GameResumoDto>> resumo(@RequestParam String jogo) {
         return ok(service.resumo(jogo));
+    }
+
+    @Operation(summary = "Meu progresso global de Games, somente leitura")
+    @GetMapping("/progresso")
+    public ResponseEntity<ApiResponseBody<GameProgressoDto>> progresso() {
+        return ok(service.progresso());
     }
 
     @Operation(summary = "Todas as conquistas (as ganhas têm data)")
