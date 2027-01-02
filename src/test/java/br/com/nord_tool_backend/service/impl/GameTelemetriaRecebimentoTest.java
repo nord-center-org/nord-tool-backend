@@ -42,6 +42,14 @@ class GameTelemetriaRecebimentoTest {
         assertEquals(13, agregado.painel().getFirst().relatos());
     }
 
+    @Test void dadosVolateisExpiramSemNovaEntrada() {
+        for (int conta = 1; conta <= 5; conta++)
+            assertEquals(GameTelemetriaRecebimento.Resultado.ACEITO, entrada.receber(conta, true, UUID.randomUUID(), relato));
+        assertEquals(1, entrada.painel().size());
+        relogio.avancar(86_400_000);
+        assertTrue(entrada.painel().isEmpty());
+    }
+
     @Test void idempotenciaCotaEExpiracao() {
         UUID id = UUID.randomUUID();
         assertEquals(GameTelemetriaRecebimento.Resultado.ACEITO, entrada.receber(1, true, id, relato));

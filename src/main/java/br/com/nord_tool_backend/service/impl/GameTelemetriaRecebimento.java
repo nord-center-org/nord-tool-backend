@@ -15,9 +15,10 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Guarda volátil de entrada E339, ainda sem rota HTTP. O chamador futuro deve
+ * Guarda volátil de entrada E339. O serviço deve
  * obter conta da autenticação, nunca do corpo, e confirmar consentimento
- * explícito para o envio. Não armazena titular, IP, sala ou IDs persistentes.
+ * explícito para o envio. Não armazena titular, IP, sala ou IDs persistentes. Expira agregados
+ * no primeiro acesso após 24 horas; reinício também descarta tudo.
  */
 final class GameTelemetriaRecebimento {
     enum Resultado { ACEITO, REPETIDO, RECUSADO, LIMITE }
@@ -36,10 +37,12 @@ final class GameTelemetriaRecebimento {
     private final Map<String, Cota> cotas = new HashMap<>();
     private final Map<ChaveEnvio, Long> enviados = new LinkedHashMap<>();
     private final GameTelemetriaAgregados agregados;
+    private long inicioJanela;
 
     GameTelemetriaRecebimento(Clock clock, GameTelemetriaAgregados agregados) {
         this.clock = clock;
         this.agregados = agregados;
+        this.inicioJanela = clock.millis();
         new SecureRandom().nextBytes(chave);
     }
 
@@ -53,11 +56,19 @@ final class GameTelemetriaRecebimento {
         }
     }
 
-    /**
-     * O mesmo UUID permite retentar um relato durante a janela. IDs novas não
-     * contornam a cota. Quando a memória está cheia, recusa em vez de remover
-     * cotas ainda vigentes. Reinício zera ambos os mapas e o agregado volátil.
-     */
+    private void expirarAgregado(long agora) {
+        if (agora >= inicioJanela + DIA) {
+            agregados.limpar();
+            inicioJanela = agora;
+        }
+    }
+
+    synchronized java.util.List<GameTelemetriaAgregados.Linha> painel() {
+        expirarAgregado(clock.millis());
+        return agregados.painel();
+    }
+
+    /** Retentativas do mesmo UUID não duplicam relatos; novas IDs não contornam a cota. */
     synchronized Resultado receber(long contaAutenticada, boolean consentimentoExplicito,
                                     UUID idEnvio, GameTelemetriaAgregados.Relato relato) {
         if (contaAutenticada <= 0 || !consentimentoExplicito || idEnvio == null
@@ -65,6 +76,7 @@ final class GameTelemetriaRecebimento {
             return Resultado.RECUSADO;
         }
         long agora = clock.millis();
+        expirarAgregado(agora);
         cotas.entrySet().removeIf(e -> agora >= e.getValue().inicio() + HORA);
         enviados.entrySet().removeIf(e -> agora >= e.getValue() + DIA);
         String marca = marca(contaAutenticada);

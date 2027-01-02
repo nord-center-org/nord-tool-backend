@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 /**
  * Núcleo de agregação volátil E339. Nenhuma conta, IP, sala, dispositivo ou
  * evento bruto entra no relato. Só marcas HMAC temporárias da guarda de
- * entrada são usadas até atingir cinco contas distintas. Sem endpoint/persistência.
+ * entrada são usadas até atingir cinco contas distintas por lote. Sem persistência.
  * Valores são relatos dos clientes, não prova de ranking nem de segurança.
  */
 final class GameTelemetriaAgregados {
@@ -40,27 +40,43 @@ final class GameTelemetriaAgregados {
         Integer valor() { return n == 0 ? null : (int) Math.round((double) soma / n); }
     }
 
-    private static final class Acumulador {
+    private static final class Lote {
         int relatos;
-        final Set<String> participantesAteLimiar = new HashSet<>();
-        boolean limiarAtingido;
         long partidas, quedas;
         final Media fps = new Media(), pior = new Media(), carga = new Media();
-        void incluir(Relato r, String marcaTemporaria) {
+        void incluir(Relato r) {
             relatos++;
-            // Guarda apenas até o limiar; não mantém vínculo de todos os participantes.
-            if (!limiarAtingido) {
-                participantesAteLimiar.add(marcaTemporaria);
-                if (participantesAteLimiar.size() == MIN_CONTAS_PAINEL) {
-                    limiarAtingido = true;
-                    participantesAteLimiar.clear();
-                }
-            }
             fps.incluir(r.fpsMediana());
             pior.incluir(r.fpsPior5());
             carga.incluir(r.cargaMsMediana());
             partidas += r.partidas();
             quedas += r.quedas();
+        }
+        void incorporar(Lote outro) {
+            relatos += outro.relatos;
+            partidas += outro.partidas;
+            quedas += outro.quedas;
+            fps.soma += outro.fps.soma; fps.n += outro.fps.n;
+            pior.soma += outro.pior.soma; pior.n += outro.pior.n;
+            carga.soma += outro.carga.soma; carga.n += outro.carga.n;
+        }
+    }
+
+    private static final class Acumulador {
+        final Lote publicado = new Lote();
+        Lote pendente = new Lote();
+        final Set<String> participantesPendentes = new HashSet<>();
+
+        void incluir(Relato r, String marcaTemporaria) {
+            pendente.incluir(r);
+            participantesPendentes.add(marcaTemporaria);
+            // Cada atualização visível exige cinco contas distintas novas neste lote.
+            // Evita que a diferença entre duas consultas revele o relato recém-chegado.
+            if (participantesPendentes.size() == MIN_CONTAS_PAINEL) {
+                publicado.incorporar(pendente);
+                pendente = new Lote();
+                participantesPendentes.clear();
+            }
         }
     }
 
@@ -93,7 +109,7 @@ final class GameTelemetriaAgregados {
             a = new Acumulador();
             dados.put(chave, a);
         }
-        if (a.relatos >= MAX_RELATOS) return false;
+        if (a.publicado.relatos + a.pendente.relatos >= MAX_RELATOS) return false;
         a.incluir(r, marcaTemporaria);
         return true;
     }
@@ -102,9 +118,10 @@ final class GameTelemetriaAgregados {
     synchronized List<Linha> painel() {
         List<Linha> linhas = new ArrayList<>();
         dados.forEach((chave, a) -> {
-            if (a.limiarAtingido) {
-                linhas.add(new Linha(chave, a.relatos, a.fps.valor(), a.pior.valor(), a.carga.valor(),
-                        a.partidas, a.quedas));
+            if (a.publicado.relatos > 0) {
+                Lote l = a.publicado;
+                linhas.add(new Linha(chave, l.relatos, l.fps.valor(), l.pior.valor(), l.carga.valor(),
+                        l.partidas, l.quedas));
             }
         });
         return List.copyOf(linhas);

@@ -43,6 +43,17 @@ class GameTelemetriaAgregadosTest {
         assertTrue(a.painel().isEmpty());
     }
 
+    @Test void informacoesDeUmUnicoRelatoNaoAparecemPorDiferenca() {
+        var r = relato("kart", "1", "celular", 50, 25, 2, 1);
+        for (int i = 0; i < 5; i++) assertTrue(incluir(r, true));
+        var anterior = a.painel();
+        for (int i = 0; i < 4; i++) assertTrue(incluir(relato("kart", "1", "celular", 80, 40, 1, 0), true));
+        assertEquals(anterior, a.painel());
+        assertTrue(incluir(r, true));
+        assertEquals(10, a.painel().getFirst().relatos());
+        assertEquals(62, a.painel().getFirst().mediaFpsMedianas());
+    }
+
     @Test void limitaChavesERejeitaVazio() {
         for (int i = 0; i < 198; i++) assertTrue(incluir(relato("kart", String.valueOf(i), "celular", 60, 20, 1, 0), true));
         assertFalse(incluir(relato("truco", "199", "tablet", 60, 20, 1, 0), true));
