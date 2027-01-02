@@ -44,7 +44,10 @@ final class GameTelemetriaAgregados {
         int relatos;
         long partidas, quedas;
         final Media fps = new Media(), pior = new Media(), carga = new Media();
-        void incluir(Relato r) {
+        final Set<String> contasFps = new HashSet<>(), contasCarga = new HashSet<>();
+        void incluir(Relato r, String marca) {
+            if (r.fpsMediana() != null && contasFps.size() < MIN_CONTAS_PAINEL) contasFps.add(marca);
+            if (r.cargaMsMediana() != null && contasCarga.size() < MIN_CONTAS_PAINEL) contasCarga.add(marca);
             relatos++;
             fps.incluir(r.fpsMediana());
             pior.incluir(r.fpsPior5());
@@ -56,9 +59,15 @@ final class GameTelemetriaAgregados {
             relatos += outro.relatos;
             partidas += outro.partidas;
             quedas += outro.quedas;
-            fps.soma += outro.fps.soma; fps.n += outro.fps.n;
-            pior.soma += outro.pior.soma; pior.n += outro.pior.n;
-            carga.soma += outro.carga.soma; carga.n += outro.carga.n;
+            // Uma coluna opcional exige cinco contribuintes próprios. Não publique
+            // uma medida isolada mesmo se outros quatro relatos tiverem contadores.
+            if (outro.contasFps.size() == MIN_CONTAS_PAINEL) {
+                fps.soma += outro.fps.soma; fps.n += outro.fps.n;
+                pior.soma += outro.pior.soma; pior.n += outro.pior.n;
+            }
+            if (outro.contasCarga.size() == MIN_CONTAS_PAINEL) {
+                carga.soma += outro.carga.soma; carga.n += outro.carga.n;
+            }
         }
     }
 
@@ -68,7 +77,7 @@ final class GameTelemetriaAgregados {
         final Set<String> participantesPendentes = new HashSet<>();
 
         void incluir(Relato r, String marcaTemporaria) {
-            pendente.incluir(r);
+            pendente.incluir(r, marcaTemporaria);
             participantesPendentes.add(marcaTemporaria);
             // Cada atualização visível exige cinco contas distintas novas neste lote.
             // Evita que a diferença entre duas consultas revele o relato recém-chegado.

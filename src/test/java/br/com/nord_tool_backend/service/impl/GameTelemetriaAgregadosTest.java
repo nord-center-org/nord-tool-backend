@@ -54,6 +54,25 @@ class GameTelemetriaAgregadosTest {
         assertEquals(62, a.painel().getFirst().mediaFpsMedianas());
     }
 
+    @Test void colunasOpcionaisExigemCincoContasQueRealmenteMediram() {
+        var completo = relato("kart", "1", "celular", 60, 30, 1, 0);
+        var somenteContadores = new GameTelemetriaAgregados.Relato("kart", "1", "celular",
+                null, null, null, 1, 0);
+        assertTrue(incluir(completo, true));
+        for (int i = 0; i < 4; i++) assertTrue(incluir(somenteContadores, true));
+        var primeira = a.painel().getFirst();
+        assertEquals(5, primeira.relatos());
+        assertNull(primeira.mediaFpsMedianas());
+        assertNull(primeira.mediaFpsPior5());
+        assertNull(primeira.mediaCargasMedianasMs());
+        for (int i = 0; i < 5; i++) assertTrue(incluir(completo, true));
+        assertEquals(60, a.painel().getFirst().mediaFpsMedianas());
+        assertEquals(1500, a.painel().getFirst().mediaCargasMedianasMs());
+        assertTrue(incluir(relato("kart", "1", "celular", 300, 300, 1, 0), true));
+        for (int i = 0; i < 4; i++) assertTrue(incluir(somenteContadores, true));
+        assertEquals(60, a.painel().getFirst().mediaFpsMedianas());
+    }
+
     @Test void limitaChavesERejeitaVazio() {
         for (int i = 0; i < 198; i++) assertTrue(incluir(relato("kart", String.valueOf(i), "celular", 60, 20, 1, 0), true));
         assertFalse(incluir(relato("truco", "199", "tablet", 60, 20, 1, 0), true));
